@@ -102,6 +102,10 @@ Copyright (c) 2022 Kalid Azad
             height: 100px !important;
         }
 
+        #Schedule .e-schedule {
+            min-height: 80vh;
+        }
+
         td.e-header-cells.e-disable-dates::before {
             content: '12-4 AM';
             width: 100%;
@@ -172,6 +176,10 @@ Copyright (c) 2022 Kalid Azad
 
         .e-location-container {
             display: none;
+        }
+
+        .custom-field-locked {
+            padding-left: 16px;
         }
     </style>
 
@@ -273,6 +281,7 @@ Copyright (c) 2022 Kalid Azad
                 this.start = options.start;
                 this.end = options.end;
                 this.type = options.Type || options.type || 1;
+                this.locked = options.Locked || options.locked || false;
 
                 // for SyncFusion Internal Object
                 if (options.StartTime) {
@@ -300,6 +309,7 @@ Copyright (c) 2022 Kalid Azad
                         Description: e.description,
                         RecurrenceRule: e.recurrencerule,
                         Type: e.type || 1,
+                        Locked: e.locked || false,
                         //                        IsAllDay: e.allday,
                         Recurrence: e.repeat
                     }
@@ -601,6 +611,52 @@ Type 2 = Fun
                             window.btnObj.element.style.background = COLORS[id - 1];
                             window.inputEle.setAttribute('value', id);
                         }
+
+                        function setLocked(isLocked) {
+                            if (!window.lockedEle) {
+                                return;
+                            }
+                            window.lockedEle.checked = isLocked;
+                        }
+
+                        if (!args.element.querySelector(".custom-field-locked")) {
+
+                            var createElement = ej.base.createElement;
+                            let row = createElement('div', { className: 'custom-field-locked e-checkbox-wrapper e-wrapper' });
+                            let container = createElement('div', { className: 'custom-field-container e-checkbox-wrapper e-wrapper ', attrs: { name: 'Locked', id: "locked-checkbox" } });
+
+                            /*
+                                                        window.lockedEle = createElement('input', {
+                                                            className: 'e-type e-field', attrs: { type: "checkbox", name: 'Locked' }
+                                                        });
+                                                        */
+                            /*
+                                                        window.lockedEle = createElement("input", {
+                                                            attrs: {
+                                                                type: "checkbox",
+                                                                label: "Locked",
+                                                                value: "",
+                                                            }
+                                                        });
+                                                        */
+
+                            row.appendChild(container);
+                            document.querySelector('.e-all-day-time-zone-row').appendChild(row);
+
+                            window.lockedEle = new ej.buttons.CheckBox({
+                                label: 'Locked',
+                                checked: args.data.Locked,
+                                change: (button_args) => {
+                                    let locked = button_args.checked;
+                                    lockedEle.checked = locked;
+                                    args.data.Locked = locked;
+                                    setLocked(locked);
+                                }
+                            });
+                            window.lockedEle.appendTo("#locked-checkbox");
+                        }
+
+                        window.lockedEle.checked = args.data.Locked || args.data.locked;
 
                         // Initial setup
                         if (!args.element.querySelector('.custom-field-row-color')) {
