@@ -58,6 +58,9 @@ Copyright (c) 2022 Kalid Azad
     <!-- Essential JS 2 Scheduler's material theme -->
     <link href="https://cdn.syncfusion.com/ej2/ej2-schedule/styles/material.css" rel="stylesheet" type="text/css" />
 
+    <!-- PicoCSS -->
+    <link rel="stylesheet" href="https://unpkg.com/@picocss/pico@latest/css/pico.min.css">
+
     <style>
         body {
             padding: 0px 5px;
@@ -74,6 +77,7 @@ Copyright (c) 2022 Kalid Azad
             text-decoration: underline;
         }
 
+        /*
         .topbar {
             display: flex;
             justify-content: space-between;
@@ -98,6 +102,7 @@ Copyright (c) 2022 Kalid Azad
             font-size: 0.8rem;
             color: #555;
         }
+            */
 
         /* syncfusion customizations */
         .e-toolbar-item.e-today {
@@ -463,172 +468,140 @@ https://cdn.jsdelivr.net/npm/chrono-node@1.4.9/dist/chrono.min.js
 </head>
 
 <body>
-    <div id="app">
-        <div v-if="false" class="extended_hours">
-            <input type="checkbox" id="extended" v-model="calendar.options.extended">
-            <label for="extended">All hours</label>
-        </div>
+    <main id="app">
+        <!-- Header -->
+        <header>
+            <nav class="container-fluid">
+                <ul>
+                    <li>
+                        <a href="/">
+                            <img src="img/calendar.craiyon.64.png" alt="Logo"
+                                style="height: 24px; vertical-align: middle;">
+                            PasteCal
+                        </a>
+                        <span class="mobile-hide">: Zero-login shared calendars</span>
+                    </li>
+                </ul>
+                <ul>
+                    <li>
+                        <button @click="showhelp = !showhelp">Tips</button>
+                    </li>
+                    <li>
+                        <button @click="showsearch = !showsearch">Search</button>
+                    </li>
+                    <li>
+                        <quick-add @event-created="handleQuickAddEvent"></quick-add>
+                    </li>
+                </ul>
+            </nav>
+        </header>
 
-        <div class="topbar">
-            <div style="text-align: left; flex-grow: 1;">
-                <img class="logo" src="img/calendar.craiyon.64.png"
-                    style="height: 24px; margin-top: -2px; float: left;padding: 0px 0.5em;">
-                <a href="/">PasteCal</a>
-                <span class="mobile-hide">
-                    : Zero-login shared calendars
-                </span>
-                <button v-on:click="showhelp = !showhelp" class="e-control e-btn e-lib e-primary e-small e-flat"
-                    style="color: #03a9f4">Tips</button>
-
-                <button v-on:click="showsearch = !showsearch" class="e-control e-btn e-lib e-primary e-small e-flat"
-                    style="color: #03a9f4">Search</button>
-
-                <quick-add @event-created="handleQuickAddEvent"></quick-add>
-            </div>
-            <div style=" text-align: center;" class="title">
-                <span v-show="!editTitle" style="display: none; cursor: pointer;" @click="editTitle = true"
-                    title="Click to edit" v-text="calendar.title"></span>
-                <button v-show="!editTitle" v-on:click="shownotes = !shownotes"
-                    class="e-control e-btn e-lib e-primary e-small e-flat"
-                    style="color: #333; position: absolute; top: -4px; font-size: 24px;">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                        stroke="currentColor" style="width: 20px; height: 20px; margin-top: 10px;">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                    </svg>
+        <!-- Title and Notes -->
+        <section>
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+                <h1 @click="editTitle = true" style="cursor: pointer;" v-if="!editTitle">{{ calendar.title }}</h1>
+                <input type="text" v-model="calendar.title" v-if="editTitle" @keyup.enter="setTitle($event)">
+                <button @click="shownotes = !shownotes" v-if="!editTitle">
+                    <!-- SVG icon -->
+                    📝
                 </button>
-                <input type="text" v-show="editTitle" style="display: none;" v-model="calendar.title"
-                    @keyup.enter="setTitle($event)">
-            </div>
-            <div class="recents" style="display: none;">
-                <select name="recents" id="recents">
-                    <option value="">Recently opened</option>
-                </select>
-            </div>
-            <div style="text-align:right">
-                <div v-show="isExisting" style="display: none;">
-                    <a :href="calendar.id">pastecal.com/{{calendar.id}}</a>
-                    (<a href="javascript:void(0)" v-on:click="showshare = !showshare">share</a>)
+                <div v-if="isExisting">
+                    <a :href="calendar.id">pastecal.com/{{ calendar.id }}</a>
+                    (<a href="javascript:void(0)" @click="showshare = !showshare">share</a>)
                     |
                     <a :href="calendar.id + '.ics'">iCal</a>
                 </div>
-
-                <div v-show="!isExisting" style="display:none;">
-                    pastecal.com/<input id="slug" type="text" style="width: 10ch;" :disabled="isExisting"
-                        v-model="calendar.id" @keyup.enter="create"></input>
-                    <button @click="create" v-show="!isExisting" style="margin-left: 5px;"
-                        class="e-control e-btn e-lib e-primary e-small e-flat">Save</button>
+                <div v-else>
+                    pastecal.com/<input id="slug" type="text" v-model="calendar.id" @keyup.enter="create">
+                    <button @click="create">Save</button>
                 </div>
             </div>
-        </div>
-        <div v-if="shownotes" id="notes"
-            style="width: 50%; min-width: 460px; height: 250px; margin: 0px auto; padding: 10px;">
-            <textarea style="width: 100%; height: 250px;" placeholder="Notes..."
-                v-model="calendar.options.notes"></textarea>
-        </div>
-        <div v-if="showsearch" id="search" style="margin-bottom: 10px;">
-            <input type="text" v-model="searchQuery" @input="searchEvents" class="search-input"
-                placeholder="Search events...">
-
-            <div v-if="searchResults.length > 0" class="search-results" style="max-height: 300px; overflow: auto;">
-                <div href="javascript:void(0)" v-for="event in searchResults" :key="event.id"
-                    @click="jumpToEvent(event)" style="cursor: pointer; padding: 5px 0;">
-                    {{ event.title }}: {{ formatDate(event.start) }} - {{ formatDate(event.end) }}
-                    <br />
-                </div>
+            <div v-if="shownotes">
+                <textarea placeholder="Notes..." v-model="calendar.options.notes"></textarea>
             </div>
-        </div>
-        <div v-if="showhelp" id="help">
+        </section>
+
+        <!-- Help Section -->
+        <section v-if="showhelp">
+            <h2>Help</h2>
             <ul>
-                <li>
-                    Pick a permalink (pastecal.com/somename) and click save. Anyone with the link can see/create
-                    events, no login needed. For privacy,
-                    use <code>pastecal.com/somename-hardtoguess</code>
-                </li>
-
-                <li>
-                    Customize event labels in the note area. Just write:
-                    <pre>Type 1 = Work
-Type 2 = Fun
-Type 3 = Other
-                    </pre>
-                </li>
-
-                <li>Link to a specific date/view:
-                    <code>https://pastecal.com/test?date=2024-04-01&amp;view=week</code>
-                    <br />
-                    <br />
-                    <ul>
-                        <li>
-                            date (or d=): YYYY-MM-DD (also: YYMMDD, YYYY.MM.DD)
-                        <li>view (or v=): day, week, month, year, agenda</li>
-                    </ul>
-                    <br />
-                </li>
-
-                <li>
-                    Sync your calendar to your phone/calendar app with the ICS link:
-                    <code>https://pastecal.com/yourcalendar.ics</code>
-                </li>
-                <li>
-                    Share feedback on <a href="https://github.com/kazad/pastecal/issues">Github</a>.
-
-                    Made by Kalid from <a href="https://instacalc.com">instacalc</a> and <a
-                        href="https://betterexplained.com">betterexplained</a>.
-                </li>
+                <!-- Help content goes here -->
             </ul>
-        </div>
-        <div v-if="showshare" id="share" style="margin-top: 10px;">
-            <p>Share the current view:</p>
-            <input type="text" :value="currentViewLink" readonly @click="copyToClipboard" style="min-width: 400px;" />
-            <button @click="copyToClipboard($event.target.previousElementSibling)"
-                class="e-control e-btn e-lib e-primary e-small e-flat">Copy</button>
-            <p>Share the general calendar link:</p>
-            <input type="text" :value="getCalendarLink()" readonly @click="copyToClipboard" style="min-width: 400px;" />
-            <button @click="copyToClipboard($event.target.previousElementSibling)"
-                class="e-control e-btn e-lib e-primary e-small e-flat">Copy</button>
-        </div>
+        </section>
 
-        <div id="cal2_wrap" style="width: 100%; height: 100%;">
-            <div id="Schedule"></div>
-        </div>
-        <pre v-text="syncFusionEvents" v-if="debug"></pre>
-        <pre v-text="calendar" v-if="debug"></pre>
-    </div>
-
-    <script>
-        const QuickAdd = {
-            template: `
-    <span>
-      <button @click="showDialog" class="e-control e-btn e-lib e-primary e-small e-flat">
-        <span class="mobile-hide">Quick</span> Add <kbd class="mobile-hide">(⌘A)</kbd>
-      </button>
-      <div v-if="dialogVisible" class="quick-add-overlay">
-        <div class="quick-add-dialog">
-          <h3>Quick Add Event</h3>
-          <form @submit.prevent="createEvent">
-            <textarea v-model="description" placeholder="Enter details ('Meet John tomorrow at 2pm')" rows="3" @keydown.enter.prevent="handleEnter"></textarea>
-            <div class="parsed-event">
-              <p><strong>Subject:</strong> {{ parsedEvent?.subject }}</p>
-              <p><strong>Start:</strong> {{ formatDate(parsedEvent?.startDateTime) }}</p>
-              <p><strong>End:</strong> {{ formatDate(parsedEvent?.endDateTime) }}</p>
+        <!-- Search Section -->
+        <section v-if="showsearch">
+            <input type="text" v-model="searchQuery" @input="searchEvents" placeholder="Search events...">
+            <div v-if="searchResults.length > 0">
+                <ul>
+                    <li v-for="event in searchResults" :key="event.id" @click="jumpToEvent(event)">
+                        {{ event.title }}: {{ formatDate(event.start) }} - {{ formatDate(event.end) }}
+                    </li>
+                </ul>
             </div>
-            <pre>
+        </section>
+
+        <!-- Share Section -->
+        <section v-if="showshare">
+            <h2>Share</h2>
+            <p>Share the current view:</p>
+            <input type="text" :value="currentViewLink" readonly @click="copyToClipboard">
+            <button @click="copyToClipboard($event.target.previousElementSibling)">Copy</button>
+            <p>Share the general calendar link:</p>
+            <input type="text" :value="getCalendarLink()" readonly @click="copyToClipboard">
+            <button @click="copyToClipboard($event.target.previousElementSibling)">Copy</button>
+        </section>
+
+        <!-- Calendar -->
+        <section>
+            <div id="Schedule"></div>
+        </section>
+
+        <!-- Debug Information -->
+        <pre v-if="debug">{{ syncFusionEvents }}</pre>
+        <pre v-if="debug">{{ calendar }}</pre>
+    </main>
+
+    <!-- Quick Add Component Template -->
+    <template id="quick-add-template">
+        <span>
+            <button @click="showDialog">
+                <span class="mobile-hide">Quick</span> Add <kbd class="mobile-hide">(⌘A)</kbd>
+            </button>
+            <dialog v-if="dialogVisible" open>
+                <article>
+                    <header>
+                        <h3>Quick Add Event</h3>
+                        <a href="#" aria-label="Close" class="close" @click="hideDialog"></a>
+                    </header>
+                    <form @submit.prevent="createEvent">
+                        <textarea v-model="description" placeholder="Enter details ('Meet John tomorrow at 2pm')"
+                            rows="3" @keydown.enter.prevent="handleEnter"></textarea>
+                        <div>
+                            <p><strong>Subject:</strong> {{ parsedEvent?.subject }}</p>
+                            <p><strong>Start:</strong> {{ formatDate(parsedEvent?.startDateTime) }}</p>
+                            <p><strong>End:</strong> {{ formatDate(parsedEvent?.endDateTime) }}</p>
+                        </div>
+                        <pre>
 lunch tomorrow 2pm for 1 hour
 appointment 9/15 at 2:30pm
 birthday party Sat 7pm to 11pm
 workout 3pm May 20 for 90 minutes
 vacation dec 11 - dec 15
-            </pre>
-            <div class="dialog-buttons">
-              <button type="submit" class="e-control e-btn e-lib e-primary e-small">Create</button>
-              <button type="button" @click="hideDialog" class="e-control e-btn e-lib e-small">Cancel</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </span>
-  `,
+                    </pre>
+                        <footer>
+                            <button type="submit" class="primary">Create</button>
+                            <button type="button" @click="hideDialog">Cancel</button>
+                        </footer>
+                    </form>
+                </article>
+            </dialog>
+        </span>
+    </template>
+
+    <script>
+        const QuickAdd = {
+            template: '#quick-add-template',
             data() {
                 return {
                     dialogVisible: false,
