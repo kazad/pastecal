@@ -159,15 +159,40 @@ Copyright (c) 2022 Kalid Azad
 
         /* font overrides */
         html,
+        body,
         div#Schedule,
         .e-control,
         .e-css {
-            font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !important;
+            _font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !important;
+            font-family: "Quicksand", ui-sans-serif, system-ui !important;
+        }
+
+        /* font overrides */
+        html,
+        body,
+        div#Schedule,
+        .e-control,
+        .e-css,
+        .e-tbtn-txt,
+        button,
+        input,
+        select,
+        textarea {
+            font-family: "Quicksand", ui-sans-serif, system-ui !important;
         }
 
         /* some fonts get cut off */
         .e-schedule.e-device .e-vertical-view .e-time-cells-wrap {
             overflow: visible;
+        }
+    </style>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand" rel="stylesheet">
+    <style>
+        .quicksand-family {
+            font-family: "Quicksand", sans-serif;
         }
     </style>
 
