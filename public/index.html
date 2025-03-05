@@ -1,4 +1,4 @@
-<!-- 
+<!--
 Open sourced under the MIT License: https://opensource.org/licenses/MIT
 Copyright (c) 2022 Kalid Azad
 -->
@@ -48,15 +48,11 @@ Copyright (c) 2022 Kalid Azad
         })(window, document, 'script', 'dataLayer', 'GTM-WTP9VTM');</script>
     <!-- End Google Tag Manager -->
 
-    <!-- CDN Development (always latest) -->
+    <!-- Vue from CDN -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 
-    <!-- Syncfusion styles: https://ej2.syncfusion.com/documentation/appearance/theme/ -->
-    <link href="https://cdn.syncfusion.com/ej2/ej2-base/styles/material.css" rel="stylesheet" type="text/css" />
-    <link href="https://cdn.syncfusion.com/ej2/material.css" rel="stylesheet" type="text/css" />
-
-    <!-- Essential JS 2 Scheduler's material theme -->
-    <link href="https://cdn.syncfusion.com/ej2/ej2-schedule/styles/material.css" rel="stylesheet" type="text/css" />
+    <!-- Event Calendar CSS from CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@event-calendar/build@3.10.0/event-calendar.min.css">
 
     <!-- Add Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -71,36 +67,12 @@ Copyright (c) 2022 Kalid Azad
             text-decoration: underline;
         }
 
-        /* Keep only Syncfusion customizations */
-        .e-toolbar-item.e-today {
-            display: none !important;
+        /* Basic Event Calendar customizations - adapt as needed */
+        .ec-container {
+            font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !important;
         }
 
-        .e-schedule .e-vertical-view .e-time-cells-wrap table td,
-        .e-schedule .e-vertical-view .e-work-cells {
-            height: 24px !important;
-        }
-
-        .e-schedule .e-month-view .e-work-cells {
-            height: 100px !important;
-        }
-
-        td.e-header-cells.e-disable-dates::before {
-            content: '12-4 AM';
-            width: 100%;
-            margin: 0px auto;
-            margin-top: 40%;
-            text-align: center;
-            display: inline-block;
-            color: #36b1f6;
-            cursor: pointer;
-        }
-
-        td.e-header-cells.e-disable-dates:hover {
-            background-color: #fafafa !important;
-        }
-
-        /* Keep color classes for event types */
+        /* Keep color classes for event types - adapt to EC if needed */
         span.e-menu-icon.e-color-1 {
             background: #3f51b5;
         }
@@ -133,45 +105,7 @@ Copyright (c) 2022 Kalid Azad
             background: #27282f;
         }
 
-        /* Keep essential Syncfusion form styles */
-        .custom-field-row-color {
-            position: absolute;
-            top: 1rem;
-            right: 25px;
-        }
 
-        .custom-field-row-color .e-caret {
-            color: #eee;
-        }
-
-        /* make room for color picker */
-        .e-subject-container {
-            margin-right: 50px;
-        }
-
-        .e-schedule-dialog .e-subject-container {
-            width: 100%;
-        }
-
-        .e-location-container {
-            display: none;
-        }
-
-        /* font overrides */
-        html,
-        div#Schedule,
-        .e-control,
-        .e-css {
-            font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !important;
-        }
-
-        /* some fonts get cut off */
-        .e-schedule.e-device .e-vertical-view .e-time-cells-wrap {
-            overflow: visible;
-        }
-    </style>
-
-    <style>
         .quick-add-overlay {
             position: fixed;
             top: 0;
@@ -218,11 +152,9 @@ Copyright (c) 2022 Kalid Azad
         }
     </style>
 
-    <!-- Essential JS 2 all script -->
-    <script src="https://cdn.syncfusion.com/ej2/23.2.6/dist/ej2.min.js" type="text/javascript"></script>
-    <script>
-        ej.base.registerLicense('Ngo9BigBOggjHTQxAR8/V1NHaF1cW2hIfEx1RHxQdld5ZFRHallYTnNWUj0eQnxTdEZiW39fcXJXR2JUV0NyWg==');
-    </script>
+
+    <!-- Event Calendar JS bundle from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@event-calendar/build@3.10.0/event-calendar.min.js"></script>
 
     <!-- firebase -->
     <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-compat.js"></script>
@@ -323,12 +255,12 @@ https://cdn.jsdelivr.net/npm/chrono-node@1.4.9/dist/chrono.min.js
                 this.recurrencerule = options.RecurrenceRule || options.recurrencerule || "";
                 this.start = options.start || null;
                 this.end = options.end || null;
-                this.type = options.Type || options.type || 1;
+                this.type = options.Type || options.type || 1; // Keep type for color if needed, adapt rendering
 
                 this.recurrenceID = options.RecurrenceID || options.recurrenceID || null;
                 this.recurrenceException = options.RecurrenceException || options.recurrenceException || null;
 
-                // for SyncFusion Internal Object
+                // for SyncFusion Internal Object (Adapt to EC format if needed more)
                 if (options.StartTime) {
                     this.start = new Date(options.StartTime).toISOString() || null;
                     this.end = new Date(options.EndTime).toISOString() || null;
@@ -351,29 +283,26 @@ https://cdn.jsdelivr.net/npm/chrono-node@1.4.9/dist/chrono.min.js
                 this.options = options || {};
             }
 
-            getSyncFusionEvents() {
+            getSyncFusionEvents() { // Adapt to return Event Calendar format
                 return this.events.map(e => {
                     return {
-                        Id: e.id,
-                        Subject: e.title,
-                        StartTime: e.start,
-                        EndTime: e.end,
-                        Description: e.description,
-                        RecurrenceRule: e.recurrencerule,
-                        Type: e.type || 1,
-
-                        //                        IsAllDay: e.allday,
-                        Recurrence: e.repeat,
-                        RecurrenceID: e.recurrenceID,
-                        RecurrenceException: e.recurrenceException
-                    }
+                        id: e.id,
+                        title: e.title,
+                        start: e.start,
+                        end: e.end,
+                        description: e.description, // You might not use description directly in EC events, handle in eventContent if needed
+                        // recurrenceRule: e.recurrencerule, // If you implement recurrence
+                        extendedProps: {
+                            type: e.type || 1 // Store type in extendedProps for eventContent/classNames
+                        }
+                    };
                 });
             }
 
             defaultEvent(title) {
                 var e = new Event({ title: title });
 
-                // sample 1-hour event in local timezone 
+                // sample 1-hour event in local timezone
                 var d = new Date();
                 d.setHours(12, 0, 0, 0);
                 e.start = d.toISOString();
@@ -586,7 +515,7 @@ https://cdn.jsdelivr.net/npm/chrono-node@1.4.9/dist/chrono.min.js
                         </span>
                     </button>
                     <div class="hidden flex-shrink-0">
-                        <span class="mx-1 text-gray-300">&middot;</span>
+                        <span class="mx-1 text-gray-300">·</span>
                         <a :href="calendar.id + '.ics'"
                             class="text-gray-600 hover:text-blue-500 transition-colors">iCal</a>
                     </div>
@@ -754,21 +683,21 @@ Type 3 = Other</pre>
         const QuickAdd = {
             template: `
     <span class="inline-flex items-start">
-        <button @click="showDialog" 
+        <button @click="showDialog"
                 class="text-gray-500 hover:text-blue-500 p-1.5 rounded-full transition-colors">
             <span class="text-nowrap px-3 py-1 text-white bg-gray-500 rounded-full text-xs hover:bg-blue-600 transition-colors flex-shrink-0">+Event <!-- (⌘E) -->
             </span>
             <kbd class="hidden px-1.5 py-0.5 text-xs bg-gray-100 rounded">⌘E</kbd>
         </button>
 
-        <div v-if="dialogVisible" 
+        <div v-if="dialogVisible"
              class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div class="bg-white rounded-lg p-6 w-[80%] max-w-[500px]">
                 <h3 class="text-lg font-semibold mb-4">Quick Add Event</h3>
                 <form @submit.prevent="createEvent">
-                    <textarea v-model="description" 
-                             placeholder="Enter details ('Meet John tomorrow at 2pm')" 
-                             rows="3" 
+                    <textarea v-model="description"
+                             placeholder="Enter details ('Meet John tomorrow at 2pm')"
+                             rows="3"
                              @keydown.enter.prevent="handleEnter"
                              class="w-full p-2 border rounded mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500">
                     </textarea>
@@ -780,7 +709,7 @@ Type 3 = Other</pre>
                     </div>
 
                     <pre class="bg-gray-50 p-4 rounded text-sm mb-4">
-Examples: 
+Examples:
 
 lunch tomorrow 2pm for 1 hour
 appointment 9/15 at 2:30pm
@@ -790,12 +719,12 @@ vacation dec 11 - dec 15
                     </pre>
 
                     <div class="flex justify-end gap-2">
-                        <button type="button" 
+                        <button type="button"
                                 @click="hideDialog"
                                 class="px-4 py-2 border rounded hover:bg-gray-50">
                             Cancel
                         </button>
-                        <button type="submit" 
+                        <button type="submit"
                                 :disabled="!isValidEvent"
                                 class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50">
                             Create
@@ -931,6 +860,7 @@ vacation dec 11 - dec 15
 
                     searchQuery: '',
                     searchResults: [],
+                    calendarInstance: null // For Event Calendar instance
                 }
             },
 
@@ -947,9 +877,33 @@ vacation dec 11 - dec 15
                     this.recentCalendars = this.recentManager.getAll();
                 });
 
-                window.scheduleObj = new ej.schedule.Schedule();
-                scheduleObj.startHour = "05:00";
-                scheduleObj.views = ['Day', 'Week', 'Month', 'Year', 'Agenda'];
+
+                this.calendarInstance = new EventCalendar(document.getElementById('Schedule'), {
+                    plugins: [EventCalendar.TimeGrid, EventCalendar.DayGrid, EventCalendar.List, EventCalendar.InteractionPlugin],
+                    view: 'timeGridWeek',
+                    slotMinTime: '05:00',
+                    events: this.syncFusionEvents,
+                    views: {
+                        timeGridWeek: { type: 'timeGridWeek' },
+                        timeGridDay: { type: 'timeGridDay' },
+                        dayGridMonth: { type: 'dayGridMonth' },
+                        listWeek: { type: 'listWeek' },
+                        listDay: { type: 'listDay' },
+                        listMonth: { type: 'listMonth' },
+                        listYear: { type: 'listYear' },
+                    },
+                    editable: true,
+                    selectable: true,
+                    selectMirror: true,
+                    eventDrop: this.handleEventDrop,
+                    eventResize: this.handleEventResize,
+                    dateClick: this.handleDateClick,
+                    select: this.handleSelect,
+                    eventClick: this.handleEventClick,
+                    eventContent: this.eventContent,
+                    eventClassNames: this.eventClassNames,
+                });
+
 
                 // set params from URL
                 var url = new URL(window.location.href.toLowerCase());
@@ -957,151 +911,36 @@ vacation dec 11 - dec 15
                 var view_param = url.searchParams.get("v") || url.searchParams.get("view");
 
                 if (d = parseDate(date_param)) {
-                    scheduleObj.selectedDate = d;
+                    this.calendarInstance.setOption('date', d);
                 }
 
                 if (view_param) {
+                    let ecViewName = '';
                     switch (view_param.toLowerCase()) {
                         case "d":
                         case "day":
-                            scheduleObj.currentView = "Day"; break;
+                            ecViewName = "timeGridDay"; break;
                         case "w":
                         case "week":
-                            scheduleObj.currentView = "Week"; break;
+                            ecViewName = "timeGridWeek"; break;
                         case "m":
                         case "month":
-                            scheduleObj.currentView = "Month"; break;
+                            ecViewName = "dayGridMonth"; break;
                         case "y":
                         case "year":
-                            scheduleObj.currentView = "Year"; break;
+                            ecViewName = "listYear"; break; // No year view in timegrid/daygrid, using listYear as fallback
                         case "a":
                         case "agenda":
-                            scheduleObj.currentView = "Agenda"; break;
+                            ecViewName = "listWeek"; break; // No agenda view, using listWeek as fallback
                         default:
+                            ecViewName = 'timeGridWeek'; // Default if invalid view param
                             break;
                     }
-                }
-
-                // disable drag and drop / resizing for touch devices
-                var touchDevice = ('ontouchstart' in document.documentElement);
-                scheduleObj.allowDragAndDrop = !touchDevice;
-                scheduleObj.allowResizing = !touchDevice;
-
-                // live binding to events
-                scheduleObj.eventSettings.dataSource = this.syncFusionEvents;
-                scheduleObj.actionComplete = (ev) => {
-                    switch (ev.requestType) {
-                        case 'eventChanged':
-                        case 'eventCreated':
-                        case 'eventRemoved':
-                            console.log("actionComplete()", ev, this.syncFusionEvents, scheduleObj.eventsData);
-                            this.calendar.setEvents(this.syncFusionEvents);
-                            break;
-                    }
-                    // console.log(ev);
-                };
-
-                // color events based on type
-                var COLORS = [
-                    "#3f51b5",
-                    "#e3165b",
-                    "#ff6652",
-                    "#4caf50",
-                    "#ff9800",
-                    "#03a9f4",
-                    "#9e9e9e",
-                    "#27282f"
-                ];
-
-                scheduleObj.eventRendered = (args) => {
-                    // change color as needed
-                    categoryColor = COLORS[args.data.Type - 1] || COLORS[0];
-                    if (scheduleObj.currentView === 'Agenda') {
-                        args.element.firstChild.style.borderLeftColor = categoryColor;
-                    } else {
-                        args.element.style.backgroundColor = categoryColor;
+                    if (ecViewName) {
+                        this.calendarInstance.setOption('view', ecViewName);
                     }
                 }
 
-                // custom display for types
-                scheduleObj.popupOpen = (args) => {
-
-                    if (args.type === 'Editor') {
-                        // console.log("Editor call");
-
-                        function setColor(id) {
-                            if (!window.btnObj) {
-                                return;
-                            }
-
-                            window.btnObj.element.style.background = COLORS[id - 1];
-                            window.inputEle.setAttribute('value', id);
-
-                            // Explicitly set the Type on the event data object
-                            args.data.Type = parseInt(id);
-                            // console.log("Color set to:", id, "for event:", args.data);
-                        }
-
-                        // Initial setup
-                        if (!args.element.querySelector('.custom-field-row-color')) {
-
-                            // console.log("Initial args", args);
-
-                            // button dropdown
-                            // TODO: allow live edit (vs reload for types)
-                            let items = app.getTypes();
-
-                            window.btnObj = new ej.splitbuttons.DropDownButton({
-                                items: items,
-                                iconCss: 'e-type',
-                                select: (button_args) => {
-                                    // console.log("select type args", button_args);
-                                    let type = button_args.item.value;
-                                    inputEle.value = type;
-                                    args.data.Type = type;
-                                    setColor(type);
-                                }
-                            });
-
-                            var createElement = ej.base.createElement;
-                            let row = createElement('div', { className: 'custom-field-row-color' });
-                            let formElement = args.element.querySelector('.e-schedule-form');
-                            formElement.firstChild.insertBefore(row, args.element.querySelector('.e-description-row'));
-                            let container = createElement('div', { className: 'custom-field-container', attrs: { name: 'Type' } });
-
-                            window.inputEle = createElement('input', {
-                                className: 'e-type e-field', attrs: { name: 'Type' }
-                            });
-                            container.appendChild(window.inputEle);
-                            row.appendChild(container);
-
-                            btnObj.appendTo(container);
-                            window.inputEle.setAttribute('name', 'Type');
-                            window.inputEle.style.display = "none";
-                            window.inputEle.setAttribute('value', args.data.Type);
-                        }
-
-                        // Initialize with existing type or default to Type 1
-                        const initialType = args.data.Type || 1;
-                        setColor(initialType);
-
-                        // Make sure the event has a Type property even if not selected
-                        if (!args.data.Type) {
-                            args.data.Type = 1; // Default to first type if not set
-                        }
-
-                        //setColor(args.data.Type);
-                    }
-                }
-
-                scheduleObj.appendTo('#Schedule');
-
-                // extended hours button
-                document.addEventListener('click', (e) => {
-                    if (e.target.className == "e-header-cells e-disable-dates") {
-                        this.calendar.options.extended = !this.calendar.options.extended;
-                    }
-                });
 
                 // populate sample data if needed, or load from local storage
                 if (!this.isExisting && this.calendar.events.length == 0 && !this.urlslug) {
@@ -1109,6 +948,8 @@ vacation dec 11 - dec 15
                     this.calendar.setEvents([defaultEvent]);
                     this.loadLocalStorage();    // attempt this
                     this.updateCalendarView();
+                } else {
+                    this.updateCalendarView(); // Initial data load from firebase or localstorage
                 }
             },
 
@@ -1139,8 +980,16 @@ vacation dec 11 - dec 15
                 'calendar.options.extended'(val) {
                     CalendarDataService.sync(this.calendar);
                     // console.log("calendar.options.extended changed", val);
-                    scheduleObj.startHour = val ? "00:00" : "05:00";
+                    if (this.calendarInstance) {
+                        this.calendarInstance.setOption('slotMinTime', val ? "00:00" : "05:00");
+                    }
                 },
+
+                syncFusionEvents(newValue, oldValue) {
+                    if (this.calendarInstance) {
+                        this.calendarInstance.setOption('events', newValue);
+                    }
+                }
             },
 
             methods: {
@@ -1161,7 +1010,6 @@ vacation dec 11 - dec 15
 
                 updateCalendarView() {
                     this.syncFusionEvents = this.calendar.getSyncFusionEvents();
-                    scheduleObj.eventSettings.dataSource = this.syncFusionEvents;
                 },
 
                 create() {
@@ -1201,15 +1049,16 @@ vacation dec 11 - dec 15
                         let id = i + 1;
                         let title = typeTitles[id] || `Type ${id}`;
 
-                        return { text: title, value: id, iconCss: `e-color-${id}` }
+                        return { text: title, value: id, iconCss: `e-color-${id}` } // Syncfusion classes - may not be needed
                     });
 
                     return types;
                 },
 
                 updateCurrentViewLink() {
-                    const currentView = scheduleObj.currentView.toLowerCase();
-                    const currentDate = scheduleObj.selectedDate.toISOString().slice(0, 10);
+                    if (!this.calendarInstance) return;
+                    const currentView = this.calendarInstance.getView().type;
+                    const currentDate = this.calendarInstance.getOption('date').toISOString().slice(0, 10);
                     this.currentViewLink = `${window.location.origin}/${this.calendar.id}?date=${currentDate}&view=${currentView}`;
                 },
 
@@ -1257,9 +1106,10 @@ vacation dec 11 - dec 15
                     }
                 },
                 jumpToEvent(event) {
+                    if (!this.calendarInstance) return;
                     let startDate = new Date(event.start);
-                    scheduleObj.selectedDate = startDate;
-                    scheduleObj.currentView = 'Week';
+                    this.calendarInstance.setOption('date', startDate);
+                    this.calendarInstance.setOption('view', 'timeGridWeek'); // Or desired view
                 },
 
                 toggleRecents() {
@@ -1366,6 +1216,80 @@ vacation dec 11 - dec 15
 
                 canShare() {
                     return !!navigator.share;
+                },
+
+                handleEventDrop(info) {
+                    const droppedEvent = info.event;
+                    const eventToUpdate = this.calendar.events.find(e => e.id === droppedEvent.id);
+                    if (eventToUpdate) {
+                        eventToUpdate.start = droppedEvent.start.toISOString();
+                        eventToUpdate.end = droppedEvent.end.toISOString();
+                        this.calendar.setEvents(this.calendar.events);
+                    }
+                },
+
+                handleEventResize(info) {
+                    const resizedEvent = info.event;
+                    const eventToUpdate = this.calendar.events.find(e => e.id === resizedEvent.id);
+                    if (eventToUpdate) {
+                        eventToUpdate.start = resizedEvent.start.toISOString();
+                        eventToUpdate.end = resizedEvent.end.toISOString();
+                        this.calendar.setEvents(this.calendar.events);
+                    }
+                },
+                handleEventClick(info) {
+                    const title = prompt('Event Title:', info.event.title);
+                    if (title) {
+                        const eventToUpdate = this.calendar.events.find(e => e.id === info.event.id);
+                        if (eventToUpdate) {
+                            eventToUpdate.title = title;
+                            this.calendar.setEvents(this.calendar.events);
+                        }
+                    }
+                },
+
+                handleDateClick(info) {
+                    const clickedDate = info.date;
+                    const endDateTime = new Date(clickedDate);
+                    endDateTime.setHours(clickedDate.getHours() + 1); // Default 1-hour event
+
+                    const newEvent = new Event({
+                        title: 'New Event',
+                        start: clickedDate.toISOString(),
+                        end: endDateTime.toISOString()
+                    });
+
+                    this.calendar.events.push(newEvent);
+                    this.calendar.setEvents(this.calendar.events);
+                },
+
+                handleSelect(info) {
+                    const newEvent = new Event({
+                        title: 'New Event',
+                        start: info.start.toISOString(),
+                        end: info.end.toISOString()
+                    });
+
+                    this.calendar.events.push(newEvent);
+                    this.calendar.setEvents(this.calendar.events);
+                    if (this.calendarInstance) {
+                        this.calendarInstance.unselect(); // Clear the selection
+                    }
+                },
+                eventContent(arg) {
+                    const event = arg.event;
+                    const type = event.extendedProps.type || 1; // Get type from extendedProps
+
+                    // Basic example: Display title and add a class based on type
+                    return {
+                        classNames: [`e-color-${type}`], // Example class for color (adapt CSS)
+                        text: event.title
+                    };
+                },
+                eventClassNames(arg) { // Alternative way to add classes
+                    const event = arg.event;
+                    const type = event.extendedProps.type || 1;
+                    return [`e-color-${type}`]; // Example class for color
                 }
             }
         };
@@ -1396,7 +1320,7 @@ vacation dec 11 - dec 15
         const linkifyObserver = new MutationObserver((mutations) => {
             mutations.forEach((mutation) => {
                 if (mutation.type === 'childList') {
-                    const descriptionEl = document.querySelector(".e-event-popup .e-description-details");
+                    const descriptionEl = document.querySelector(".e-event-popup .e-description-details"); // Adapt selector if needed for EC
                     if (descriptionEl && !descriptionEl.hasAttribute('data-processed')) {
                         descriptionEl.setAttribute('data-processed', 'true');
                         descriptionEl.innerHTML = linkify(descriptionEl.innerHTML);
