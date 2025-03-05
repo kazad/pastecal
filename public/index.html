@@ -51,12 +51,8 @@ Copyright (c) 2022 Kalid Azad
     <!-- CDN Development (always latest) -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 
-    <!-- Syncfusion styles: https://ej2.syncfusion.com/documentation/appearance/theme/ -->
-    <link href="https://cdn.syncfusion.com/ej2/ej2-base/styles/material.css" rel="stylesheet" type="text/css" />
-    <link href="https://cdn.syncfusion.com/ej2/material.css" rel="stylesheet" type="text/css" />
-
-    <!-- Essential JS 2 Scheduler's material theme -->
-    <link href="https://cdn.syncfusion.com/ej2/ej2-schedule/styles/material.css" rel="stylesheet" type="text/css" />
+    <!-- FullCalendar CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" type="text/css" />
 
     <!-- Add Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -71,103 +67,218 @@ Copyright (c) 2022 Kalid Azad
             text-decoration: underline;
         }
 
-        /* Keep only Syncfusion customizations */
-        .e-toolbar-item.e-today {
+        /* FullCalendar customizations */
+        .fc-today-button {
             display: none !important;
         }
 
-        .e-schedule .e-vertical-view .e-time-cells-wrap table td,
-        .e-schedule .e-vertical-view .e-work-cells {
+        .fc-timegrid-slot {
             height: 24px !important;
         }
 
-        .e-schedule .e-month-view .e-work-cells {
+        .fc-daygrid-day {
             height: 100px !important;
         }
 
-        td.e-header-cells.e-disable-dates::before {
-            content: '12-4 AM';
-            width: 100%;
-            margin: 0px auto;
-            margin-top: 40%;
-            text-align: center;
-            display: inline-block;
-            color: #36b1f6;
-            cursor: pointer;
+        /* Event type colors */
+        .event-type-1 {
+            background-color: #3f51b5 !important;
+            border-color: #3f51b5 !important;
         }
 
-        td.e-header-cells.e-disable-dates:hover {
-            background-color: #fafafa !important;
+        .event-type-2 {
+            background-color: #e3165b !important;
+            border-color: #e3165b !important;
         }
 
-        /* Keep color classes for event types */
-        span.e-menu-icon.e-color-1 {
-            background: #3f51b5;
+        .event-type-3 {
+            background-color: #ff6652 !important;
+            border-color: #ff6652 !important;
         }
 
-        span.e-menu-icon.e-color-2 {
-            background: #e3165b;
+        .event-type-4 {
+            background-color: #4caf50 !important;
+            border-color: #4caf50 !important;
         }
 
-        span.e-menu-icon.e-color-3 {
-            background: #ff6652;
+        .event-type-5 {
+            background-color: #ff9800 !important;
+            border-color: #ff9800 !important;
         }
 
-        span.e-menu-icon.e-color-4 {
-            background: #4caf50;
+        .event-type-6 {
+            background-color: #03a9f4 !important;
+            border-color: #03a9f4 !important;
         }
 
-        span.e-menu-icon.e-color-5 {
-            background: #ff9800;
+        .event-type-7 {
+            background-color: #9e9e9e !important;
+            border-color: #9e9e9e !important;
         }
 
-        span.e-menu-icon.e-color-6 {
-            background: #03a9f4;
+        .event-type-8 {
+            background-color: #27282f !important;
+            border-color: #27282f !important;
         }
 
-        span.e-menu-icon.e-color-7 {
-            background: #9e9e9e;
-        }
-
-        span.e-menu-icon.e-color-8 {
-            background: #27282f;
-        }
-
-        /* Keep essential Syncfusion form styles */
-        .custom-field-row-color {
-            position: absolute;
-            top: 1rem;
-            right: 25px;
-        }
-
-        .custom-field-row-color .e-caret {
-            color: #eee;
-        }
-
-        /* make room for color picker */
-        .e-subject-container {
-            margin-right: 50px;
-        }
-
-        .e-schedule-dialog .e-subject-container {
-            width: 100%;
-        }
-
-        .e-location-container {
-            display: none;
-        }
-
-        /* font overrides */
+        /* Font overrides */
         html,
-        div#Schedule,
-        .e-control,
-        .e-css {
+        .fc {
             font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !important;
         }
 
-        /* some fonts get cut off */
-        .e-schedule.e-device .e-vertical-view .e-time-cells-wrap {
-            overflow: visible;
+        /* Event popup styles */
+        .event-popup {
+            position: absolute;
+            z-index: 1000;
+            background: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+            max-width: 300px;
+        }
+
+        .event-popup-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .event-popup-title {
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .event-popup-close {
+            cursor: pointer;
+        }
+
+        .event-popup-content {
+            margin-bottom: 10px;
+        }
+
+        .event-popup-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .event-popup-button {
+            padding: 5px 10px;
+            border-radius: 3px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .event-popup-edit {
+            background-color: #f0f0f0;
+        }
+
+        .event-popup-delete {
+            background-color: #ff6652;
+            color: white;
+        }
+
+        /* Event form styles */
+        .event-form {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1001;
+        }
+
+        .event-form-content {
+            background: white;
+            border-radius: 5px;
+            padding: 20px;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        .event-form-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .event-form-title {
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .event-form-close {
+            cursor: pointer;
+        }
+
+        .event-form-field {
+            margin-bottom: 15px;
+        }
+
+        .event-form-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .event-form-input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+
+        .event-form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .event-form-button {
+            padding: 8px 15px;
+            border-radius: 3px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .event-form-cancel {
+            background-color: #f0f0f0;
+        }
+
+        .event-form-save {
+            background-color: #4caf50;
+            color: white;
+        }
+
+        .event-form-delete {
+            background-color: #ff6652;
+            color: white;
+            margin-right: auto;
+        }
+
+        .event-type-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .event-type-option {
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+
+        .event-type-option.selected {
+            border-color: #000;
         }
     </style>
 
@@ -218,11 +329,8 @@ Copyright (c) 2022 Kalid Azad
         }
     </style>
 
-    <!-- Essential JS 2 all script -->
-    <script src="https://cdn.syncfusion.com/ej2/23.2.6/dist/ej2.min.js" type="text/javascript"></script>
-    <script>
-        ej.base.registerLicense('Ngo9BigBOggjHTQxAR8/V1NHaF1cW2hIfEx1RHxQdld5ZFRHallYTnNWUj0eQnxTdEZiW39fcXJXR2JUV0NyWg==');
-    </script>
+    <!-- FullCalendar JS -->
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
 
     <!-- firebase -->
     <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-compat.js"></script>
@@ -744,7 +852,7 @@ Type 3 = Other</pre>
         </panel>
 
         <div id="cal2_wrap" style="width: 100%; height: 100%;">
-            <div id="Schedule"></div>
+            <div id="calendar"></div>
         </div>
         <pre v-text="syncFusionEvents" v-if="debug"></pre>
         <pre v-text="calendar" v-if="debug"></pre>
@@ -948,157 +1056,50 @@ vacation dec 11 - dec 15
                 });
 
                 window.scheduleObj = new ej.schedule.Schedule();
-                scheduleObj.startHour = "05:00";
-                scheduleObj.views = ['Day', 'Week', 'Month', 'Year', 'Agenda'];
-
-                // set params from URL
+                // Initialize FullCalendar
+                Utils.init();
+                
+                // Set params from URL
                 var url = new URL(window.location.href.toLowerCase());
                 var date_param = url.searchParams.get("d") || url.searchParams.get("date");
                 var view_param = url.searchParams.get("v") || url.searchParams.get("view");
 
                 if (d = parseDate(date_param)) {
-                    scheduleObj.selectedDate = d;
+                    calendar.gotoDate(d);
                 }
 
                 if (view_param) {
                     switch (view_param.toLowerCase()) {
                         case "d":
                         case "day":
-                            scheduleObj.currentView = "Day"; break;
+                            calendar.changeView('timeGridDay'); break;
                         case "w":
                         case "week":
-                            scheduleObj.currentView = "Week"; break;
+                            calendar.changeView('timeGridWeek'); break;
                         case "m":
                         case "month":
-                            scheduleObj.currentView = "Month"; break;
+                            calendar.changeView('dayGridMonth'); break;
                         case "y":
                         case "year":
-                            scheduleObj.currentView = "Year"; break;
+                            calendar.changeView('multiMonthYear'); break;
                         case "a":
                         case "agenda":
-                            scheduleObj.currentView = "Agenda"; break;
+                            calendar.changeView('listWeek'); break;
                         default:
                             break;
                     }
                 }
 
-                // disable drag and drop / resizing for touch devices
+                // Disable drag and drop / resizing for touch devices
                 var touchDevice = ('ontouchstart' in document.documentElement);
-                scheduleObj.allowDragAndDrop = !touchDevice;
-                scheduleObj.allowResizing = !touchDevice;
-
-                // live binding to events
-                scheduleObj.eventSettings.dataSource = this.syncFusionEvents;
-                scheduleObj.actionComplete = (ev) => {
-                    switch (ev.requestType) {
-                        case 'eventChanged':
-                        case 'eventCreated':
-                        case 'eventRemoved':
-                            console.log("actionComplete()", ev, this.syncFusionEvents, scheduleObj.eventsData);
-                            this.calendar.setEvents(this.syncFusionEvents);
-                            break;
-                    }
-                    // console.log(ev);
-                };
-
-                // color events based on type
-                var COLORS = [
-                    "#3f51b5",
-                    "#e3165b",
-                    "#ff6652",
-                    "#4caf50",
-                    "#ff9800",
-                    "#03a9f4",
-                    "#9e9e9e",
-                    "#27282f"
-                ];
-
-                scheduleObj.eventRendered = (args) => {
-                    // change color as needed
-                    categoryColor = COLORS[args.data.Type - 1] || COLORS[0];
-                    if (scheduleObj.currentView === 'Agenda') {
-                        args.element.firstChild.style.borderLeftColor = categoryColor;
-                    } else {
-                        args.element.style.backgroundColor = categoryColor;
-                    }
+                if (touchDevice) {
+                    calendar.setOption('editable', false);
+                    calendar.setOption('selectable', false);
                 }
 
-                // custom display for types
-                scheduleObj.popupOpen = (args) => {
-
-                    if (args.type === 'Editor') {
-                        // console.log("Editor call");
-
-                        function setColor(id) {
-                            if (!window.btnObj) {
-                                return;
-                            }
-
-                            window.btnObj.element.style.background = COLORS[id - 1];
-                            window.inputEle.setAttribute('value', id);
-
-                            // Explicitly set the Type on the event data object
-                            args.data.Type = parseInt(id);
-                            // console.log("Color set to:", id, "for event:", args.data);
-                        }
-
-                        // Initial setup
-                        if (!args.element.querySelector('.custom-field-row-color')) {
-
-                            // console.log("Initial args", args);
-
-                            // button dropdown
-                            // TODO: allow live edit (vs reload for types)
-                            let items = app.getTypes();
-
-                            window.btnObj = new ej.splitbuttons.DropDownButton({
-                                items: items,
-                                iconCss: 'e-type',
-                                select: (button_args) => {
-                                    // console.log("select type args", button_args);
-                                    let type = button_args.item.value;
-                                    inputEle.value = type;
-                                    args.data.Type = type;
-                                    setColor(type);
-                                }
-                            });
-
-                            var createElement = ej.base.createElement;
-                            let row = createElement('div', { className: 'custom-field-row-color' });
-                            let formElement = args.element.querySelector('.e-schedule-form');
-                            formElement.firstChild.insertBefore(row, args.element.querySelector('.e-description-row'));
-                            let container = createElement('div', { className: 'custom-field-container', attrs: { name: 'Type' } });
-
-                            window.inputEle = createElement('input', {
-                                className: 'e-type e-field', attrs: { name: 'Type' }
-                            });
-                            container.appendChild(window.inputEle);
-                            row.appendChild(container);
-
-                            btnObj.appendTo(container);
-                            window.inputEle.setAttribute('name', 'Type');
-                            window.inputEle.style.display = "none";
-                            window.inputEle.setAttribute('value', args.data.Type);
-                        }
-
-                        // Initialize with existing type or default to Type 1
-                        const initialType = args.data.Type || 1;
-                        setColor(initialType);
-
-                        // Make sure the event has a Type property even if not selected
-                        if (!args.data.Type) {
-                            args.data.Type = 1; // Default to first type if not set
-                        }
-
-                        //setColor(args.data.Type);
-                    }
-                }
-
-                scheduleObj.appendTo('#Schedule');
-
-                // extended hours button
+                // Add extended hours toggle button
                 document.addEventListener('click', (e) => {
-                    if (e.target.className == "e-header-cells e-disable-dates") {
+                    if (e.target.classList.contains('fc-timegrid-axis-cushion')) {
                         this.calendar.options.extended = !this.calendar.options.extended;
                     }
                 });
@@ -1139,7 +1140,7 @@ vacation dec 11 - dec 15
                 'calendar.options.extended'(val) {
                     CalendarDataService.sync(this.calendar);
                     // console.log("calendar.options.extended changed", val);
-                    scheduleObj.startHour = val ? "00:00" : "05:00";
+                    calendar.setOption('slotMinTime', val ? '00:00:00' : '05:00:00');
                 },
             },
 
@@ -1160,8 +1161,26 @@ vacation dec 11 - dec 15
                 },
 
                 updateCalendarView() {
-                    this.syncFusionEvents = this.calendar.getSyncFusionEvents();
-                    scheduleObj.eventSettings.dataSource = this.syncFusionEvents;
+                    // Remove all events
+                    const events = calendar.getEvents();
+                    events.forEach(event => event.remove());
+                    
+                    // Add current events
+                    const currentEvents = this.calendar.events.map(e => ({
+                        id: e.id,
+                        title: e.title,
+                        start: e.start,
+                        end: e.end,
+                        extendedProps: {
+                            description: e.description,
+                            type: e.type || 1,
+                            recurrencerule: e.recurrencerule,
+                            recurrenceID: e.recurrenceID,
+                            recurrenceException: e.recurrenceException
+                        }
+                    }));
+                    
+                    calendar.addEventSource(currentEvents);
                 },
 
                 create() {
@@ -1208,9 +1227,18 @@ vacation dec 11 - dec 15
                 },
 
                 updateCurrentViewLink() {
-                    const currentView = scheduleObj.currentView.toLowerCase();
-                    const currentDate = scheduleObj.selectedDate.toISOString().slice(0, 10);
-                    this.currentViewLink = `${window.location.origin}/${this.calendar.id}?date=${currentDate}&view=${currentView}`;
+                    const currentView = calendar.view.type;
+                    const currentDate = calendar.getDate().toISOString().slice(0, 10);
+                    
+                    // Map FullCalendar view types to our URL parameter format
+                    let viewParam = 'week';
+                    if (currentView === 'timeGridDay') viewParam = 'day';
+                    else if (currentView === 'timeGridWeek') viewParam = 'week';
+                    else if (currentView === 'dayGridMonth') viewParam = 'month';
+                    else if (currentView === 'multiMonthYear') viewParam = 'year';
+                    else if (currentView === 'listWeek') viewParam = 'agenda';
+                    
+                    this.currentViewLink = `${window.location.origin}/${this.calendar.id}?date=${currentDate}&view=${viewParam}`;
                 },
 
                 getCalendarLink() {
@@ -1346,7 +1374,8 @@ vacation dec 11 - dec 15
                     const newEvent = new Event({
                         title: event.subject,
                         start: event.startDateTime,
-                        end: event.endDateTime
+                        end: event.endDateTime,
+                        type: 1
                     });
                     this.calendar.events.push(newEvent);
                     this.calendar.setEvents(this.calendar.events);

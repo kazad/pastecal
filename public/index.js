@@ -17,6 +17,7 @@ let nanoid = (t = 21) => {
 };
 
 var Utils = {};
+var calendar; // Global calendar variable
 
 Utils.nanoid = nanoid;
 
@@ -87,36 +88,278 @@ Utils.init = function () {
   Utils.sync();
   console.log(_calstore);
 
-  // event handlers
-  calendar.on({
-    clickSchedule: function (e) {
-      console.log("clickSchedule", e);
+  // Initialize FullCalendar
+  const calendarEl = document.getElementById('calendar');
+  calendar = new FullCalendar.Calendar(calendarEl, {
+    initialView: 'timeGridWeek',
+    headerToolbar: {
+      left: 'prev,next',
+      center: 'title',
+      right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
     },
-    beforeCreateSchedule: function (e) {
-      console.log("beforeCreateSchedule", e);
-      // open a creation popup
-      // If you dont' want to show any popup, just use `e.guide.clearGuideElement()`
-
-      // then close guide element(blue box from dragging or clicking days)
-      // e.guide.clearGuideElement();
-      Utils.createEvent(e);
-      Utils.render();
+    slotMinTime: '05:00:00',
+    editable: true,
+    selectable: true,
+    selectMirror: true,
+    dayMaxEvents: true,
+    events: Utils.getEvents().map(Utils.convertToFullCalendarEvent),
+    eventClick: function(info) {
+      console.log("eventClick", info);
+      Utils.showEventPopup(info);
     },
-    beforeUpdateSchedule: function (e) {
-      console.log("beforeUpdateSchedule", e);
-      e.schedule.start = e.start;
-      e.schedule.end = e.end;
-      // calendar.updateSchedule(e.schedule.id, e.schedule.calendarId, e.schedule);
-      Utils.updateEvent(e);
-      Utils.render();
+    select: function(info) {
+      console.log("select", info);
+      Utils.showEventForm({
+        start: info.start,
+        end: info.end,
+        allDay: info.allDay
+      });
     },
-    beforeDeleteSchedule: function (e) {
-      console.log("beforeDeleteSchedule", e);
-      //cal.deleteSchedule(e.schedule.id, e.schedule.calendarId);
-      Utils.deleteEvent(e);
-      Utils.render();
+    eventDrop: function(info) {
+      console.log("eventDrop", info);
+      const updatedEvent = {
+        id: info.event.id,
+        start: info.event.start,
+        end: info.event.end || new Date(info.event.start.getTime() + 60*60*1000), // Default 1 hour
+        title: info.event.title,
+        type: info.event.extendedProps.type || 1
+      };
+      Utils.updateEvent(updatedEvent);
     },
+    eventResize: function(info) {
+      console.log("eventResize", info);
+      const updatedEvent = {
+        id: info.event.id,
+        start: info.event.start,
+        end: info.event.end,
+        title: info.event.title,
+        type: info.event.extendedProps.type || 1
+      };
+      Utils.updateEvent(updatedEvent);
+    },
+    eventDidMount: function(info) {
+      // Apply event type styling
+      const eventType = info.event.extendedProps.type || 1;
+      info.el.classList.add(`event-type-${eventType}`);
+    }
   });
+  
+  calendar.render();
+};
+
+// Convert our event format to FullCalendar format
+Utils.convertToFullCalendarEvent = function(event) {
+  return {
+    id: event.id,
+    title: event.title,
+    start: event.start,
+    end: event.end,
+    extendedProps: {
+      description: event.description,
+      type: event.type || 1,
+      recurrencerule: event.recurrencerule,
+      recurrenceID: event.recurrenceID,
+      recurrenceException: event.recurrenceException
+    }
+  };
+};
+
+// Show event popup when clicking on an event
+Utils.showEventPopup = function(info) {
+  // Remove any existing popup
+  const existingPopup = document.querySelector('.event-popup');
+  if (existingPopup) {
+    existingPopup.remove();
+  }
+  
+  const event = info.event;
+  const rect = info.el.getBoundingClientRect();
+  
+  const popup = document.createElement('div');
+  popup.className = 'event-popup';
+  popup.style.left = `${rect.left + window.scrollX}px`;
+  popup.style.top = `${rect.bottom + window.scrollY}px`;
+  
+  popup.innerHTML = `
+    <div class="event-popup-header">
+      <div class="event-popup-title">${event.title}</div>
+      <div class="event-popup-close">×</div>
+    </div>
+    <div class="event-popup-content">
+      <div>${new Date(event.start).toLocaleString()} - ${new Date(event.end || new Date(event.start.getTime() + 3600000)).toLocaleString()}</div>
+      <div>${event.extendedProps.description || ''}</div>
+    </div>
+    <div class="event-popup-actions">
+      <button class="event-popup-button event-popup-edit">Edit</button>
+      <button class="event-popup-button event-popup-delete">Delete</button>
+    </div>
+  `;
+  
+  document.body.appendChild(popup);
+  
+  // Close popup when clicking outside
+  document.addEventListener('click', function closePopup(e) {
+    if (!popup.contains(e.target) && !info.el.contains(e.target)) {
+      popup.remove();
+      document.removeEventListener('click', closePopup);
+    }
+  });
+  
+  // Close button
+  popup.querySelector('.event-popup-close').addEventListener('click', function() {
+    popup.remove();
+  });
+  
+  // Edit button
+  popup.querySelector('.event-popup-edit').addEventListener('click', function() {
+    popup.remove();
+    Utils.showEventForm({
+      id: event.id,
+      title: event.title,
+      start: event.start,
+      end: event.end,
+      description: event.extendedProps.description,
+      type: event.extendedProps.type || 1
+    });
+  });
+  
+  // Delete button
+  popup.querySelector('.event-popup-delete').addEventListener('click', function() {
+    if (confirm('Are you sure you want to delete this event?')) {
+      Utils.deleteEvent({ id: event.id });
+      Utils.render();
+      popup.remove();
+    }
+  });
+};
+
+// Show event form for creating/editing events
+Utils.showEventForm = function(eventData) {
+  // Remove any existing form
+  const existingForm = document.querySelector('.event-form');
+  if (existingForm) {
+    existingForm.remove();
+  }
+  
+  const isNew = !eventData.id;
+  const form = document.createElement('div');
+  form.className = 'event-form';
+  
+  const startDate = eventData.start ? new Date(eventData.start) : new Date();
+  const endDate = eventData.end ? new Date(eventData.end) : new Date(startDate.getTime() + 60*60*1000);
+  
+  // Format dates for input fields
+  const formatDateForInput = (date) => {
+    return date.toISOString().slice(0, 16); // Format: YYYY-MM-DDTHH:MM
+  };
+  
+  form.innerHTML = `
+    <div class="event-form-content">
+      <div class="event-form-header">
+        <div class="event-form-title">${isNew ? 'Create Event' : 'Edit Event'}</div>
+        <div class="event-form-close">×</div>
+      </div>
+      <div class="event-form-field">
+        <label class="event-form-label">Title</label>
+        <input type="text" class="event-form-input event-title" value="${eventData.title || ''}">
+      </div>
+      <div class="event-form-field">
+        <label class="event-form-label">Start</label>
+        <input type="datetime-local" class="event-form-input event-start" value="${formatDateForInput(startDate)}">
+      </div>
+      <div class="event-form-field">
+        <label class="event-form-label">End</label>
+        <input type="datetime-local" class="event-form-input event-end" value="${formatDateForInput(endDate)}">
+      </div>
+      <div class="event-form-field">
+        <label class="event-form-label">Description</label>
+        <textarea class="event-form-input event-description" rows="3">${eventData.description || ''}</textarea>
+      </div>
+      <div class="event-form-field">
+        <label class="event-form-label">Event Type</label>
+        <div class="event-type-selector">
+          ${Array(8).fill().map((_, i) => {
+            const typeNum = i + 1;
+            return `<div class="event-type-option event-type-${typeNum} ${(eventData.type || 1) == typeNum ? 'selected' : ''}" data-type="${typeNum}"></div>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="event-form-actions">
+        ${!isNew ? '<button class="event-form-button event-form-delete">Delete</button>' : ''}
+        <button class="event-form-button event-form-cancel">Cancel</button>
+        <button class="event-form-button event-form-save">Save</button>
+      </div>
+    </div>
+  `;
+  
+  document.body.appendChild(form);
+  
+  // Close button
+  form.querySelector('.event-form-close').addEventListener('click', function() {
+    form.remove();
+  });
+  
+  // Cancel button
+  form.querySelector('.event-form-cancel').addEventListener('click', function() {
+    form.remove();
+  });
+  
+  // Event type selection
+  const typeOptions = form.querySelectorAll('.event-type-option');
+  typeOptions.forEach(option => {
+    option.addEventListener('click', function() {
+      typeOptions.forEach(opt => opt.classList.remove('selected'));
+      this.classList.add('selected');
+    });
+  });
+  
+  // Save button
+  form.querySelector('.event-form-save').addEventListener('click', function() {
+    const title = form.querySelector('.event-title').value;
+    const start = new Date(form.querySelector('.event-start').value);
+    const end = new Date(form.querySelector('.event-end').value);
+    const description = form.querySelector('.event-description').value;
+    const type = parseInt(form.querySelector('.event-type-option.selected').dataset.type);
+    
+    if (!title) {
+      alert('Please enter a title');
+      return;
+    }
+    
+    if (start >= end) {
+      alert('End time must be after start time');
+      return;
+    }
+    
+    const eventToSave = {
+      id: eventData.id || Utils.nanoid(8),
+      title: title,
+      start: start.toISOString(),
+      end: end.toISOString(),
+      description: description,
+      type: type
+    };
+    
+    if (isNew) {
+      Utils.createEvent(eventToSave);
+    } else {
+      Utils.updateEvent(eventToSave);
+    }
+    
+    Utils.render();
+    form.remove();
+  });
+  
+  // Delete button (for existing events)
+  if (!isNew) {
+    form.querySelector('.event-form-delete').addEventListener('click', function() {
+      if (confirm('Are you sure you want to delete this event?')) {
+        Utils.deleteEvent({ id: eventData.id });
+        Utils.render();
+        form.remove();
+      }
+    });
+  }
 };
 
 Utils.sync = function () {
@@ -140,11 +383,11 @@ Utils.createEvent = function (e) {
   console.log("create event", e);
   var ev = {
     id: e.id ?? _calstore.events.length + 100,
-    calendarId: e.calendarId ?? 1,
     title: e.title,
-    category: e.category ?? "time",
-    start: e.start._date.toISOString(),
-    end: e.end._date.toISOString(),
+    start: e.start instanceof Date ? e.start.toISOString() : e.start,
+    end: e.end instanceof Date ? e.end.toISOString() : e.end,
+    description: e.description || "",
+    type: e.type || 1
   };
 
   _calstore.events.push(ev);
@@ -153,18 +396,12 @@ Utils.createEvent = function (e) {
 
 Utils.updateEvent = function (e) {
   console.log("update event", e);
-
-  // need better way to turn items from ScheduleEvent to a JSON object
-  e = { ...e.schedule, ...e.changes };
-  e.id = e.id ?? e.schedule.id;
   Utils.deleteEvent(e);
   Utils.createEvent(e);
-  // easier: do a delete, then create
 };
 
 Utils.deleteEvent = function (e) {
   console.log("delete event", e);
-  e.id = e.id ?? e.schedule.id;
   _calstore.events = _calstore.events.filter((ev) => ev.id != e.id);
   Utils.sync();
 };
@@ -179,8 +416,13 @@ Utils.getEvents = function () {
 };
 
 Utils.render = function () {
-  calendar.clear();
-  calendar.createSchedules(Utils.getEvents());
+  // Remove all events
+  const events = calendar.getEvents();
+  events.forEach(event => event.remove());
+  
+  // Add current events
+  const currentEvents = Utils.getEvents().map(Utils.convertToFullCalendarEvent);
+  calendar.addEventSource(currentEvents);
 };
 
 function parseHumanWrittenCalendar(entry) {
