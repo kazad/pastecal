@@ -218,6 +218,95 @@ Copyright (c) 2022 Kalid Azad
         }
     </style>
 
+    <!-- Add styles for comments component -->
+    <style>
+        /* Styles for comments feature */
+        .comments-section {
+            margin-top: 15px;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+        }
+
+        .comment-list {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-bottom: 10px;
+        }
+
+        .comment-item {
+            padding: 8px 12px;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+        }
+
+        .comment-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8em;
+            color: #666;
+            margin-bottom: 4px;
+        }
+
+        .new-comment {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .new-comment input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .new-comment button {
+            background-color: #03a9f4;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 0 12px;
+            cursor: pointer;
+        }
+
+        .author-input-container {
+            margin-bottom: 8px;
+        }
+
+        .author-input {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        .comment-menu {
+            cursor: pointer;
+            color: #999;
+        }
+
+        .comment-actions {
+            position: absolute;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+        }
+
+        .comment-action {
+            padding: 6px 12px;
+            cursor: pointer;
+        }
+
+        .comment-action:hover {
+            background-color: #f5f5f5;
+        }
+    </style>
+
     <!-- Essential JS 2 all script -->
     <script src="https://cdn.syncfusion.com/ej2/23.2.6/dist/ej2.min.js" type="text/javascript"></script>
     <script>
@@ -246,6 +335,7 @@ Copyright (c) 2022 Kalid Azad
 https://cdn.jsdelivr.net/npm/chrono-node@1.4.9/dist/chrono.min.js
 "></script>
     <script src="index.js"></script>
+    <script src="comments.js"></script>
 
     <script>
         function debounce(func, timeout = 300) {
@@ -334,6 +424,9 @@ https://cdn.jsdelivr.net/npm/chrono-node@1.4.9/dist/chrono.min.js
                 this.recurrenceID = options.RecurrenceID || options.recurrenceID || null;
                 this.recurrenceException = options.RecurrenceException || options.recurrenceException || null;
 
+                // Support for comments
+                this.comments = options.Comments || options.comments || [];
+
                 // for SyncFusion Internal Object
                 if (options.StartTime) {
                     this.start = new Date(options.StartTime).toISOString() || null;
@@ -367,6 +460,7 @@ https://cdn.jsdelivr.net/npm/chrono-node@1.4.9/dist/chrono.min.js
                         Description: e.description,
                         RecurrenceRule: e.recurrencerule,
                         Type: e.type || 1,
+                        Comments: e.comments || [], // Include comments
 
                         //                        IsAllDay: e.allday,
                         Recurrence: e.repeat,
@@ -1052,6 +1146,9 @@ vacation dec 11 - dec 15
                     searchQuery: '',
                     searchResults: [],
 
+                    // For comments feature
+                    currentEvent: null,
+
                     // Settings
                     globalSettings: {
                         firstDayOfWeek: '0',
@@ -1155,6 +1252,9 @@ vacation dec 11 - dec 15
                     }
                 }
 
+                // Initialize comments feature
+                CommentsInitializer.setupCommentsForScheduler(scheduleObj, this);
+
                 // custom display for types
                 scheduleObj.popupOpen = (args) => {
 
@@ -1222,7 +1322,26 @@ vacation dec 11 - dec 15
                             args.data.Type = 1; // Default to first type if not set
                         }
 
-                        //setColor(args.data.Type);
+                        // Add comments to the Editor popup as well
+                        // We need to delay this to ensure the type dropdown is fully initialized
+                        setTimeout(() => {
+                            if (args.data) {
+                                this.currentEvent = args.data;
+                                console.log('Editor popup opened, adding comments component');
+                                CommentsInitializer.addCommentsToPopup(args);
+                            }
+                        }, 100);
+                    }
+                    else if (args.type === 'QuickInfo' || args.type === 'ViewEventInfo') {
+                        // Store the current event for commenting
+                        if (args.data) {
+                            this.currentEvent = args.data;
+
+                            console.log('Event popup opened, adding comments component');
+
+                            // Use the CommentsInitializer method to add comments
+                            CommentsInitializer.addCommentsToPopup(args);
+                        }
                     }
                 }
 
@@ -1816,10 +1935,34 @@ vacation dec 11 - dec 15
                     // Update notes
                     this.calendar.options.notes = newNotes;
                 },
+
+                // Method to update comments for an event
+                updateEventComments(eventId, comments) {
+                    // Find the event in our calendar events array
+                    const eventIndex = this.calendar.events.findIndex(e => e.id === eventId);
+
+                    if (eventIndex !== -1) {
+                        // Update the comments
+                        this.calendar.events[eventIndex].comments = comments;
+
+                        // Sync the updated events
+                        this.calendar.setEvents(this.calendar.events);
+
+                        // Also update the SyncFusion datasource for immediate display
+                        const sfEventIndex = this.syncFusionEvents.findIndex(e => e.Id === eventId);
+                        if (sfEventIndex !== -1) {
+                            this.syncFusionEvents[sfEventIndex].Comments = comments;
+                        }
+                    }
+                },
             }
         };
 
-        const app = Vue.createApp(CalendarVueApp).component('quick-add', QuickAdd).mount('#app');
+        // Register the EventComments component with the Vue app
+        const app = Vue.createApp(CalendarVueApp)
+            .component('quick-add', QuickAdd)
+            .component('event-comments', EventComments)
+            .mount('#app');
     </script>
 
     <script>
