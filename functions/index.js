@@ -246,11 +246,39 @@ exports.createPublicLink = onCall(async (request) => {
         }
 
         // Fetch source calendar data (only if we have a potential ID)
-        const { data: calendarData, ref: sourceCalRef } = await CalendarService.getCalendarData(sourceCalendarId);
+        // Try default root first, then read-only root
+        let calendarData = null;
+        let sourceCalRef = null;
+        let isSourceReadOnly = false;
 
-        // Ensure calendarData exists before proceeding
-        if (!calendarData) {
-            throw new functions.https.HttpsError('not-found', `Source calendar ${sourceCalendarId} not found.`);
+        try {
+            const result = await CalendarService.getCalendarData(sourceCalendarId, false); // isReadOnly = false
+            calendarData = result.data;
+            sourceCalRef = result.ref;
+            console.log(`Found source calendar ${sourceCalendarId} in default root.`);
+        } catch (error) {
+            if (error.code === 'not-found') {
+                console.log(`Source calendar ${sourceCalendarId} not found in default root. Trying read-only root.`);
+                try {
+                    const result = await CalendarService.getCalendarData(sourceCalendarId, true); // isReadOnly = true
+                    calendarData = result.data;
+                    sourceCalRef = result.ref; // Note: This ref points to the read-only location
+                    isSourceReadOnly = true;
+                    console.log(`Found source calendar ${sourceCalendarId} in read-only root.`);
+                } catch (innerError) {
+                    if (innerError.code === 'not-found') {
+                        throw new functions.https.HttpsError('not-found', `Source calendar ${sourceCalendarId} not found in either root.`);
+                    }
+                    throw innerError; // Re-throw unexpected errors from read-only fetch
+                }
+            } else {
+                throw error; // Re-throw unexpected errors from default fetch
+            }
+        }
+
+        // Ensure calendarData exists before proceeding (should be guaranteed by catches above)
+        if (!calendarData || !sourceCalRef) {
+            throw new functions.https.HttpsError('internal', `Failed to retrieve source calendar data for ${sourceCalendarId} unexpectedly.`);
         }
 
         const publicCalData = JSON.parse(JSON.stringify(calendarData));
@@ -264,7 +292,8 @@ exports.createPublicLink = onCall(async (request) => {
 
 
         await Promise.all([
-            sourceCalRef.child('options/publicViewId').set(publicViewId),
+            // Only update publicViewId on the *original* source if it was NOT read-only
+            isSourceReadOnly ? Promise.resolve() : sourceCalRef.child('options/publicViewId').set(publicViewId),
             admin.database().ref(`${READONLY_ROOT}/${publicViewId}`).set(publicCalData)
         ]);
 

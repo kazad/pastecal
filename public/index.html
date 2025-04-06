@@ -1878,6 +1878,10 @@ vacation dec 11 - dec 15
                         this.showShare = false;
                     } else {
                         this.closeAllPanels();
+                        // Pre-fill suggested ID if no read-only link exists yet
+                        if (!this.getReadOnlyLink()) {
+                            this.suggestedPublicId = randomID(8); // Generate an 8-char random ID
+                        }
                         this.showShare = true;
                     }
                 },
