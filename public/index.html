@@ -482,6 +482,30 @@ Copyright (c) 2022 Kalid Azad
                 }
             }
 
+            // Fetch data once (non-live)
+            static async fetchOnce(slug) {
+                if (!slug) return null;
+                try {
+                    const snapshot = await this.db.child(slug).once('value');
+                    return snapshot.val(); // Returns null if not found
+                } catch (error) {
+                    console.error(`Error fetching calendar ${slug} once:`, error);
+                    return null; // Or rethrow depending on desired error handling
+                }
+            }
+
+            // Fetch read-only data once (non-live)
+            static async fetchReadOnlyOnce(slug) {
+                if (!slug) return null;
+                try {
+                    const snapshot = await this.db_readonly.child(slug).once('value');
+                    return snapshot.val(); // Returns null if not found
+                } catch (error) {
+                    console.error(`Error fetching read-only calendar ${slug} once:`, error);
+                    return null; // Or rethrow
+                }
+            }
+
             // only sync if we have existed
             static sync(calendar) {
                 if (calendar && calendar.id && this.connected) {
@@ -954,16 +978,31 @@ Copyright (c) 2022 Kalid Azad
                             </p>
 
                             <!-- If no view-only link exists yet -->
-                            <div v-if="!getReadOnlyLink()" class="flex gap-2">
-                                <button @click="createReadOnlyLink"
-                                    class="px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none"
-                                        viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                                    </svg>
-                                    Create View-Only Link
-                                </button>
+                            <!-- If no view-only link exists yet -->
+                            <div v-if="!getReadOnlyLink()" class="space-y-2">
+                                <div class="flex gap-2 items-start">
+                                    <div class="flex-1">
+                                        <input type="text" v-model="suggestedPublicId"
+                                            placeholder="Enter custom ID (optional)"
+                                            class="w-full p-2 border rounded bg-gray-50 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400">
+                                        <p class="text-xs text-gray-400 mt-1">
+                                            3+ chars, letters, numbers, hyphens. Leave blank for random.
+                                        </p>
+                                    </div>
+                                    <button @click="createReadOnlyLink"
+                                        class="px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center flex-shrink-0 h-[38px]">
+                                        <!-- Match input height -->
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                        </svg>
+                                        Create Link
+                                    </button>
+                                </div>
+                                <!-- Add area for error messages -->
+                                <div v-if="readOnlyLinkError" class="text-red-600 text-xs mt-1">{{ readOnlyLinkError }}
+                                </div>
                             </div>
 
                             <!-- If view-only link already exists -->
@@ -1279,6 +1318,8 @@ vacation dec 11 - dec 15
                     showShare: false,
                     showSearch: false,
                     showSettings: false,
+                    suggestedPublicId: '', // For custom read-only ID input
+                    readOnlyLinkError: null, // To display errors from createReadOnlyLink
 
                     currentViewLink: '',
                     updateLinkTimer: null, // re-render share link
@@ -1312,198 +1353,13 @@ vacation dec 11 - dec 15
 
                 // Initialize local settings
                 this.initializeLocalSettings();
-                // We'll load and apply global settings after scheduleObj is initialized
 
-                // readonly: pastecal.com/view/ID
-                let path = location.pathname;
-                if (path?.startsWith('/view/')) {
-                    // Read-only view mode
-                    const viewId = path.split('/')[2];
-                    this.isReadOnly = true;
-
-                    // Subscribe to the read-only calendar
-                    CalendarDataService.subscribe_readonly(viewId, (c) => {
-                        this.calendar.import(c);
-                        // Add to recents when calendar loads, but mark as read-only
-                        if (c.title) {
-                            this.recentManager.add(viewId, `${c.title} (View Only)`, true);
-                            this.recentCalendars = this.recentManager.getAll();
-                        }
-                    });
-                } else {
-                    // default: pastecal.com/ID
-                    CalendarDataService.subscribe(this.calendar.id, (c) => {
-                        this.isExisting = true;
-                        this.calendar.import(c);
-                        // Add to recents when calendar loads
-                        this.recentManager.add(this.calendar.id, this.calendar.title);
-                        this.recentCalendars = this.recentManager.getAll();
-                    });
-                }
-
-                window.scheduleObj = new ej.schedule.Schedule();
-                scheduleObj.startHour = "05:00";
-                scheduleObj.views = ['Day', 'Week', 'Month', 'Year', 'Agenda'];
-
-                scheduleObj.readonly = this.isReadOnly;
-
-
-                // Set up scheduler first, then apply settings after initialization
-                // set params from URL
-                var sanitizedUrl = sanitizeUrl(window.location.href.toLowerCase());
-                var url = new URL(sanitizedUrl);
-                var date_param = url.searchParams.get("d") || url.searchParams.get("date");
-                var view_param = url.searchParams.get("v") || url.searchParams.get("view");
-
-                if (d = parseDate(date_param)) {
-                    scheduleObj.selectedDate = d;
-                }
-
-                if (view_param) {
-                    switch (view_param.toLowerCase()) {
-                        case "d":
-                        case "day":
-                            scheduleObj.currentView = "Day"; break;
-                        case "w":
-                        case "week":
-                            scheduleObj.currentView = "Week"; break;
-                        case "m":
-                        case "month":
-                            scheduleObj.currentView = "Month"; break;
-                        case "y":
-                        case "year":
-                            scheduleObj.currentView = "Year"; break;
-                        case "a":
-                        case "agenda":
-                            scheduleObj.currentView = "Agenda"; break;
-                        default:
-                            break;
-                    }
-                }
-
-                // disable drag and drop / resizing for touch devices
-                var touchDevice = ('ontouchstart' in document.documentElement);
-                scheduleObj.allowDragAndDrop = !touchDevice;
-                scheduleObj.allowResizing = !touchDevice;
-
-                // live binding to events
-                scheduleObj.eventSettings.dataSource = this.syncFusionEvents;
-                scheduleObj.actionComplete = (ev) => {
-                    switch (ev.requestType) {
-                        case 'eventChanged':
-                        case 'eventCreated':
-                        case 'eventRemoved':
-                            console.log("actionComplete()", ev, this.syncFusionEvents, scheduleObj.eventsData);
-                            this.calendar.setEvents(this.syncFusionEvents);
-                            break;
-                    }
-                    // console.log(ev);
-                };
-
-                // color events based on type
-                scheduleObj.eventRendered = (args) => {
-                    // change color as needed
-                    categoryColor = app.COLORS[args.data.Type - 1] || app.COLORS[0];
-                    if (scheduleObj.currentView === 'Agenda') {
-                        args.element.firstChild.style.borderLeftColor = categoryColor;
-                    } else {
-                        args.element.style.backgroundColor = categoryColor;
-                    }
-                }
-
-                // custom display for types
-                scheduleObj.popupOpen = (args) => {
-
-                    if (args.type === 'Editor') {
-                        // console.log("Editor call");
-
-                        function setColor(id) {
-                            if (!window.btnObj) {
-                                return;
-                            }
-
-                            window.btnObj.element.style.background = app.COLORS[id - 1];
-                            window.inputEle.setAttribute('value', id);
-
-                            // Explicitly set the Type on the event data object
-                            args.data.Type = parseInt(id);
-                            // console.log("Color set to:", id, "for event:", args.data);
-                        }
-
-                        // Initial setup
-                        if (!args.element.querySelector('.custom-field-row-color')) {
-
-                            // console.log("Initial args", args);
-
-                            // button dropdown
-                            // TODO: allow live edit (vs reload for types)
-                            let items = app.getTypes();
-
-                            window.btnObj = new ej.splitbuttons.DropDownButton({
-                                items: items,
-                                iconCss: 'e-type',
-                                select: (button_args) => {
-                                    // console.log("select type args", button_args);
-                                    let type = button_args.item.value;
-                                    inputEle.value = type;
-                                    args.data.Type = type;
-                                    setColor(type);
-                                }
-                            });
-
-                            var createElement = ej.base.createElement;
-                            let row = createElement('div', { className: 'custom-field-row-color' });
-                            let formElement = args.element.querySelector('.e-schedule-form');
-                            formElement.firstChild.insertBefore(row, args.element.querySelector('.e-description-row'));
-                            let container = createElement('div', { className: 'custom-field-container', attrs: { name: 'Type' } });
-
-                            window.inputEle = createElement('input', {
-                                className: 'e-type e-field', attrs: { name: 'Type' }
-                            });
-                            container.appendChild(window.inputEle);
-                            row.appendChild(container);
-
-                            btnObj.appendTo(container);
-                            window.inputEle.setAttribute('name', 'Type');
-                            window.inputEle.style.display = "none";
-                            window.inputEle.setAttribute('value', args.data.Type);
-                        }
-
-                        // Initialize with existing type or default to Type 1
-                        const initialType = args.data.Type || 1;
-                        setColor(initialType);
-
-                        // Make sure the event has a Type property even if not selected
-                        if (!args.data.Type) {
-                            args.data.Type = 1; // Default to first type if not set
-                        }
-
-                        //setColor(args.data.Type);
-                    }
-                }
-
-                scheduleObj.appendTo('#Schedule');
-
-                // Load and apply global settings after scheduleObj is fully initialized
-                this.loadGlobalSettings();
-                this.applyGlobalSettings();
-
-                // extended hours button
-                document.addEventListener('click', (e) => {
-                    if (e.target.className == "e-header-cells e-disable-dates") {
-                        if (!this.calendar.options) this.calendar.options = {};
-                        this.calendar.options.extended = !this.calendar?.options?.extended;
-                    }
+                // Load calendar data and then initialize scheduler, ensuring Vue context is ready
+                this.$nextTick(() => {
+                    this.loadCalendarData();
                 });
 
-                // populate sample data if needed, or load from local storage
-                if (!this.isExisting && this.calendar.events.length == 0 && !this.urlslug) {
-                    var defaultEvent = this.calendar.defaultEvent("Sample event");
-                    this.calendar.setEvents([defaultEvent]);
-                    this.loadLocalStorage();    // attempt this
-                    this.updateCalendarView();
-                }
-            },
+            }, // End mounted()
 
             watch: {
                 showShare(newValue) {
@@ -1540,6 +1396,235 @@ vacation dec 11 - dec 15
             },
 
             methods: {
+                async loadCalendarData() {
+                    try {
+                        if (this.urlslug) {
+                            console.log(`Attempting to load calendar for slug: ${this.urlslug}`);
+                            // 1. Check Read-Only first
+                            const readOnlyData = await CalendarDataService.fetchReadOnlyOnce(this.urlslug);
+                            if (readOnlyData) {
+                                console.log(`Found read-only calendar: ${this.urlslug}`);
+                                this.isReadOnly = true;
+                                this.isExisting = true;
+                                this.calendar.import(readOnlyData);
+                                if (readOnlyData.title) {
+                                    this.recentManager.add(this.urlslug, `${readOnlyData.title} (View Only)`, true);
+                                    this.recentCalendars = this.recentManager.getAll();
+                                }
+                                CalendarDataService.subscribe_readonly(this.urlslug, (c) => { this.calendar.import(c); });
+                                console.log(`Final calendar state before scheduler init: isReadOnly=${this.isReadOnly}, isExisting=${this.isExisting}, id=${this.calendar.id}`);
+                                this.initializeScheduler(); // Initialize after loading
+                                return;
+                            }
+
+                            // 2. Check Editable if not found in read-only
+                            console.log(`Calendar ${this.urlslug} not found in read-only. Checking editable...`);
+                            const editableData = await CalendarDataService.fetchOnce(this.urlslug);
+                            if (editableData) {
+                                console.log(`Found editable calendar: ${this.urlslug}`);
+                                this.isReadOnly = false;
+                                this.isExisting = true;
+                                this.calendar.import(editableData);
+                                if (editableData.title) {
+                                    this.recentManager.add(this.urlslug, editableData.title);
+                                    this.recentCalendars = this.recentManager.getAll();
+                                }
+                                CalendarDataService.subscribe(this.urlslug, (c) => {
+                                    this.isExisting = true;
+                                    this.calendar.import(c);
+                                });
+                                console.log(`Final calendar state before scheduler init: isReadOnly=${this.isReadOnly}, isExisting=${this.isExisting}, id=${this.calendar.id}`);
+                                this.initializeScheduler(); // Initialize after loading
+                                return;
+                            }
+
+                            // 3. If not found in either, treat as new calendar creation page
+                            console.log(`Calendar ${this.urlslug} not found in either root. Treating as new.`);
+                            this.isReadOnly = false;
+                            this.isExisting = false;
+                            this.loadLocalStorage();
+                            // Don't call updateCalendarView here as scheduler isn't ready
+
+                        } else {
+                            // Homepage - treat as new calendar
+                            console.log("No slug found in URL. Loading new calendar state.");
+                            this.isReadOnly = false;
+                            this.isExisting = false;
+                            this.loadLocalStorage();
+                        }
+                    } catch (error) {
+                        console.error("Error during calendar loading:", error);
+                        // Fallback state
+                        this.isReadOnly = false;
+                        this.isExisting = false;
+                    } finally {
+                        // Ensure scheduler is initialized even if errors occurred or it's a new calendar
+                        // Check if it was already initialized by finding data above
+                        if (!window.scheduleObj) {
+                            console.log(`Final calendar state before scheduler init (fallback/new): isReadOnly=${this.isReadOnly}, isExisting=${this.isExisting}, id=${this.calendar.id}`);
+                            this.initializeScheduler();
+                        }
+                    }
+                }, // End loadCalendarData()
+
+                initializeScheduler() {
+                    // Ensure this runs only once and after data is loaded
+                    if (window.scheduleObj) {
+                        console.warn("Scheduler already initialized.");
+                        return;
+                    }
+                    console.log("Initializing Syncfusion Scheduler...");
+
+                    window.scheduleObj = new ej.schedule.Schedule();
+                    scheduleObj.startHour = "05:00"; // Default, will be overridden by global settings
+                    scheduleObj.views = ['Day', 'Week', 'Month', 'Year', 'Agenda'];
+
+                    // Set readonly based on the loaded state
+                    scheduleObj.readonly = this.isReadOnly;
+                    console.log(`Scheduler readonly status set to: ${scheduleObj.readonly}`);
+
+                    // Set params from URL (date, view)
+                    var sanitizedUrl = sanitizeUrl(window.location.href.toLowerCase());
+                    var url = new URL(sanitizedUrl);
+                    var date_param = url.searchParams.get("d") || url.searchParams.get("date");
+                    var view_param = url.searchParams.get("v") || url.searchParams.get("view");
+
+                    if (d = parseDate(date_param)) {
+                        scheduleObj.selectedDate = d;
+                    }
+
+                    if (view_param) {
+                        switch (view_param.toLowerCase()) {
+                            case "d": case "day": scheduleObj.currentView = "Day"; break;
+                            case "w": case "week": scheduleObj.currentView = "Week"; break;
+                            case "m": case "month": scheduleObj.currentView = "Month"; break;
+                            case "y": case "year": scheduleObj.currentView = "Year"; break;
+                            case "a": case "agenda": scheduleObj.currentView = "Agenda"; break;
+                            default: break; // Keep default view
+                        }
+                    }
+
+                    // Disable drag/drop/resize for touch devices
+                    var touchDevice = ('ontouchstart' in document.documentElement);
+                    scheduleObj.allowDragAndDrop = !touchDevice;
+                    scheduleObj.allowResizing = !touchDevice;
+
+                    // Live binding to events (use the initially loaded data)
+                    scheduleObj.eventSettings.dataSource = this.syncFusionEvents;
+
+                    // ActionComplete handler (for saving changes)
+                    scheduleObj.actionComplete = (ev) => {
+                        // Only save if NOT in read-only mode
+                        if (!this.isReadOnly) {
+                            switch (ev.requestType) {
+                                case 'eventChanged':
+                                case 'eventCreated':
+                                case 'eventRemoved':
+                                    console.log("actionComplete() - Saving changes:", ev.requestType);
+                                    this.calendar.setEvents(this.syncFusionEvents); // Updates this.calendar and triggers sync
+                                    break;
+                            }
+                        } else {
+                            if (['eventChanged', 'eventCreated', 'eventRemoved'].includes(ev.requestType)) {
+                                console.log("actionComplete() - Read-only mode, changes blocked.");
+                                // Optionally refresh data to revert visual changes if any slipped through
+                                // scheduleObj.refreshEvents();
+                            }
+                        }
+                        // console.log(ev); // Log all actions if needed for debugging
+                    };
+
+                    // Event rendering (colors)
+                    scheduleObj.eventRendered = (args) => {
+                        const categoryColor = app.COLORS[args.data.Type - 1] || app.COLORS[0];
+                        if (scheduleObj.currentView === 'Agenda') {
+                            args.element.firstChild.style.borderLeftColor = categoryColor;
+                        } else {
+                            args.element.style.backgroundColor = categoryColor;
+                        }
+                    };
+
+                    // Popup customization (event editor)
+                    scheduleObj.popupOpen = (args) => {
+                        if (args.type === 'Editor') {
+                            // Only add custom fields if not read-only
+                            if (!this.isReadOnly) {
+                                this.customizeEventEditor(args);
+                            } else {
+                                // If read-only, potentially disable fields or show a message?
+                                // For now, Syncfusion's readonly=true should handle most of this.
+                                console.log("PopupOpen in read-only mode.");
+                            }
+                        }
+                    };
+
+                    // Append to DOM
+                    scheduleObj.appendTo('#Schedule');
+
+                    // Load and apply global settings (now that scheduleObj exists)
+                    this.loadGlobalSettings();
+                    this.applyGlobalSettings();
+
+                    // Add extended hours button listener
+                    document.addEventListener('click', (e) => {
+                        if (e.target.className == "e-header-cells e-disable-dates" && !this.isReadOnly) {
+                            if (!this.calendar.options) this.calendar.options = {};
+                            this.calendar.options.extended = !this.calendar?.options?.extended;
+                            // Sync is handled by the calendar watcher
+                        }
+                    });
+
+                    console.log("Syncfusion Scheduler initialized successfully.");
+                }, // End initializeScheduler()
+
+                // Extracted editor customization logic
+                customizeEventEditor(args) {
+                    function setColor(id) {
+                        if (!window.btnObj) return;
+                        window.btnObj.element.style.background = app.COLORS[id - 1];
+                        window.inputEle.setAttribute('value', id);
+                        args.data.Type = parseInt(id);
+                    }
+
+                    if (!args.element.querySelector('.custom-field-row-color')) {
+                        let items = app.getTypes();
+                        window.btnObj = new ej.splitbuttons.DropDownButton({
+                            items: items,
+                            iconCss: 'e-type',
+                            select: (button_args) => {
+                                let type = button_args.item.value;
+                                inputEle.value = type;
+                                args.data.Type = type;
+                                setColor(type);
+                            }
+                        });
+
+                        var createElement = ej.base.createElement;
+                        let row = createElement('div', { className: 'custom-field-row-color' });
+                        let formElement = args.element.querySelector('.e-schedule-form');
+                        formElement.firstChild.insertBefore(row, args.element.querySelector('.e-description-row'));
+                        let container = createElement('div', { className: 'custom-field-container', attrs: { name: 'Type' } });
+
+                        window.inputEle = createElement('input', {
+                            className: 'e-type e-field', attrs: { name: 'Type' }
+                        });
+                        container.appendChild(window.inputEle);
+                        row.appendChild(container);
+
+                        btnObj.appendTo(container);
+                        window.inputEle.setAttribute('name', 'Type');
+                        window.inputEle.style.display = "none";
+                        window.inputEle.setAttribute('value', args.data.Type || 1); // Default value if new
+                    }
+
+                    const initialType = args.data.Type || 1;
+                    setColor(initialType);
+                    if (!args.data.Type) {
+                        args.data.Type = 1;
+                    }
+                }, // End customizeEventEditor()
+
+
                 clearLocalStorage() {
                     localStorage.removeItem("calendar");
                 },
@@ -1556,8 +1641,15 @@ vacation dec 11 - dec 15
                 },
 
                 updateCalendarView() {
+                    // Ensure scheduleObj is initialized before trying to update its data
+                    if (!window.scheduleObj) {
+                        console.log("updateCalendarView called before scheduler initialized, skipping update.");
+                        return;
+                    }
                     this.syncFusionEvents = this.calendar.getSyncFusionEvents();
                     scheduleObj.eventSettings.dataSource = this.syncFusionEvents;
+                    // Optional: If the scheduler is already rendered, refresh it
+                    // scheduleObj.refreshEvents(); // Might be too aggressive, test if needed
                 },
 
                 create() {
@@ -1610,26 +1702,64 @@ vacation dec 11 - dec 15
                 },
 
                 createReadOnlyLink() {
-                    // Call the Firebase function
+                    this.readOnlyLinkError = null; // Clear previous errors
+                    const customId = this.suggestedPublicId.trim();
+
+                    // Basic client-side check (optional, backend does thorough validation)
+                    if (customId && customId.length < 3) {
+                        this.readOnlyLinkError = "Custom ID must be at least 3 characters.";
+                        return;
+                    }
+                    // Basic regex check (optional)
+                    if (customId && !/^[a-zA-Z0-9-]+$/.test(customId)) {
+                        this.readOnlyLinkError = "Custom ID can only contain letters, numbers, and hyphens.";
+                        return;
+                    }
+
+
                     const createPublicLink = firebase.functions().httpsCallable('createPublicLink');
-                    createPublicLink({ sourceCalendarId: this.calendar.id })
+                    const payload = { sourceCalendarId: this.calendar.id };
+                    if (customId) {
+                        payload.customPublicId = customId;
+                    }
+
+                    // Indicate loading state? (e.g., disable button) - Optional for now
+
+                    createPublicLink(payload)
                         .then((result) => {
                             const { publicViewId } = result.data;
-                            if (this.calendar.options) {
-                                this.calendar.options.publicViewId = publicViewId;
-                            } else {
-                                this.calendar.options = { publicViewId };
+                            if (!this.calendar.options) {
+                                this.calendar.options = {}; // Ensure options object exists
                             }
+                            this.calendar.options.publicViewId = publicViewId;
+                            this.suggestedPublicId = ''; // Clear input on success
+                            console.log(`Successfully created public link with ID: ${publicViewId}`);
+                            // Calendar watcher will trigger sync
                         })
                         .catch((error) => {
                             console.error('Error creating public link:', error);
-                            // alert('Failed to create public link. Please try again.');
+                            // Display user-friendly error based on code
+                            switch (error.code) {
+                                case 'invalid-argument':
+                                    this.readOnlyLinkError = error.message || 'Invalid custom ID provided.';
+                                    break;
+                                case 'already-exists':
+                                    this.readOnlyLinkError = error.message || 'This custom ID is already taken.';
+                                    break;
+                                case 'not-found':
+                                    this.readOnlyLinkError = 'Original calendar not found.';
+                                    break;
+                                default:
+                                    this.readOnlyLinkError = 'Failed to create link. Please try again later.';
+                            }
                         });
                 },
 
                 getReadOnlyLink() {
+                    // Returns the direct URL for the read-only version
                     if (this.calendar.options && this.calendar.options.publicViewId) {
-                        return `${window.location.origin}/view/${this.calendar.options.publicViewId}`;
+                        // Use the publicViewId directly in the path
+                        return `${window.location.origin}/${this.calendar.options.publicViewId}`;
                     }
                     return null;
                 },

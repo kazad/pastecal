@@ -108,38 +108,179 @@ const IDService = {
 // Cloud Functions
 exports.generateICSV2 = onRequest({ cors: true }, async (req, res) => {
     try {
-        const { id, isReadOnly } = CalendarService.parseCalendarPath(req.path);
-        const cleanId = id.replace(/[.]ICS.*/i, '');
+        // Extract ID directly from path, removing potential .ics suffix and leading slash
+        const pathId = req.path.replace(/^\//, '').replace(/[.]ICS$/i, '');
 
-        console.log('Generating ICS for calendar ID', req.path, cleanId);
+        if (!pathId) {
+            console.error('Error generating ICS: No ID found in path', req.path);
+            res.status(400).send('Bad Request: Calendar ID missing');
+            return;
+        }
 
-        const { data: calendarData } = await CalendarService.getCalendarData(cleanId, isReadOnly);
-        const icsData = ICSService.generateICS(calendarData, cleanId);
+        console.log('Attempting to generate ICS for calendar ID:', pathId);
 
-        res.set('Content-Type', 'text/calendar').send(icsData);
+        let calendarData = null;
+        let isReadOnlySource = false;
+
+        // 1. Try fetching from read-only root first
+        try {
+            const { data } = await CalendarService.getCalendarData(pathId, true); // isReadOnly = true
+            calendarData = data;
+            isReadOnlySource = true;
+            console.log(`Found calendar ${pathId} in read-only root.`);
+        } catch (error) {
+            if (error.code === 'not-found') {
+                // Expected if it's not a read-only ID, try default root next
+                console.log(`Calendar ${pathId} not found in read-only root. Trying default root.`);
+            } else {
+                // Unexpected error fetching from read-only
+                throw error; // Re-throw other errors
+            }
+        }
+
+        // 2. If not found in read-only, try fetching from default root
+        if (!calendarData) {
+            try {
+                const { data } = await CalendarService.getCalendarData(pathId, false); // isReadOnly = false
+                calendarData = data;
+                isReadOnlySource = false; // Explicitly set
+                console.log(`Found calendar ${pathId} in default root.`);
+            } catch (error) {
+                if (error.code === 'not-found') {
+                    // Not found in either location
+                    console.error(`Calendar ${pathId} not found in default or read-only roots.`);
+                    res.status(404).send('Calendar not found');
+                    return;
+                } else {
+                    // Unexpected error fetching from default
+                    throw error; // Re-throw other errors
+                }
+            }
+        }
+
+        // 3. Generate ICS if data was found
+        if (calendarData) {
+            const icsData = ICSService.generateICS(calendarData, pathId);
+            console.log(`Successfully generated ICS for ${pathId} (from ${isReadOnlySource ? 'read-only' : 'default'} source).`);
+            res.set('Content-Type', 'text/calendar').send(icsData);
+        } else {
+            // This case should technically be handled by the catches above, but as a safeguard:
+            console.error(`Error generating ICS: Calendar data for ${pathId} was unexpectedly null after checks.`);
+            res.status(500).send('Internal Server Error: Failed to retrieve calendar data.');
+        }
+
     } catch (err) {
+        // Catch errors from fetching attempts or ICS generation
         console.error('Error generating ICS:', err);
-        res.status(500).send('Server error generating ICS');
+        // Avoid sending detailed internal errors to the client
+        if (err instanceof functions.https.HttpsError) {
+            // Use HttpsError status code if available, otherwise default to 500
+            res.status(err.httpErrorCode?.status || 500).send(err.message || 'Server error generating ICS');
+        } else {
+            res.status(500).send('Server error generating ICS');
+        }
     }
 });
+// Helper function for uniqueness check (to avoid repetition)
+async function checkIdExists(id) {
+    const defaultRef = admin.database().ref(DEFAULT_ROOT).child(id);
+    const readonlyRef = admin.database().ref(READONLY_ROOT).child(id);
+    const [defaultSnapshot, readonlySnapshot] = await Promise.all([
+        defaultRef.once('value'),
+        readonlyRef.once('value')
+    ]);
+    return defaultSnapshot.exists() || readonlySnapshot.exists();
+}
+
 
 exports.createPublicLink = onCall(async (request) => {
-    const { sourceCalendarId } = request.data;
+    const { sourceCalendarId, customPublicId } = request.data; // Get customPublicId
+    let publicViewId = null;
+
+    if (!sourceCalendarId) {
+        throw new functions.https.HttpsError('invalid-argument', 'The function must be called with a "sourceCalendarId".');
+    }
 
     try {
+        // Check if customPublicId is provided and attempt to use it
+        if (customPublicId && typeof customPublicId === 'string' && customPublicId.trim().length > 0) {
+            const normalizedId = customPublicId.trim().toLowerCase();
+
+            // Validate: 3+ chars, alphanumeric + hyphen
+            if (normalizedId.length < 3) {
+                throw new functions.https.HttpsError('invalid-argument', 'Custom ID must be at least 3 characters long.');
+            }
+            if (!/^[a-z0-9-]+$/.test(normalizedId)) {
+                throw new functions.https.HttpsError('invalid-argument', 'Custom ID can only contain letters, numbers, and hyphens.');
+            }
+            // Optional: Prevent purely numeric IDs if desired
+            // if (/^[0-9]+$/.test(normalizedId)) {
+            //     throw new functions.https.HttpsError('invalid-argument', 'Custom ID cannot be purely numeric.');
+            // }
+
+            // Check Uniqueness across both roots
+            const exists = await checkIdExists(normalizedId);
+            if (exists) {
+                throw new functions.https.HttpsError('already-exists', 'This custom ID is already in use. Please choose another.');
+            }
+
+            // If valid and unique, use it
+            publicViewId = normalizedId;
+            console.log(`Using custom public ID: ${publicViewId} for source ${sourceCalendarId}`);
+
+        } else {
+            // Generate random ID if no valid custom ID was provided/successful
+            console.log(`Generating random public ID for source ${sourceCalendarId}`);
+            publicViewId = await IDService.generateUniquePublicId(); // Existing random generator
+            // Double-check the random ID isn't somehow in the main calendars too (highly unlikely but safe)
+            const randomExists = await checkIdExists(publicViewId);
+            if (randomExists) {
+                // If collision (extremely rare), try one more time or throw
+                console.warn(`Rare collision detected for random ID ${publicViewId}. Regenerating...`);
+                publicViewId = await IDService.generateUniquePublicId();
+                const secondRandomExists = await checkIdExists(publicViewId);
+                if (secondRandomExists) {
+                    throw new functions.https.HttpsError('internal', 'Failed to generate a unique public view ID after retry.');
+                }
+            }
+        }
+
+        // Fetch source calendar data (only if we have a potential ID)
         const { data: calendarData, ref: sourceCalRef } = await CalendarService.getCalendarData(sourceCalendarId);
-        const publicViewId = await IDService.generateUniquePublicId();
+
+        // Ensure calendarData exists before proceeding
+        if (!calendarData) {
+            throw new functions.https.HttpsError('not-found', `Source calendar ${sourceCalendarId} not found.`);
+        }
 
         const publicCalData = JSON.parse(JSON.stringify(calendarData));
+        // Important: Remove the publicViewId from the *copied* data if it exists,
+        // so read-only calendars don't point to themselves or others.
+        if (publicCalData.options && publicCalData.options.publicViewId) {
+            delete publicCalData.options.publicViewId;
+        }
+        // Also remove original ID from copy if needed? For now, keep it for reference.
+        // delete publicCalData.id;
+
 
         await Promise.all([
             sourceCalRef.child('options/publicViewId').set(publicViewId),
             admin.database().ref(`${READONLY_ROOT}/${publicViewId}`).set(publicCalData)
         ]);
 
+        console.log(`Successfully created/updated public link. Source: ${sourceCalendarId}, Public ID: ${publicViewId}`);
         return { publicViewId };
+
     } catch (error) {
-        throw error;
+        console.error(`Error in createPublicLink for source ${sourceCalendarId}:`, error);
+        // Re-throw HttpsError directly, wrap others
+        if (error instanceof functions.https.HttpsError) {
+            throw error;
+        } else {
+            // Log the original error for debugging
+            console.error('Original error details:', error);
+            throw new functions.https.HttpsError('internal', 'An unexpected error occurred while creating the public link.', { originalError: error.message });
+        }
     }
 });
 
