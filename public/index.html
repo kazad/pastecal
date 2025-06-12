@@ -334,6 +334,157 @@ Copyright (c) 2022 Kalid Azad
         }
     </style>
 
+    <!-- Print-specific styles -->
+    <style>
+        @media print {
+            /* Hide UI elements that shouldn't appear in print */
+            topbar,
+            buttonarea,
+            panel,
+            .e-toolbar,
+            .e-tbar-btn,
+            .e-quick-popup-wrapper,
+            .e-popup,
+            .e-dialog,
+            [data-role="button"],
+            button {
+                display: none !important;
+            }
+
+            /* Ensure main content takes full space */
+            body {
+                margin: 0;
+                padding: 0;
+                background: white !important;
+                color: black !important;
+                font-size: 12pt;
+            }
+
+            /* Optimize calendar container for print */
+            #app {
+                margin: 0;
+                padding: 20px;
+                background: white !important;
+            }
+
+            #cal2_wrap,
+            #Schedule {
+                width: 100% !important;
+                height: auto !important;
+                margin: 0;
+                padding: 0;
+            }
+
+            /* Add calendar title at top of printed page */
+            #app::before {
+                content: attr(data-print-title);
+                display: block;
+                font-size: 18pt;
+                font-weight: bold;
+                text-align: center;
+                margin-bottom: 20px;
+                padding-bottom: 10px;
+                border-bottom: 2px solid #333;
+            }
+
+            /* Optimize calendar display for print */
+            .e-schedule {
+                border: 1px solid #333 !important;
+                font-size: 10pt !important;
+            }
+
+            /* Ensure events are clearly visible */
+            .e-appointment {
+                border: 1px solid #333 !important;
+                background: #f0f0f0 !important;
+                color: black !important;
+                font-weight: bold !important;
+            }
+
+            /* Month view optimizations */
+            .e-schedule .e-month-view .e-work-cells {
+                height: 120px !important;
+                border: 1px solid #333 !important;
+            }
+
+            .e-schedule .e-month-view .e-date-header {
+                background: #f5f5f5 !important;
+                color: black !important;
+                font-weight: bold !important;
+            }
+
+            /* Week view optimizations */
+            .e-schedule .e-vertical-view .e-time-cells-wrap table td {
+                border: 1px solid #ccc !important;
+                font-size: 9pt !important;
+            }
+
+            .e-schedule .e-vertical-view .e-work-cells {
+                border: 1px solid #ccc !important;
+            }
+
+            /* Day header styling for print */
+            .e-schedule .e-date-header-wrap {
+                background: #f5f5f5 !important;
+                color: black !important;
+                font-weight: bold !important;
+            }
+
+            /* Hide scroll bars and ensure content fits */
+            .e-content-wrap {
+                overflow: visible !important;
+            }
+
+            /* Page break handling */
+            .e-schedule {
+                page-break-inside: avoid;
+            }
+
+            /* Force black text for all schedule elements */
+            .e-schedule,
+            .e-schedule * {
+                color: black !important;
+            }
+
+            /* Ensure time labels are visible */
+            .e-time-cells-wrap .e-schedule-table td {
+                color: black !important;
+                background: white !important;
+            }
+
+            /* Additional print optimizations */
+            .e-schedule .e-agenda-view .e-appointment {
+                background: transparent !important;
+                border-left: 3px solid #333 !important;
+                color: black !important;
+            }
+
+            /* Fix any hidden elements that should show in print */
+            .e-schedule .e-date-range {
+                display: block !important;
+                color: black !important;
+            }
+
+            /* Ensure proper spacing and readability */
+            .e-schedule .e-work-cells .e-appointment {
+                font-size: 9pt !important;
+                line-height: 1.2 !important;
+                padding: 2px !important;
+            }
+
+            /* Set page margins for better printing */
+            @page {
+                margin: 0.5in;
+                size: letter;
+            }
+        }
+
+        /* Print-specific class to add title to printed page */
+        .print-mode #app::before {
+            content: attr(data-print-title);
+        }
+    </style>
+
     <!-- Essential JS 2 all script -->
     <script src="https://cdn.syncfusion.com/ej2/23.2.6/dist/ej2.min.js" type="text/javascript"></script>
     <script>
@@ -677,6 +828,16 @@ Copyright (c) 2022 Kalid Azad
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 16 16">
                             <path
                                 d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z" />
+                        </svg>
+                    </button>
+
+                    <!-- Print button -->
+                    <button v-on:click="printCalendar"
+                        class="text-color-1 hover:text-blue-500 p-1.5 rounded-full transition-colors flex items-center justify-center h-8"
+                        title="Print calendar">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/>
+                            <path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z"/>
                         </svg>
                     </button>
 
@@ -2100,6 +2261,55 @@ vacation dec 11 - dec 15
                         // One-time import of type labels from notes when settings panel is opened
                         this.importTypeLabelsFromNotes();
                     }
+                },
+
+                printCalendar() {
+                    // Set up print-specific attributes and title
+                    const app = document.getElementById('app');
+                    const currentView = scheduleObj.currentView;
+                    const currentDate = scheduleObj.selectedDate;
+                    
+                    // Format the date range based on current view
+                    let dateRange = '';
+                    if (currentView === 'Month') {
+                        dateRange = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                    } else if (currentView === 'Week') {
+                        const startOfWeek = new Date(currentDate);
+                        startOfWeek.setDate(currentDate.getDate() - currentDate.getDay());
+                        const endOfWeek = new Date(startOfWeek);
+                        endOfWeek.setDate(startOfWeek.getDate() + 6);
+                        dateRange = `${startOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${endOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+                    } else if (currentView === 'Day') {
+                        dateRange = currentDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+                    } else if (currentView === 'Year') {
+                        dateRange = currentDate.getFullYear().toString();
+                    } else if (currentView === 'Agenda') {
+                        dateRange = 'Agenda View';
+                    }
+
+                    // Set the print title
+                    const printTitle = `${this.calendar.title} - ${currentView} View (${dateRange})`;
+                    app.setAttribute('data-print-title', printTitle);
+
+                    // Close any open panels before printing
+                    this.closeAllPanels();
+
+                    // Optional: Switch to Month view for better printing if not already in a good print view
+                    // Uncomment the following lines if you want to force Month view for printing
+                    // const originalView = scheduleObj.currentView;
+                    // if (currentView !== 'Month' && currentView !== 'Week') {
+                    //     scheduleObj.currentView = 'Month';
+                    // }
+
+                    // Small delay to ensure layout is settled before printing
+                    setTimeout(() => {
+                        window.print();
+                        
+                        // Restore original view if it was changed
+                        // if (originalView && originalView !== scheduleObj.currentView) {
+                        //     scheduleObj.currentView = originalView;
+                        // }
+                    }, 100);
                 },
 
                 // Global Settings methods (device-specific, stored in localStorage)
