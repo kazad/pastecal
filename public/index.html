@@ -360,19 +360,25 @@ Copyright (c) 2022 Kalid Azad
                 font-size: 12pt;
             }
 
-            /* Optimize calendar container for print */
+            /* Optimize calendar container for print - ensure single page fit */
             #app {
                 margin: 0;
-                padding: 20px;
+                padding: 10px;
                 background: white !important;
+                height: 100vh !important;
+                box-sizing: border-box;
+                display: flex !important;
+                flex-direction: column !important;
             }
 
             #cal2_wrap,
             #Schedule {
                 width: 100% !important;
-                height: auto !important;
+                height: calc(100vh - 80px) !important;
                 margin: 0;
                 padding: 0;
+                flex: 1 !important;
+                overflow: hidden !important;
             }
 
             /* Add calendar title at top of printed page */
@@ -387,10 +393,13 @@ Copyright (c) 2022 Kalid Azad
                 border-bottom: 2px solid #333;
             }
 
-            /* Optimize calendar display for print */
+            /* Optimize calendar display for print - ensure single page fit */
             .e-schedule {
                 border: 1px solid #333 !important;
-                font-size: 10pt !important;
+                font-size: 9pt !important;
+                height: 100% !important;
+                overflow: hidden !important;
+                transform-origin: top left !important;
             }
 
             /* Ensure events are clearly visible */
@@ -401,10 +410,21 @@ Copyright (c) 2022 Kalid Azad
                 font-weight: bold !important;
             }
 
-            /* Month view optimizations */
+            /* Month view optimizations - fit to page */
             .e-schedule .e-month-view .e-work-cells {
-                height: 120px !important;
+                height: auto !important;
+                min-height: 80px !important;
+                max-height: 120px !important;
                 border: 1px solid #333 !important;
+            }
+
+            .e-schedule .e-month-view .e-content-wrap {
+                height: 100% !important;
+            }
+
+            .e-schedule .e-month-view table {
+                height: 100% !important;
+                table-layout: fixed !important;
             }
 
             .e-schedule .e-month-view .e-date-header {
@@ -413,14 +433,25 @@ Copyright (c) 2022 Kalid Azad
                 font-weight: bold !important;
             }
 
-            /* Week view optimizations */
+            /* Week view optimizations - fit to page */
             .e-schedule .e-vertical-view .e-time-cells-wrap table td {
                 border: 1px solid #ccc !important;
-                font-size: 9pt !important;
+                font-size: 8pt !important;
+                padding: 1px !important;
+                height: auto !important;
             }
 
             .e-schedule .e-vertical-view .e-work-cells {
                 border: 1px solid #ccc !important;
+            }
+
+            .e-schedule .e-vertical-view .e-content-wrap {
+                height: 100% !important;
+                overflow: hidden !important;
+            }
+
+            .e-schedule .e-vertical-view .e-time-cells-wrap {
+                height: 100% !important;
             }
 
             /* Day header styling for print */
@@ -430,14 +461,27 @@ Copyright (c) 2022 Kalid Azad
                 font-weight: bold !important;
             }
 
-            /* Hide scroll bars and ensure content fits */
+            /* Hide scroll bars and ensure content fits to single page */
             .e-content-wrap {
-                overflow: visible !important;
+                overflow: hidden !important;
             }
 
-            /* Page break handling */
+            /* Page break handling - ensure single page */
             .e-schedule {
                 page-break-inside: avoid;
+                page-break-after: avoid;
+                page-break-before: avoid;
+            }
+
+            /* Ensure all views scale to fit one page */
+            .e-schedule .e-agenda-view,
+            .e-schedule .e-month-view,
+            .e-schedule .e-week-view,
+            .e-schedule .e-day-view,
+            .e-schedule .e-year-view {
+                height: 100% !important;
+                max-height: calc(100vh - 100px) !important;
+                overflow: hidden !important;
             }
 
             /* Force black text for all schedule elements */
@@ -465,23 +509,179 @@ Copyright (c) 2022 Kalid Azad
                 color: black !important;
             }
 
-            /* Ensure proper spacing and readability */
+            /* Ensure proper spacing and readability - compact for single page */
             .e-schedule .e-work-cells .e-appointment {
-                font-size: 9pt !important;
-                line-height: 1.2 !important;
-                padding: 2px !important;
+                font-size: 8pt !important;
+                line-height: 1.1 !important;
+                padding: 1px !important;
+                margin: 0 !important;
             }
 
-            /* Set page margins for better printing */
+            /* Compact year view for single page */
+            .e-schedule .e-year-view .e-month-calendar {
+                font-size: 7pt !important;
+            }
+
+            .e-schedule .e-year-view .e-month-calendar .e-work-cells {
+                min-height: 20px !important;
+                height: auto !important;
+            }
+
+            /* Set page margins for single page printing */
             @page {
-                margin: 0.5in;
+                margin: 0.25in;
                 size: letter;
+            }
+
+            /* Add responsive scaling for very long content */
+            .e-schedule .e-agenda-view .e-appointment-wrap {
+                max-height: calc(100vh - 150px) !important;
+                overflow: hidden !important;
+            }
+
+            /* Ensure day view time slots are compact */
+            .e-schedule .e-vertical-view .e-time-cells-wrap .e-schedule-table tr {
+                height: auto !important;
+                min-height: 15px !important;
             }
         }
 
         /* Print-specific class to add title to printed page */
         .print-mode #app::before {
             content: attr(data-print-title);
+        }
+
+        /* Minimal Print Content Styles */
+        .minimal-print-content {
+            font-family: 'Georgia', serif;
+            color: #1a1a1a;
+            line-height: 1.4;
+        }
+
+        .minimal-print-content h1 {
+            font-size: 24px;
+            font-weight: 300;
+            text-align: center;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+            color: #2d3748;
+        }
+
+        .minimal-print-content .date-range {
+            font-size: 14px;
+            text-align: center;
+            color: #718096;
+            margin-bottom: 32px;
+            font-style: italic;
+        }
+
+        .minimal-print-content .calendar-grid {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .minimal-print-content .calendar-grid th {
+            background: #f8f9fa;
+            padding: 12px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border: 1px solid #e2e8f0;
+            color: #4a5568;
+        }
+
+        .minimal-print-content .calendar-grid td {
+            border: 1px solid #e2e8f0;
+            padding: 8px;
+            vertical-align: top;
+            height: 80px;
+            position: relative;
+        }
+
+        .minimal-print-content .date-number {
+            font-size: 12px;
+            font-weight: 500;
+            color: #2d3748;
+            margin-bottom: 4px;
+        }
+
+        .minimal-print-content .other-month {
+            color: #cbd5e0;
+        }
+
+        .minimal-print-content .event {
+            font-size: 9px;
+            background: #667eea;
+            color: white;
+            padding: 1px 4px;
+            border-radius: 2px;
+            margin-bottom: 1px;
+            line-height: 1.2;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .minimal-print-content .event.type-1 { background: #667eea; }
+        .minimal-print-content .event.type-2 { background: #f093fb; }
+        .minimal-print-content .event.type-3 { background: #4facfe; }
+        .minimal-print-content .event.type-4 { background: #43e97b; }
+        .minimal-print-content .event.type-5 { background: #fa709a; }
+        .minimal-print-content .event.type-6 { background: #feca57; }
+        .minimal-print-content .event.type-7 { background: #ff9ff3; }
+        .minimal-print-content .event.type-8 { background: #54a0ff; }
+
+        .minimal-print-content .week-view,
+        .minimal-print-content .day-view {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .minimal-print-content .time-slot {
+            display: flex;
+            border-bottom: 1px solid #f0f0f0;
+            min-height: 40px;
+        }
+
+        .minimal-print-content .time-label {
+            width: 60px;
+            font-size: 10px;
+            color: #718096;
+            padding: 8px 4px;
+            text-align: right;
+            background: #f8f9fa;
+        }
+
+        .minimal-print-content .time-content {
+            flex: 1;
+            padding: 4px 8px;
+            position: relative;
+        }
+
+        .minimal-print-content .agenda-view {
+            padding: 20px 0;
+        }
+
+        .minimal-print-content .agenda-item {
+            display: flex;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .minimal-print-content .agenda-date {
+            width: 80px;
+            font-size: 11px;
+            color: #718096;
+            font-weight: 500;
+        }
+
+        .minimal-print-content .agenda-event {
+            flex: 1;
+            font-size: 12px;
+            color: #2d3748;
         }
     </style>
 
@@ -1391,6 +1591,42 @@ Copyright (c) 2022 Kalid Azad
                     </div>
                 </div>
             </div>
+
+            <!-- Minimal Print Popup Overlay -->
+            <div v-if="showPrintPreview" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4" v-cloak @click="closePrintPreview">
+                <div class="bg-white w-full max-w-4xl h-full max-h-[95vh] rounded-xl shadow-2xl overflow-hidden" @click.stop>
+                    <!-- Minimal Header -->
+                    <div class="bg-gradient-to-r from-gray-50 to-white p-4 border-b border-gray-100 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-2 h-2 bg-green-400 rounded-full"></div>
+                            <h2 class="text-lg font-medium text-gray-800">{{ printPreviewTitle }}</h2>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button @click="printFromPreview"
+                                class="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 text-sm font-medium">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/>
+                                    <path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z"/>
+                                </svg>
+                                Print
+                            </button>
+                            <button @click="closePrintPreview"
+                                class="p-2 text-gray-400 hover:text-gray-600 rounded-lg transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Clean Printable Calendar Content -->
+                    <div class="flex-1 overflow-auto bg-gray-50 p-8">
+                        <div class="bg-white rounded-lg shadow-sm p-8 mx-auto max-w-3xl min-h-[500px]" style="aspect-ratio: 8.5/11;">
+                            <div v-html="printPreviewHtml" class="minimal-print-content h-full"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </panel>
 
         <div id="cal2_wrap" style="width: 100%; height: 100%;">
@@ -1585,6 +1821,7 @@ vacation dec 11 - dec 15
                     showShare: false,
                     showSearch: false,
                     showSettings: false,
+                    showPrintPreview: false,
 
                     currentViewLink: '',
                     updateLinkTimer: null, // re-render share link
@@ -1612,8 +1849,13 @@ vacation dec 11 - dec 15
                     browserLocale: navigator.language || navigator.userLanguage || 'en-US',
 
                     remoteSettingsApplied: false,
+                    
+                    // Print preview data
+                    printPreviewTitle: '',
+                    printPreviewHtml: '',
                 }
             },
+
 
             mounted() {
                 // Initialize recents
@@ -1868,6 +2110,12 @@ vacation dec 11 - dec 15
             },
 
             methods: {
+                isPanelOpen() {
+                    return this.showRecents || this.showHelp || this.showNotes || 
+                           this.showShare || this.showSearch || this.showSettings || 
+                           this.showPrintPreview;
+                },
+
                 // toggle document theme and swap Syncfusion CSS
                 applyTheme() {
                     const dark = this.globalSettings.darkMode;
@@ -2201,6 +2449,10 @@ vacation dec 11 - dec 15
                     if (this.showSettings) {
                         this.toggleSettings();
                     }
+
+                    if (this.showPrintPreview) {
+                        this.closePrintPreview();
+                    }
                 },
 
                 togglePin(id) {
@@ -2264,8 +2516,10 @@ vacation dec 11 - dec 15
                 },
 
                 printCalendar() {
+                    // Close any open panels before generating preview
+                    this.closeAllPanels();
+                    
                     // Set up print-specific attributes and title
-                    const app = document.getElementById('app');
                     const currentView = scheduleObj.currentView;
                     const currentDate = scheduleObj.selectedDate;
                     
@@ -2288,28 +2542,380 @@ vacation dec 11 - dec 15
                     }
 
                     // Set the print title
-                    const printTitle = `${this.calendar.title} - ${currentView} View (${dateRange})`;
-                    app.setAttribute('data-print-title', printTitle);
+                    this.printPreviewTitle = `${this.calendar.title}`;
 
-                    // Close any open panels before printing
-                    this.closeAllPanels();
+                    // Generate minimal custom calendar layout
+                    this.printPreviewHtml = this.generateMinimalCalendar(currentView, currentDate, dateRange);
+                    
+                    // Show the print preview
+                    this.showPrintPreview = true;
+                },
 
-                    // Optional: Switch to Month view for better printing if not already in a good print view
-                    // Uncomment the following lines if you want to force Month view for printing
-                    // const originalView = scheduleObj.currentView;
-                    // if (currentView !== 'Month' && currentView !== 'Week') {
-                    //     scheduleObj.currentView = 'Month';
-                    // }
+                generateMinimalCalendar(view, currentDate, dateRange) {
+                    const events = this.calendar.events || [];
+                    
+                    let content = `
+                        <h1>${this.calendar.title}</h1>
+                        <div class="date-range">${dateRange}</div>
+                    `;
 
-                    // Small delay to ensure layout is settled before printing
-                    setTimeout(() => {
-                        window.print();
+                    if (view === 'Month') {
+                        content += this.generateMonthView(currentDate, events);
+                    } else if (view === 'Week') {
+                        content += this.generateWeekView(currentDate, events);
+                    } else if (view === 'Day') {
+                        content += this.generateDayView(currentDate, events);
+                    } else if (view === 'Agenda') {
+                        content += this.generateAgendaView(events);
+                    } else if (view === 'Year') {
+                        content += this.generateYearView(currentDate, events);
+                    }
+
+                    return content;
+                },
+
+                generateMonthView(currentDate, events) {
+                    const year = currentDate.getFullYear();
+                    const month = currentDate.getMonth();
+                    const firstDay = new Date(year, month, 1);
+                    const lastDay = new Date(year, month + 1, 0);
+                    const startDate = new Date(firstDay);
+                    startDate.setDate(startDate.getDate() - firstDay.getDay());
+                    
+                    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                    
+                    let html = '<table class="calendar-grid"><thead><tr>';
+                    days.forEach(day => {
+                        html += `<th>${day}</th>`;
+                    });
+                    html += '</tr></thead><tbody>';
+                    
+                    for (let week = 0; week < 6; week++) {
+                        html += '<tr>';
+                        for (let day = 0; day < 7; day++) {
+                            const date = new Date(startDate);
+                            date.setDate(startDate.getDate() + (week * 7) + day);
+                            
+                            const isCurrentMonth = date.getMonth() === month;
+                            const dayEvents = this.getEventsForDate(events, date);
+                            
+                            html += `<td>
+                                <div class="date-number ${!isCurrentMonth ? 'other-month' : ''}">${date.getDate()}</div>`;
+                            
+                            dayEvents.forEach(event => {
+                                const type = event.type || 1;
+                                html += `<div class="event type-${type}">${event.title}</div>`;
+                            });
+                            
+                            html += '</td>';
+                        }
+                        html += '</tr>';
                         
-                        // Restore original view if it was changed
-                        // if (originalView && originalView !== scheduleObj.currentView) {
-                        //     scheduleObj.currentView = originalView;
-                        // }
-                    }, 100);
+                        // Stop if we've filled the month and started next month
+                        const nextWeekStart = new Date(startDate);
+                        nextWeekStart.setDate(startDate.getDate() + ((week + 1) * 7));
+                        if (nextWeekStart.getMonth() !== month && week >= 4) break;
+                    }
+                    
+                    html += '</tbody></table>';
+                    return html;
+                },
+
+                generateAgendaView(events) {
+                    const sortedEvents = [...events].sort((a, b) => new Date(a.start) - new Date(b.start));
+                    
+                    let html = '<div class="agenda-view">';
+                    sortedEvents.forEach(event => {
+                        const startDate = new Date(event.start);
+                        const endDate = new Date(event.end);
+                        const dateStr = startDate.toLocaleDateString('en-US', { 
+                            month: 'short', 
+                            day: 'numeric' 
+                        });
+                        const timeStr = startDate.toLocaleTimeString('en-US', { 
+                            hour: 'numeric', 
+                            minute: '2-digit',
+                            hour12: true 
+                        });
+                        
+                        html += `
+                            <div class="agenda-item">
+                                <div class="agenda-date">${dateStr}<br>${timeStr}</div>
+                                <div class="agenda-event">${event.title}</div>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                    return html;
+                },
+
+                generateWeekView(currentDate, events) {
+                    const startOfWeek = new Date(currentDate);
+                    startOfWeek.setDate(currentDate.getDate() - currentDate.getDay());
+                    
+                    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                    const weekDays = [];
+                    
+                    for (let i = 0; i < 7; i++) {
+                        const day = new Date(startOfWeek);
+                        day.setDate(startOfWeek.getDate() + i);
+                        weekDays.push(day);
+                    }
+                    
+                    let html = '<table class="calendar-grid"><thead><tr>';
+                    weekDays.forEach((day, index) => {
+                        html += `<th>${days[index]}<br><span style="font-size: 10px; font-weight: normal;">${day.getDate()}</span></th>`;
+                    });
+                    html += '</tr></thead><tbody><tr>';
+                    
+                    weekDays.forEach(day => {
+                        const dayEvents = this.getEventsForDate(events, day);
+                        html += '<td>';
+                        dayEvents.forEach(event => {
+                            const type = event.type || 1;
+                            const startTime = new Date(event.start).toLocaleTimeString('en-US', { 
+                                hour: 'numeric', 
+                                minute: '2-digit',
+                                hour12: true 
+                            });
+                            html += `<div class="event type-${type}">${startTime} ${event.title}</div>`;
+                        });
+                        html += '</td>';
+                    });
+                    
+                    html += '</tr></tbody></table>';
+                    return html;
+                },
+
+                generateDayView(currentDate, events) {
+                    const dayEvents = this.getEventsForDate(events, currentDate);
+                    
+                    let html = '<div class="day-view">';
+                    
+                    if (dayEvents.length === 0) {
+                        html += '<div style="text-align: center; padding: 40px; color: #718096; font-style: italic;">No events scheduled</div>';
+                    } else {
+                        dayEvents.sort((a, b) => new Date(a.start) - new Date(b.start));
+                        
+                        dayEvents.forEach(event => {
+                            const startTime = new Date(event.start).toLocaleTimeString('en-US', { 
+                                hour: 'numeric', 
+                                minute: '2-digit',
+                                hour12: true 
+                            });
+                            const endTime = new Date(event.end).toLocaleTimeString('en-US', { 
+                                hour: 'numeric', 
+                                minute: '2-digit',
+                                hour12: true 
+                            });
+                            const type = event.type || 1;
+                            
+                            html += `
+                                <div class="agenda-item">
+                                    <div class="agenda-date">${startTime}<br>to ${endTime}</div>
+                                    <div class="agenda-event">
+                                        <span class="event type-${type}" style="display: inline-block; margin-bottom: 4px;">${event.title}</span>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                    }
+                    
+                    html += '</div>';
+                    return html;
+                },
+
+                generateYearView(currentDate, events) {
+                    const year = currentDate.getFullYear();
+                    const months = [];
+                    
+                    for (let month = 0; month < 12; month++) {
+                        months.push(new Date(year, month, 1));
+                    }
+                    
+                    let html = '<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 20px;">';
+                    
+                    months.forEach(monthDate => {
+                        const monthName = monthDate.toLocaleDateString('en-US', { month: 'long' });
+                        const monthEvents = events.filter(event => {
+                            const eventDate = new Date(event.start);
+                            return eventDate.getFullYear() === year && eventDate.getMonth() === monthDate.getMonth();
+                        });
+                        
+                        html += `
+                            <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
+                                <h3 style="text-align: center; margin: 0 0 8px 0; font-size: 14px; color: #2d3748;">${monthName}</h3>
+                                <div style="font-size: 10px; text-align: center; color: #718096;">
+                                    ${monthEvents.length} event${monthEvents.length !== 1 ? 's' : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += '</div>';
+                    return html;
+                },
+
+                getEventsForDate(events, date) {
+                    const dateStr = date.toDateString();
+                    return events.filter(event => {
+                        const eventStart = new Date(event.start);
+                        const eventEnd = new Date(event.end);
+                        return eventStart.toDateString() === dateStr || 
+                               (eventStart <= date && eventEnd >= date);
+                    });
+                },
+
+                closePrintPreview() {
+                    this.showPrintPreview = false;
+                    this.printPreviewHtml = '';
+                    this.printPreviewTitle = '';
+                },
+
+                printFromPreview() {
+                    // Create a new window for printing
+                    const printWindow = window.open('', '_blank');
+                    
+                    // Generate the complete print document with minimal styles
+                    const printDocument = `
+                        <!DOCTYPE html>
+                        <html>
+                        <head>
+                            <title>${this.printPreviewTitle}</title>
+                            <style>
+                                body {
+                                    margin: 0;
+                                    padding: 40px;
+                                    font-family: 'Georgia', serif;
+                                    background: white;
+                                    color: #1a1a1a;
+                                    line-height: 1.4;
+                                }
+                                
+                                h1 {
+                                    font-size: 28px;
+                                    font-weight: 300;
+                                    text-align: center;
+                                    margin-bottom: 8px;
+                                    letter-spacing: 0.5px;
+                                    color: #2d3748;
+                                }
+                                
+                                .date-range {
+                                    font-size: 16px;
+                                    text-align: center;
+                                    color: #718096;
+                                    margin-bottom: 40px;
+                                    font-style: italic;
+                                }
+                                
+                                .calendar-grid {
+                                    width: 100%;
+                                    border-collapse: collapse;
+                                    margin-top: 20px;
+                                }
+                                
+                                .calendar-grid th {
+                                    background: #f8f9fa;
+                                    padding: 12px 8px;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    text-transform: uppercase;
+                                    letter-spacing: 0.5px;
+                                    border: 1px solid #e2e8f0;
+                                    color: #4a5568;
+                                }
+                                
+                                .calendar-grid td {
+                                    border: 1px solid #e2e8f0;
+                                    padding: 8px;
+                                    vertical-align: top;
+                                    height: 100px;
+                                }
+                                
+                                .date-number {
+                                    font-size: 14px;
+                                    font-weight: 500;
+                                    color: #2d3748;
+                                    margin-bottom: 4px;
+                                }
+                                
+                                .other-month {
+                                    color: #cbd5e0;
+                                }
+                                
+                                .event {
+                                    font-size: 10px;
+                                    background: #667eea;
+                                    color: white;
+                                    padding: 2px 4px;
+                                    border-radius: 2px;
+                                    margin-bottom: 2px;
+                                    line-height: 1.2;
+                                    overflow: hidden;
+                                    white-space: nowrap;
+                                    text-overflow: ellipsis;
+                                }
+                                
+                                .event.type-1 { background: #667eea; }
+                                .event.type-2 { background: #f093fb; }
+                                .event.type-3 { background: #4facfe; }
+                                .event.type-4 { background: #43e97b; }
+                                .event.type-5 { background: #fa709a; }
+                                .event.type-6 { background: #feca57; }
+                                .event.type-7 { background: #ff9ff3; }
+                                .event.type-8 { background: #54a0ff; }
+                                
+                                .agenda-view {
+                                    padding: 20px 0;
+                                }
+                                
+                                .agenda-item {
+                                    display: flex;
+                                    padding: 12px 0;
+                                    border-bottom: 1px solid #f0f0f0;
+                                }
+                                
+                                .agenda-date {
+                                    width: 120px;
+                                    font-size: 12px;
+                                    color: #718096;
+                                    font-weight: 500;
+                                }
+                                
+                                .agenda-event {
+                                    flex: 1;
+                                    font-size: 14px;
+                                    color: #2d3748;
+                                }
+                                
+                                @page {
+                                    margin: 0.5in;
+                                    size: letter;
+                                }
+                                
+                                @media print {
+                                    body { font-size: 11pt; }
+                                    h1 { font-size: 20pt; }
+                                    .date-range { font-size: 12pt; }
+                                }
+                            </style>
+                        </head>
+                        <body>
+                            ${this.printPreviewHtml}
+                        </body>
+                        </html>
+                    `;
+                    
+                    // Write the document to the new window
+                    printWindow.document.write(printDocument);
+                    printWindow.document.close();
+                    
+                    // Wait for the content to load, then print
+                    printWindow.onload = function() {
+                        printWindow.print();
+                        printWindow.close();
+                    };
                 },
 
                 // Global Settings methods (device-specific, stored in localStorage)
