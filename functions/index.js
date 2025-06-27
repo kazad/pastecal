@@ -135,7 +135,10 @@ exports.generateICSV2 = onRequest({ cors: true }, async (req, res) => {
         const { data: calendarData } = await CalendarService.getCalendarData(cleanId, isReadOnly);
         const icsData = ICSService.generateICS(calendarData, cleanId);
 
-        res.set('Content-Type', 'text/calendar').send(icsData);
+        res.set({
+            'Content-Type': 'text/calendar',
+            'Cache-Control': 'no-cache, must-revalidate'
+        }).send(icsData);
     } catch (err) {
         console.error('Error generating ICS:', err);
         res.status(500).send('Server error generating ICS');
