@@ -213,6 +213,15 @@ exports.generateICSV2 = onRequest({ cors: true }, async (req, res) => {
         const { data: calendarData } = await CalendarService.getCalendarData(cleanId, isReadOnly);
         const icsData = ICSService.generateICS(calendarData, cleanId);
 
+        // Log analytics event for ICS download
+        console.log('ANALYTICS: ICS downloaded', {
+            calendar_id: cleanId,
+            is_readonly: isReadOnly,
+            event_count: calendarData.events?.length || 0,
+            user_agent: req.headers['user-agent'],
+            referer: req.headers['referer']
+        });
+
         res.set('Content-Type', 'text/calendar').send(icsData);
     } catch (err) {
         console.error('Error generating ICS:', err);
@@ -284,6 +293,15 @@ exports.lookupCalendar = onCall(async (request) => {
         console.log('Looking up calendar for slug:', requestedSlug);
         const result = await SlugService.lookupCalendar(requestedSlug);
         console.log('Lookup result:', JSON.stringify(result));
+        
+        // Log analytics event for calendar lookup
+        console.log('ANALYTICS: Calendar lookup', {
+            requested_slug: requestedSlug,
+            found: result.found,
+            actual_slug: result.actualSlug || null,
+            is_readonly: result.isReadOnly || null,
+            case_sensitive_match: requestedSlug === result.actualSlug
+        });
         
         return result;
     } catch (error) {
