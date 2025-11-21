@@ -1,6 +1,8 @@
 {
-    "name": "",
-    "short_name": "",
+    "name": "PasteCal",
+    "short_name": "PasteCal",
+    "start_url": "/",
+    "scope": "/",
     "icons": [
         {
             "src": "/img/icons/web-app-manifest-192x192.png",
@@ -8,7 +10,7 @@
             "type": "image/png"
         },
         {
-            "src": "/img/icons//web-app-manifest-384x384.png",
+            "src": "/img/icons/web-app-manifest-512x512.png",
             "sizes": "512x512",
             "type": "image/png"
         }
