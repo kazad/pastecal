@@ -1,0 +1,106 @@
+/* Global Styles */
+:root {
+    --bg: #ffffff;
+    --bg-disabled: #eaeaea;
+    --fg: #333333;
+    --link: rgb(3, 169, 244);
+    --link-hover: rgb(3, 140, 214);
+    --panel-bg: #f9fafb;
+    --border-color: #efefef;
+    --bg-interactive-hover: #f3f4f6; /* Tailwind gray-100 */
+    --text-color-1: #6b7280;
+    --text-color-2: #374151;
+}
+
+/* Basic grid for month view */
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border-top: 1px solid #e5e7eb;
+    border-left: 1px solid #e5e7eb;
+}
+.calendar-cell {
+    min-height: 100px;
+    border-right: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e5e7eb;
+    padding: 0.25rem;
+}
+/* Time grid (Week/Day) */
+.time-grid {
+    display: grid;
+    /* First col is labels (60px), rest are dates */
+    /* Template columns set dynamically via inline style */
+}
+.time-col {
+    border-right: 1px solid #e5e7eb;
+    min-width: 0; 
+    position: relative;
+}
+.hour-row {
+    height: 50px; /* 50px per hour */
+    border-bottom: 1px solid #f3f4f6;
+    box-sizing: border-box;
+}
+
+/* Year View */
+.year-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    padding: 1.5rem;
+}
+.mini-month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.event-card {
+    transition: box-shadow 0.1s, transform 0.1s, width 0.2s ease-out, left 0.2s ease-out;
+    z-index: 10;
+    /* width and left are now set dynamically via style */
+}
+
+.event-card:hover {
+    z-index: 50 !important;
+}
+
+.event-card.is-dragging {
+    opacity: 0.5;
+    z-index: 60 !important;
+}
+
+/* Active Drag State (Cute) */
+.event-card.dragging-active {
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    z-index: 100 !important;
+    opacity: 0.9;
+}
+
+.event-card.dragging-move-active {
+    transform: rotate(3deg) scale(1.02);
+}
+
+.resize-handle {
+    cursor: ns-resize;
+}
+.resize-handle:hover {
+    background-color: rgba(0,0,0,0.1);
+}
+
+/* Drag Ghost */
+.drag-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.9;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    transform: translate(-50%, -50%) rotate(3deg) scale(1.05);
+}
+
+/* Utilities */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Prevent text selection during drag */
+.select-none { user-select: none; }
