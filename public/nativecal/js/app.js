@@ -49,6 +49,20 @@ createApp({
         // ----------------------------------------------------------------
         // Computed Props
         // ----------------------------------------------------------------
+        // Drag & Drop State (Defined early for computed usage)
+        const dragState = ref({
+            eventId: null,
+            isDragging: false,
+            wasDragging: false, // New flag to prevent click-after-drag
+            startY: 0, // For Time Grid
+            originalStart: 0,
+            originalEnd: 0,
+            action: 'move', // 'time-move', 'month-move', 'resize'
+            ghostEvent: null, // For Month Move
+            mouseX: 0,
+            mouseY: 0
+        });
+
         const eventCursor = computed(() => {
             if (dragState.value.isDragging && dragState.value.eventId) {
                 return dragState.value.action === 'resize' ? 'ns-resize' : 'grabbing';
@@ -233,6 +247,7 @@ createApp({
                 let placed = false;
                 for (let i = 0; i < columns.length; i++) {
                     const col = columns[i];
+                    
                     const hasOverlap = col.some(existing => {
                         return Math.max(existing.start, ev.start) < Math.min(existing.end, ev.end);
                     });
@@ -275,7 +290,7 @@ createApp({
                 };
             }
             return { backgroundColor: color, color: 'white' };
-        };
+                };
         const getEventColor = (event) => colors[(event.type - 1) % colors.length];
 
         const getWeekEventPosition = (event) => {
@@ -315,9 +330,27 @@ createApp({
         };
 
         const createTimeEvent = (date, event) => {
-            if (dragState.value.isDragging || dragState.value.wasDragging) return;
-            if (event.target.closest('.event-card')) return;
+            console.log('[createTimeEvent] triggered. Dragging:', dragState.value.isDragging);
+            if (dragState.value.isDragging) {
+                console.log('[createTimeEvent] Blocked because dragging is active');
+                return;
+            }
             
+            // Check if we just finished a drag (click often fires after drag release)
+            if (dragState.value.wasDragging) {
+                 console.log('[createTimeEvent] Blocked because we just finished dragging');
+                 dragState.value.wasDragging = false;
+                 return;
+            }
+
+            // Ensure click wasn't on an event (extra safety)
+            // Note: @click.stop on event-card should prevent this, but this is a fallback
+            if (event.target.closest('.event-card')) {
+                console.log('[createTimeEvent] Blocked because target is event-card');
+                return;
+            }
+            
+            // Clear previous selection
             selectedEventId.value = null;
 
             const rect = event.currentTarget.getBoundingClientRect();
@@ -333,6 +366,25 @@ createApp({
             showToast(`Created at ${df.format(start, 'h:mm a')}`);
         };
 
+        const openEditor = (id) => {
+            const event = getEventById(id);
+            if (event) {
+                // Clone event and format dates for inputs
+                editorForm.value = { 
+                    ...event,
+                    start: toDateTimeLocalString(event.start),
+                    end: toDateTimeLocalString(event.end)
+                };
+                isEditorOpen.value = true;
+                selectedEventId.value = null; // Close preview
+            }
+        };
+
+        const editEvent = (event) => {
+            // Legacy double click handler if needed, now redirected to openEditor
+            openEditor(event.id);
+        };
+
         const selectEvent = (event, e) => {
             console.log('[selectEvent] triggered for', event.id);
             if (dragState.value.isDragging || dragState.value.wasDragging) return;
@@ -340,7 +392,9 @@ createApp({
             
             // Calculate popup position
             if (e) {
+                // Position relative to viewport
                 const rect = e.currentTarget.getBoundingClientRect();
+                // Place to the right or bottom of the element
                 popupPosition.value = {
                     top: rect.bottom + 10,
                     left: rect.left + (rect.width / 2)
@@ -356,20 +410,6 @@ createApp({
             if(confirm("Delete this event?")) {
                 events.value = events.value.filter(e => e.id !== id);
                 selectedEventId.value = null;
-            }
-        };
-
-        const openEditor = (id) => {
-            const event = getEventById(id);
-            if (event) {
-                // Clone event and format dates for inputs
-                editorForm.value = { 
-                    ...event,
-                    start: toDateTimeLocalString(event.start),
-                    end: toDateTimeLocalString(event.end)
-                };
-                isEditorOpen.value = true;
-                selectedEventId.value = null; // Close preview
             }
         };
 
@@ -418,30 +458,38 @@ createApp({
             if (!dragState.value.isDragging) {
                 const deltaY = Math.abs(e.clientY - dragState.value.startY);
                 const deltaX = Math.abs(e.clientX - dragState.value.mouseX);
+                console.log(`[onDrag] Check threshold: dx=${deltaX}, dy=${deltaY}`);
                 
+                // Threshold check to prevent accidental micro-drags on click
                 if (deltaY > 5 || deltaX > 5) {
+                    console.log('[onDrag] Drag started (threshold passed)');
                     dragState.value.isDragging = true;
                 } else {
                     return;
                 }
             }
 
+            // Update Mouse Position for Month Ghost
             dragState.value.mouseX = e.clientX;
             dragState.value.mouseY = e.clientY;
 
             const event = events.value.find(ev => ev.id === dragState.value.eventId);
             if (!event) return;
 
+            // Time Grid Logic (Move/Resize)
             if (dragState.value.action === 'time-move' || dragState.value.action === 'resize') {
                 const deltaPixels = e.clientY - dragState.value.startY;
                 const deltaMinutes = Math.round((deltaPixels / 50) * 60 / 30) * 30;
 
                 if (dragState.value.action === 'time-move') {
                     const duration = dragState.value.originalEnd - dragState.value.originalStart;
+                    
+                    // Calculate time based on original + delta (vertical move)
                     const newStartTime = df.addMinutes(dragState.value.originalStart, deltaMinutes);
                     const newHours = newStartTime.getHours();
                     const newMinutes = newStartTime.getMinutes();
                     
+                    // Find target column (horizontal move)
                     const target = document.elementFromPoint(e.clientX, e.clientY);
                     let targetDate = null;
                     if (target) {
@@ -451,7 +499,9 @@ createApp({
                         }
                     }
                     
+                    // Use target date if found, else keep current event date
                     const baseDate = targetDate ? targetDate : new Date(event.start);
+                    
                     const newStart = df.set(baseDate, {
                         hours: newHours,
                         minutes: newMinutes
@@ -467,15 +517,21 @@ createApp({
                     event.end = newEnd.getTime();
                 }
             }
+            // Month Move Logic handled in stopDrag (Drop)
         };
 
         const stopDrag = (e) => {
-            if (!dragState.value.eventId) return;
+            console.log('[stopDrag] isDragging:', dragState.value.isDragging);
+            if (!dragState.value.eventId) {
+                return;
+            }
             
             const wasDragging = dragState.value.isDragging;
 
             if (wasDragging) {
+                // Handle Drop logic
                 if (dragState.value.action === 'month-move') {
+                    // ... (Month drop logic) ...
                     const target = document.elementFromPoint(e.clientX, e.clientY);
                     const cell = target.closest('.calendar-cell');
                     if (cell && cell.dataset.date) {
@@ -498,13 +554,15 @@ createApp({
                 }
             }
 
+            // Reset state, but keep wasDragging true momentarily for click handlers
             dragState.value = { 
                 eventId: null, 
                 isDragging: false, 
-                wasDragging: wasDragging, 
+                wasDragging: wasDragging, // Preserve this!
                 action: 'move' 
             };
             
+            // Clear wasDragging after a microtask to let click events fire and see the flag
             setTimeout(() => {
                 dragState.value.wasDragging = false;
             }, 50);
@@ -513,6 +571,7 @@ createApp({
         // ----------------------------------------------------------------
         // Time Indicator & Init
         // ----------------------------------------------------------------
+        const currentTimeTop = ref(0);
         const updateTimeIndicator = () => {
             const now = new Date();
             currentTimeTop.value = ((now.getHours() * 60 + now.getMinutes()) / 60) * 50;
@@ -527,6 +586,7 @@ createApp({
                 if(scroll) scroll.scrollTop = 350; 
             }, 100);
             
+            // Global event listeners for drag
             window.addEventListener('mousemove', onDrag);
             window.addEventListener('mouseup', stopDrag);
         });
