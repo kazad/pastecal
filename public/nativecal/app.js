@@ -106,6 +106,7 @@ const CalendarVueApp = {
             globalSettings: {
                 firstDayOfWeek: '0',
                 timeFormat: '12',
+                dateFormat: 'auto', // 'auto' | 'us' | 'iso' | 'eu' — see resolveDateFormat()
                 defaultView: 'Month',
                 customViewDuration: 3,
                 customViewUnit: 'Months',
@@ -205,6 +206,58 @@ const CalendarVueApp = {
         // Homepage calendar (no slug and not an existing saved calendar)
         isHomepageCalendar() {
             return !this.urlslug && !this.isExisting;
+        },
+
+        // ---- Resolved settings passed to the <native-calendar> renderer ----
+
+        // Effective first day of week (0=Sun, 1=Mon) from personal settings.
+        resolvedFirstDayOfWeek() {
+            return parseInt(this.globalSettings.firstDayOfWeek, 10) === 1 ? 1 : 0;
+        },
+
+        // Show the full 24h time grid when the calendar opts into extended hours.
+        resolvedExtended() {
+            return !!(this.calendar?.options?.extended);
+        },
+
+        // First hour shown in Day/Week time grid (personal startHour, e.g. '05:00').
+        resolvedStartHour() {
+            return this.globalSettings.startHour || '00:00';
+        },
+
+        // Event palette: the calendar's custom colors if set, else the defaults.
+        resolvedColors() {
+            return (Array.isArray(this.COLORS) && this.COLORS.length) ? this.COLORS : this.DEFAULT_COLORS;
+        },
+
+        // Effective starting view. Precedence: ?view= URL param > calendar-level
+        // defaultView (forces all viewers) > personal defaultView > Month.
+        resolvedDefaultView() {
+            const norm = (v) => {
+                if (!v) return null;
+                const map = { day: 'Day', week: 'Week', month: 'Month', year: 'Year', agenda: 'Agenda', d: 'Day', w: 'Week', m: 'Month', y: 'Year', a: 'Agenda' };
+                return map[String(v).toLowerCase()] || null;
+            };
+            try {
+                const urlView = norm(new URLSearchParams(window.location.search).get('view') || new URLSearchParams(window.location.search).get('v'));
+                if (urlView) return urlView;
+            } catch (e) { /* ignore */ }
+            const calView = this.calendar?.options?.defaultView;
+            if (calView && calView !== 'Auto') return norm(calView) || 'Month';
+            return norm(this.globalSettings.defaultView) || 'Month';
+        },
+
+        // Deep-linked date from ?date= / ?d= (YYMMDD, YYYYMMDD, or delimited).
+        resolvedSelectedDate() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const raw = params.get('date') || params.get('d');
+                if (raw && typeof Utils !== 'undefined' && Utils.parseDate) {
+                    const d = Utils.parseDate(raw);
+                    if (d && !isNaN(d.getTime())) return d.toISOString();
+                }
+            } catch (e) { /* ignore */ }
+            return null;
         }
     },
 
@@ -1336,6 +1389,18 @@ const CalendarVueApp = {
             console.log('[applyGlobalSettings] NativeCal: Settings applied via props');
             // Syncfusion specific logic removed.
             // NativeCalendar component reacts to globalSettings prop changes.
+        },
+
+        // Resolves globalSettings.dateFormat to a date-fns pattern, mirroring the
+        // main app. Passed to the renderer for popover/agenda date display.
+        resolveDateFormat() {
+            const patterns = { us: 'M/d/yy', iso: 'yyyy-MM-dd', eu: 'dd/MM/yyyy' };
+            const choice = this.globalSettings.dateFormat || 'auto';
+            if (choice !== 'auto') return patterns[choice] || patterns.us;
+            const locale = (navigator.language || 'en-US').toLowerCase();
+            if (locale.startsWith('en-us')) return patterns.us;
+            if (/^(sv|hu|ko|lt|et|lv|mn|ja)/.test(locale)) return patterns.iso;
+            return patterns.eu;
         },
 
         // Calendar-specific Settings methods (stored in calendar.options)

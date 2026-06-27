@@ -92,7 +92,7 @@ const TimeGridView = {
                 <div class="border-r border-color-default p-2"></div>
                 <div v-for="(date, idx) in visibleDates" :key="idx" 
                      class="p-2 text-center border-r border-color-default">
-                    <div class="text-xs font-semibold text-color-1 uppercase">{{ weekDays[date.getDay()] }}</div>
+                    <div class="text-xs font-semibold text-color-1 uppercase">{{ dayName(date) }}</div>
                     <div class="text-xl font-light w-8 h-8 mx-auto rounded-full flex items-center justify-center text-color-2" 
                          :class="{'bg-blue-600 text-white font-bold': isToday(date)}">
                         {{ date.getDate() }}
@@ -105,17 +105,17 @@ const TimeGridView = {
                      :style="{ gridTemplateColumns: '60px repeat(' + visibleDates.length + ', 1fr)' }">
                     
                     <div class="flex flex-col text-xs text-color-1 text-right pr-2 pt-[-0.5rem] bg-1 sticky left-0 z-10 border-r border-color-default">
-                        <div v-for="h in 24" :key="h" class="h-[50px] -mt-2.5 bg-1 select-none">
-                            {{ formatTimeLabel(h-1) }}
+                        <div v-for="h in hourCount" :key="h" class="h-[50px] -mt-2.5 bg-1 select-none">
+                            {{ formatTimeLabel(h - 1 + hourStart) }}
                         </div>
                     </div>
-                    
-                    <div v-for="(date, idx) in visibleDates" :key="idx" 
+
+                    <div v-for="(date, idx) in visibleDates" :key="idx"
                          class="time-col relative"
                          :data-date="date.toISOString()"
                          @click="$emit('create-time-event', date, $event)">
-                        
-                        <div v-for="h in 24" :key="h" class="hour-row pointer-events-none"></div>
+
+                        <div v-for="h in hourCount" :key="h" class="hour-row pointer-events-none"></div>
                         
                         <div v-if="isToday(date)" class="absolute w-full h-0.5 bg-red-500 z-30 pointer-events-none flex items-center"
                              :style="{ top: currentTimeTop + 'px' }">
@@ -158,13 +158,17 @@ const TimeGridView = {
         </div>
     `,
     props: [
-        'currentView', 'visibleDates', 'weekDays', 'isToday', 
+        'currentView', 'visibleDates', 'weekDays', 'isToday',
         'currentTimeTop', 'dragState', 'selectedEventId', 'eventCursor',
         'getEventsWithLayout', 'getEventStyle', 'getWeekEventPosition', 'getGhostStyle', 'formatTime', 'isSameDay', 'timeFormat',
-        'creatingEvent'
+        'creatingEvent', 'hourStart', 'hourCount', 'readOnly'
     ],
     emits: ['create-time-event', 'start-drag', 'select-event'],
     methods: {
+        // Absolute weekday name for a date (independent of first-day-of-week rotation).
+        dayName(date) {
+            return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()];
+        },
         formatTimeLabel(hours) {
             const date = new Date();
             date.setHours(hours, 0, 0, 0);
@@ -176,9 +180,10 @@ const TimeGridView = {
             const startMinutes = start.getHours() * 60 + start.getMinutes();
             const endMinutes = end.getHours() * 60 + end.getMinutes();
             // Ensure ghost has at least minimal height
-            const diffMinutes = Math.max(endMinutes - startMinutes, 30); 
-            
-            const top = (startMinutes / 60) * 50;
+            const diffMinutes = Math.max(endMinutes - startMinutes, 30);
+
+            // Offset by the first visible hour (startHour) so the ghost lands right.
+            const top = (startMinutes / 60 - (this.hourStart || 0)) * 50;
             const height = (diffMinutes / 60) * 50;
             return { top: top + 'px', height: height + 'px' };
         }
@@ -306,6 +311,9 @@ var NativeCalendar = {
                     :is-same-day="isSameDay"
                     :time-format="timeFormat"
                     :creating-event="creatingEvent"
+                    :hour-start="hourStart"
+                    :hour-count="hourCount"
+                    :read-only="readOnly"
                     @create-time-event="createTimeEvent"
                     @start-drag="startDrag"
                     @select-event="selectEvent">
@@ -329,7 +337,20 @@ var NativeCalendar = {
             </div>
         </div>
     `,
-    props: ['events', 'timeFormat', 'creatingEvent'],
+    props: {
+        events: { type: Array, default: () => [] },
+        timeFormat: { type: String, default: '12' },
+        dateFormat: { type: String, default: 'MMM d' }, // date-fns pattern for date display
+        creatingEvent: { type: Object, default: null },
+        // P1 settings parity: these used to be saved but never reached the renderer.
+        firstDayOfWeek: { default: 0 },            // 0 = Sunday, 1 = Monday (string or number)
+        startHour: { type: String, default: '00:00' }, // e.g. '05:00'; first hour shown in time grid
+        extended: { type: Boolean, default: false },    // show full 24h regardless of startHour
+        readOnly: { type: Boolean, default: false },    // disable create/edit/drag/resize
+        colors: { type: Array, default: () => ["#3f51b5", "#e3165b", "#ff6652", "#4caf50", "#ff9800", "#03a9f4", "#9e9e9e", "#27282f"] },
+        initialView: { type: String, default: 'Month' },
+        selectedDate: { default: null }            // initial date (Date | ISO string | null)
+    },
     emits: ['update:events', 'event-click', 'event-create'],
     /**
      * @param {NativeCalendarProps} props
@@ -338,14 +359,41 @@ var NativeCalendar = {
      */
     setup(props, { emit }) {
         const { ref, computed, onMounted, onUnmounted, watch } = Vue;
-        
-        const currentView = ref('Month');
-        const views = ['Day', 'Week', 'Month', 'Year', 'Agenda']; 
-        const currentDate = ref(new Date());
-        const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+        const ALL_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+        // First day of week (Sunday=0 / Monday=1), honored everywhere we touch weeks.
+        const weekStartsOn = computed(() => {
+            const n = parseInt(props.firstDayOfWeek, 10);
+            return (n === 1) ? 1 : 0;
+        });
+        // date-fns week helpers, pre-bound to the configured first day.
+        const startOfWeekCfg = (date) => df.startOfWeek(date, { weekStartsOn: weekStartsOn.value });
+        const endOfWeekCfg = (date) => df.endOfWeek(date, { weekStartsOn: weekStartsOn.value });
+        // Weekday header labels, rotated so the configured first day comes first.
+        const weekDays = computed(() => {
+            const s = weekStartsOn.value;
+            return Array.from({ length: 7 }, (_, i) => ALL_WEEKDAYS[(i + s) % 7]);
+        });
+        // Single-letter labels (year mini-months), same rotation.
+        const weekLabelsShort = computed(() => weekDays.value.map(d => d[0]));
+
+        // First hour shown in the vertical time grid (Day/Week). 0 when extended.
+        const hourStart = computed(() => {
+            if (props.extended) return 0;
+            const m = String(props.startHour || '00:00').match(/^(\d{1,2})/);
+            const h = m ? parseInt(m[1], 10) : 0;
+            return (h >= 0 && h <= 23) ? h : 0;
+        });
+        const hourCount = computed(() => 24 - hourStart.value);
+
+        const currentView = ref(['Day', 'Week', 'Month', 'Year', 'Agenda'].includes(props.initialView) ? props.initialView : 'Month');
+        const views = ['Day', 'Week', 'Month', 'Year', 'Agenda'];
+        const currentDate = ref(props.selectedDate ? new Date(props.selectedDate) : new Date());
         const selectedEventId = ref(null);
-        
-        const colors = ["#3f51b5", "#e3165b", "#ff6652", "#4caf50", "#ff9800", "#03a9f4", "#9e9e9e", "#27282f"];
+
+        // Event colors come from the calendar's configured palette (custom or default).
+        const colors = computed(() => (Array.isArray(props.colors) && props.colors.length) ? props.colors : ["#3f51b5", "#e3165b", "#ff6652", "#4caf50", "#ff9800", "#03a9f4", "#9e9e9e", "#27282f"]);
 
         // Drag State
         const dragState = ref({
@@ -372,8 +420,8 @@ var NativeCalendar = {
         const currentTitle = computed(() => {
             if (currentView.value === 'Day') return df.format(currentDate.value, 'MMMM d, yyyy');
             if (currentView.value === 'Week') {
-                const start = df.startOfWeek(currentDate.value);
-                const end = df.endOfWeek(currentDate.value);
+                const start = startOfWeekCfg(currentDate.value);
+                const end = endOfWeekCfg(currentDate.value);
                 return df.format(start, 'MMM d') + ' - ' + df.format(end, 'MMM d');
             }
             if (currentView.value === 'Agenda') {
@@ -416,38 +464,24 @@ var NativeCalendar = {
             currentView.value = 'Month';
         };
 
-        // Grid Logic
+        // Grid Logic — 42-cell month grid aligned to the configured first day of week.
         const monthCells = computed(() => {
-            const start = df.startOfMonth(currentDate.value);
-            const end = df.endOfMonth(currentDate.value);
-            const days = df.eachDayOfInterval({ start, end });
-            const startDay = df.getDay(start);
-            const prevMonthDays = [];
-            for(let i = 0; i < startDay; i++) {
-                prevMonthDays.unshift({
-                    date: df.subDays(start, i + 1),
-                    dayNumber: df.getDate(df.subDays(start, i + 1)),
-                    isCurrentMonth: false
-                });
-            }
-            const currentMonthDays = days.map(d => ({ date: d, dayNumber: df.getDate(d), isCurrentMonth: true }));
-            const totalCells = 42; 
-            const remaining = totalCells - (prevMonthDays.length + currentMonthDays.length);
-            const nextMonthDays = [];
-            for(let i = 1; i <= remaining; i++) {
-                nextMonthDays.push({
-                    date: df.addDays(end, i),
-                    dayNumber: df.getDate(df.addDays(end, i)),
-                    isCurrentMonth: false
-                });
-            }
-            return [...prevMonthDays, ...currentMonthDays, ...nextMonthDays];
+            const monthStart = df.startOfMonth(currentDate.value);
+            const gridStart = startOfWeekCfg(monthStart);
+            return Array.from({ length: 42 }, (_, i) => {
+                const date = df.addDays(gridStart, i);
+                return {
+                    date,
+                    dayNumber: df.getDate(date),
+                    isCurrentMonth: df.isSameMonth(date, monthStart)
+                };
+            });
         });
 
         const visibleDates = computed(() => {
             if (currentView.value === 'Day') return [currentDate.value];
             if (currentView.value === 'Week') {
-                const start = df.startOfWeek(currentDate.value);
+                const start = startOfWeekCfg(currentDate.value);
                 return Array.from({ length: 7 }, (_, i) => df.addDays(start, i));
             }
             if (currentView.value === 'Agenda') {
@@ -603,8 +637,8 @@ var NativeCalendar = {
                 const eventDays = new Set(monthEvents.map(ev => df.format(new Date(ev.start), 'yyyy-MM-dd')));
                 // Full month grid: leading blanks to align the 1st under its weekday,
                 // then every day of the month.
-                const gridStart = df.startOfWeek(start);
-                const gridEnd = df.endOfWeek(df.endOfMonth(monthDate));
+                const gridStart = startOfWeekCfg(start);
+                const gridEnd = endOfWeekCfg(df.endOfMonth(monthDate));
                 const previewDays = df.eachDayOfInterval({ start: gridStart, end: gridEnd }).map(dayDate => {
                     const key = df.format(dayDate, 'yyyy-MM-dd');
                     const inMonth = df.isSameMonth(dayDate, monthDate);
@@ -616,7 +650,7 @@ var NativeCalendar = {
                         hasEvent: inMonth && eventDays.has(key)
                     };
                 });
-                const topColors = monthEvents.slice(0, 4).map(ev => colors[((ev.type || 1) - 1) % colors.length]);
+                const topColors = monthEvents.slice(0, 4).map(ev => colors.value[((ev.type || 1) - 1) % colors.value.length]);
                 return {
                     key: df.format(monthDate, 'yyyy-MM'),
                     date: start,
@@ -624,7 +658,7 @@ var NativeCalendar = {
                     year: df.format(monthDate, 'yyyy'),
                     previewDays,
                     topColors,
-                    weekLabels: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+                    weekLabels: weekLabelsShort.value,
                     count: monthEvents.length,
                     isCurrent: df.isSameMonth(monthDate, today)
                 };
@@ -633,14 +667,14 @@ var NativeCalendar = {
 
         const agendaSections = computed(() => {
             const dates = visibleDates.value;
-            const start = dates.length ? dates[0] : df.startOfWeek(currentDate.value);
+            const start = dates.length ? dates[0] : df.startOfDay(currentDate.value);
             const end = dates.length ? dates[dates.length - 1] : df.addDays(start, 13);
             const items = processedEvents.value
                 .filter(ev => df.isWithinInterval(new Date(ev.start), { start: df.startOfDay(start), end: df.endOfDay(end) }))
                 .sort((a, b) => a.start - b.start)
                 .map(ev => ({
                     ...ev,
-                    color: colors[((ev.type || 1) - 1) % colors.length],
+                    color: colors.value[((ev.type || 1) - 1) % colors.value.length],
                     timeLabel: ev.isAllDay ? 'All day' : `${formatTime(ev.start)} - ${formatTime(ev.end)}`,
                     dateObj: new Date(ev.start)
                 }));
@@ -665,46 +699,48 @@ var NativeCalendar = {
         });
 
         const getEventStyle = (event, isWeekView = false) => {
-            const color = colors[((event.type || 1) - 1) % colors.length];
+            const color = colors.value[((event.type || 1) - 1) % colors.value.length];
             if (isWeekView) return { borderLeftColor: color, backgroundColor: color + '20', color: color, ...event.style };
             return { backgroundColor: color, color: 'white' };
         };
 
+        // Pixels from the top of the grid for a given Date, accounting for the
+        // first visible hour (startHour). 50px per hour.
+        const topFor = (date) => ((date.getHours() * 60 + date.getMinutes()) / 60 - hourStart.value) * 50;
+
         const getWeekEventPosition = (event) => {
             const start = new Date(event.start);
             const end = new Date(event.end);
-            const startMinutes = start.getHours() * 60 + start.getMinutes();
-            const endMinutes = end.getHours() * 60 + end.getMinutes();
-            const top = (startMinutes / 60) * 50;
-            const height = Math.max(((endMinutes - startMinutes) / 60) * 50, 20);
+            const top = topFor(start);
+            const height = Math.max(((end - start) / 3600000) * 50, 20);
             return { top: top + 'px', height: height + 'px' };
         };
 
         const getGhostStyle = () => {
             const start = new Date(dragState.value.originalStart);
             const end = new Date(dragState.value.originalEnd);
-            const startMinutes = start.getHours() * 60 + start.getMinutes();
-            const endMinutes = end.getHours() * 60 + end.getMinutes();
-            const top = (startMinutes / 60) * 50;
-            const height = Math.max(((endMinutes - startMinutes) / 60) * 50, 20);
+            const top = topFor(start);
+            const height = Math.max(((end - start) / 3600000) * 50, 20);
             return { top: top + 'px', height: height + 'px', width: '80%', left: '0%' };
         };
 
         // Interaction Emitters
         const createMonthEvent = (date, evt) => {
+            if (props.readOnly) return;
             const start = df.startOfDay(date);
             const end = df.endOfDay(date);
             emit('event-create', { start: start.getTime(), end: end.getTime(), isAllDay: true, event: evt });
         };
 
         const createTimeEvent = (date, event) => {
+            if (props.readOnly) return;
             if (dragState.value.isDragging || dragState.value.wasDragging) return;
             if (event.target.closest('.event-card')) return;
-            
+
             const rect = event.currentTarget.getBoundingClientRect();
             const y = event.clientY - rect.top;
-            const hoursFloat = y / 50;
-            const hours = Math.floor(hoursFloat);
+            // Offset by the first visible hour so clicks map to the right time.
+            const hours = Math.floor(y / 50) + hourStart.value;
             const start = df.set(date, { hours: hours, minutes: 0 });
             const end = df.addMinutes(start, 60);
             emit('event-create', { start: start.getTime(), end: end.getTime(), isAllDay: false, event: event });
@@ -730,8 +766,9 @@ var NativeCalendar = {
         // Drag Logic (Simplified forwarding)
         // In a real app, we might emit 'event-update' here
         const startDrag = (event, e, action) => {
+            if (props.readOnly) return;
             if (e.button !== 0) return;
-            
+
             if (event.isRecurringInstance) {
                 // Disable drag for recurring for now
                 return;
@@ -827,7 +864,7 @@ var NativeCalendar = {
         const currentTimeTop = ref(0);
         const updateTimeIndicator = () => {
             const now = new Date();
-            currentTimeTop.value = ((now.getHours() * 60 + now.getMinutes()) / 60) * 50;
+            currentTimeTop.value = ((now.getHours() * 60 + now.getMinutes()) / 60 - hourStart.value) * 50;
         };
         
         onMounted(() => {
@@ -841,9 +878,18 @@ var NativeCalendar = {
             window.removeEventListener('mouseup', stopDrag);
         });
 
+        // React to settings that may arrive after async calendar load
+        // (e.g. a saved default view / deep-linked date resolved post-fetch).
+        watch(() => props.initialView, (v) => {
+            if (v && views.includes(v)) currentView.value = v;
+        });
+        watch(() => props.selectedDate, (v) => {
+            if (v) currentDate.value = new Date(v);
+        });
+
         return {
             currentView, views, currentTitle, weekDays, monthCells, visibleDates,
-            yearMonths, agendaSections,
+            yearMonths, agendaSections, hourStart, hourCount,
             prev, next, today, changeView, goToMonth,
             getEventsForDate, getEventsWithLayout, getEventStyle, getWeekEventPosition, getGhostStyle, formatTime,
             createMonthEvent, createTimeEvent, startDrag, selectEvent,

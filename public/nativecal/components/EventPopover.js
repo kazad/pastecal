@@ -53,13 +53,15 @@ const EventPopover = {
         visible: Boolean,
         top: Number,
         left: Number,
-        timeFormat: { type: String, default: '12' }
+        timeFormat: { type: String, default: '12' },
+        dateFormat: { type: String, default: '' } // date-fns pattern; '' = long readable
     },
     emits: ['close', 'edit', 'delete'],
     setup(props) {
         const df = window.dateFns;
 
-        const formatDate = (ts) => df.format(new Date(ts), 'MMMM d, yyyy');
+        // Honor the user's dateFormat setting; fall back to a long readable date.
+        const formatDate = (ts) => df.format(new Date(ts), props.dateFormat || 'MMMM d, yyyy');
         const formatTime = (ts) => {
             const d = new Date(ts);
             if (isNaN(d.getTime())) return '';
