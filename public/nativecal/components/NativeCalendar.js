@@ -214,11 +214,12 @@ var NativeCalendar = {
                             <div class="grid grid-cols-7 gap-1 text-[10px] text-color-1 mb-2">
                                 <span v-for="day in month.weekLabels" :key="day" class="text-center uppercase tracking-wide">{{ day }}</span>
                             </div>
-                            <div class="grid grid-cols-7 gap-1 text-[10px] leading-5">
+                            <div class="grid grid-cols-7 gap-1 text-[10px] leading-4">
                                 <span v-for="day in month.previewDays" :key="day.key"
-                                      class="rounded px-1 text-center"
-                                      :class="day.isToday ? 'bg-blue-600 text-white font-bold' : (day.isCurrentMonth ? 'bg-1 text-color-2' : 'text-color-1 bg-transparent')">
+                                      class="relative rounded text-center py-0.5"
+                                      :class="day.isToday ? 'bg-blue-600 text-white font-bold' : (day.isCurrentMonth ? 'text-color-2' : 'text-transparent')">
                                     {{ day.label }}
+                                    <span v-if="day.hasEvent && !day.isToday" class="absolute left-1/2 -translate-x-1/2 bottom-0 w-1 h-1 rounded-full bg-blue-500"></span>
                                 </span>
                             </div>
                             <div class="flex gap-1 mt-3">
@@ -376,7 +377,7 @@ var NativeCalendar = {
                 return df.format(start, 'MMM d') + ' - ' + df.format(end, 'MMM d');
             }
             if (currentView.value === 'Agenda') {
-                const start = df.startOfWeek(currentDate.value);
+                const start = df.startOfDay(currentDate.value);
                 const end = df.addDays(start, 13);
                 return 'Agenda: ' + df.format(start, 'MMM d') + ' - ' + df.format(end, 'MMM d');
             }
@@ -388,13 +389,12 @@ var NativeCalendar = {
         const isSameDay = (d1, d2) => df.isSameDay(d1, d2);
 
         // Navigation
+        // Switching views preserves the day you were looking at; each view's
+        // computeds normalize the anchor themselves (startOfWeek/startOfYear).
+        // Mutating currentDate here used to clobber the date (e.g. Year set it
+        // to Jan 1, so a following switch to Agenda showed the wrong window).
         const changeView = (view) => {
             currentView.value = view;
-            if (view === 'Week' || view === 'Agenda') {
-                currentDate.value = df.startOfWeek(currentDate.value);
-            } else if (view === 'Year') {
-                currentDate.value = df.startOfYear(currentDate.value);
-            }
         };
         const prev = () => {
             if (currentView.value === 'Month') currentDate.value = df.subMonths(currentDate.value, 1);
@@ -451,7 +451,8 @@ var NativeCalendar = {
                 return Array.from({ length: 7 }, (_, i) => df.addDays(start, i));
             }
             if (currentView.value === 'Agenda') {
-                const start = df.startOfWeek(currentDate.value);
+                // Agenda shows upcoming events from the day you're looking at.
+                const start = df.startOfDay(currentDate.value);
                 return Array.from({ length: 14 }, (_, i) => df.addDays(start, i));
             }
             return [];
@@ -597,16 +598,24 @@ var NativeCalendar = {
             return Array.from({ length: 12 }, (_, i) => {
                 const monthDate = df.addMonths(startOfYear, i);
                 const start = df.startOfMonth(monthDate);
-                const previewDays = Array.from({ length: 14 }, (_, idx) => {
-                    const dayDate = df.addDays(start, idx);
+                const monthEvents = processedEvents.value.filter(ev => df.isSameMonth(new Date(ev.start), monthDate));
+                // Days that have at least one event (for the dot under the number).
+                const eventDays = new Set(monthEvents.map(ev => df.format(new Date(ev.start), 'yyyy-MM-dd')));
+                // Full month grid: leading blanks to align the 1st under its weekday,
+                // then every day of the month.
+                const gridStart = df.startOfWeek(start);
+                const gridEnd = df.endOfWeek(df.endOfMonth(monthDate));
+                const previewDays = df.eachDayOfInterval({ start: gridStart, end: gridEnd }).map(dayDate => {
+                    const key = df.format(dayDate, 'yyyy-MM-dd');
+                    const inMonth = df.isSameMonth(dayDate, monthDate);
                     return {
-                        key: df.format(dayDate, 'yyyy-MM-dd'),
-                        label: df.getDate(dayDate),
-                        isCurrentMonth: df.isSameMonth(dayDate, monthDate),
-                        isToday: df.isSameDay(dayDate, today)
+                        key,
+                        label: inMonth ? df.getDate(dayDate) : '',
+                        isCurrentMonth: inMonth,
+                        isToday: df.isSameDay(dayDate, today),
+                        hasEvent: inMonth && eventDays.has(key)
                     };
                 });
-                const monthEvents = processedEvents.value.filter(ev => df.isSameMonth(new Date(ev.start), monthDate));
                 const topColors = monthEvents.slice(0, 4).map(ev => colors[((ev.type || 1) - 1) % colors.length]);
                 return {
                     key: df.format(monthDate, 'yyyy-MM'),
@@ -759,15 +768,46 @@ var NativeCalendar = {
             // Logic unchanged
             
             const event = props.events.find(ev => ev.id === dragState.value.eventId);
-            if (event && dragState.value.action === 'time-move') {
-                 // ...
+            if (!event) return;
+
+            const origStartMs = new Date(dragState.value.originalStart).getTime();
+            const origEndMs = new Date(dragState.value.originalEnd).getTime();
+            const duration = origEndMs - origStartMs;
+
+            if (dragState.value.action === 'time-move') {
                  const deltaPixels = e.clientY - dragState.value.startY;
                  const deltaMinutes = Math.round((deltaPixels / 50) * 60 / 30) * 30;
-                 const duration = dragState.value.originalEnd - dragState.value.originalStart;
-                 const newStartTime = df.addMinutes(dragState.value.originalStart, deltaMinutes);
-                 
+                 const newStartTime = df.addMinutes(origStartMs, deltaMinutes);
+
                  event.start = newStartTime.getTime();
                  event.end = new Date(newStartTime.getTime() + duration).getTime();
+            } else if (dragState.value.action === 'resize') {
+                 // Drag the bottom handle to extend/shorten; snap end to 30 min,
+                 // keep it at least 30 min after the start.
+                 const deltaPixels = e.clientY - dragState.value.startY;
+                 const deltaMinutes = Math.round((deltaPixels / 50) * 60 / 30) * 30;
+                 let newEnd = df.addMinutes(origEndMs, deltaMinutes).getTime();
+                 const minEnd = origStartMs + 30 * 60 * 1000;
+                 if (newEnd < minEnd) newEnd = minEnd;
+
+                 event.start = origStartMs;
+                 event.end = newEnd;
+            } else if (dragState.value.action === 'month-move') {
+                 // Map the cursor to the day cell under it and shift the event by
+                 // whole days, preserving the time-of-day and duration.
+                 const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-date]');
+                 if (cell && cell.dataset.date) {
+                     const targetDay = df.startOfDay(new Date(cell.dataset.date));
+                     const dayDelta = df.differenceInCalendarDays(targetDay, df.startOfDay(origStartMs));
+                     if (dayDelta !== 0) {
+                         const newStart = df.addDays(origStartMs, dayDelta).getTime();
+                         event.start = newStart;
+                         event.end = newStart + duration;
+                     } else {
+                         event.start = origStartMs;
+                         event.end = origEndMs;
+                     }
+                 }
             }
         };
 

@@ -1031,59 +1031,6 @@ const CalendarVueApp = {
             this.colorFilters = this.colorFilters.map(() => true);
         },
 
-        getFilteredEventsQuery() {
-            let query = new ej.data.Query();
-
-            if (this.showSearch) {
-                // Apply color filters from this.colorFilters
-                const activeColorTypes = [];
-                for (let i = 0; i < this.colorFilters.length; i++) {
-                    if (this.colorFilters[i]) {
-                        activeColorTypes.push(i + 1); // Event types are 1-based
-                    }
-                }
-
-                if (activeColorTypes.length > 0 && activeColorTypes.length < this.COLORS.length) {
-                    // If some, but not all, colors are selected, build a predicate.
-                    let colorPredicate = null;
-                    for (const typeId of activeColorTypes) {
-                        if (colorPredicate === null) {
-                            colorPredicate = new ej.data.Predicate('Type', 'equal', typeId);
-                        } else {
-                            colorPredicate = colorPredicate.or('Type', 'equal', typeId);
-                        }
-                    }
-                    query = query.where(colorPredicate);
-                } else if (activeColorTypes.length === 0 && this.COLORS.length > 0) {
-                    // If no colors are selected (and there are colors to select from), filter out all events.
-                    // Use a predicate that will never be true. Assuming 'Type' is always positive.
-                    query = query.where('Type', 'equal', -1);
-                }
-                // If all colors are selected (activeColorTypes.length === this.COLORS.length),
-                // no 'Type' predicate is added, effectively showing all events (respecting other query parts).
-            }
-
-            return query;
-        },
-
-        getFilteredEvents() {
-            if (!this.showSearch) {
-                return this.syncFusionEvents;
-            }
-
-            return this.syncFusionEvents;
-
-            return this.syncFusionEvents.filter(event => {
-                return true;
-
-                const eventType = parseInt(event.Type || event.type);
-                // If eventType is not a valid number, just keep the event.
-                if (isNaN(eventType)) return true;
-                // If the color filter for the event type is explicitly false, remove it.
-                return this.colorFilters[eventType - 1] === true;
-            });
-        },
-
         jumpToEvent(event) {
             let startDate = new Date(event.start);
             console.log('[jumpToEvent] NativeCal: Stubbed', startDate);
