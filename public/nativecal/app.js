@@ -402,13 +402,29 @@ const CalendarVueApp = {
             this.updateCalendarView();
         }
 
-        // Global keyboard shortcut for quick-add (Cmd/Ctrl+E)
+        // Global keyboard shortcuts. Mirrors the Syncfusion app: Cmd/Ctrl+E opens
+        // quick-add; Escape closes the topmost overlay (the Syncfusion editor used
+        // to handle Escape natively — our custom editor/popovers/panels need it
+        // wired explicitly).
         this._quickAddShortcutHandler = (e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === 'e') {
                 e.preventDefault();
                 if (this.$refs && this.$refs.quickAddDialog && typeof this.$refs.quickAddDialog.showDialog === 'function') {
                     this.$refs.quickAddDialog.showDialog();
                 }
+                return;
+            }
+
+            if (e.key === 'Escape') {
+                // Close the topmost overlay only, in z-order: editor > popover >
+                // quick-create > side panels > recents/mobile menu. (QuickAddDialog
+                // closes itself via its own handler.)
+                if (this.showEditor) { this.closeEditor(); e.preventDefault(); return; }
+                if (this.showPopover) { this.closePopover(); e.preventDefault(); return; }
+                if (this.showQuickCreate) { this.closeQuickCreate(); e.preventDefault(); return; }
+                if (this.isPanelOpen) { this.closeAllPanels(); e.preventDefault(); return; }
+                if (this.showRecents) { this.showRecents = false; e.preventDefault(); return; }
+                if (this.showMobileMenu) { this.showMobileMenu = false; e.preventDefault(); return; }
             }
         };
         window.addEventListener('keydown', this._quickAddShortcutHandler);
