@@ -1152,7 +1152,40 @@ Copyright (c) 2025 Kalid Azad
         <toast-notification ref="toast"></toast-notification>
     </div>
 
-    
+    <!-- Testing aid: marks this as the native renderer and links back to the
+         Syncfusion version of the SAME calendar for side-by-side comparison.
+         Plain HTML outside the Vue root so it works even if the app errors. -->
+    <a id="engine-badge" title="You are on the native renderer. Click to open the same calendar in Syncfusion.">
+        ⚡ Native engine · view in Syncfusion
+    </a>
+    <style>
+        #engine-badge {
+            position: fixed; bottom: 12px; left: 12px; z-index: 9999;
+            font: 600 11px/1 system-ui, sans-serif; letter-spacing: .02em;
+            padding: 7px 11px; border-radius: 9999px; cursor: pointer;
+            color: #fff; background: #4f46e5; text-decoration: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,.25); opacity: .85;
+            transition: opacity .15s;
+        }
+        #engine-badge:hover { opacity: 1; }
+    </style>
+    <script>
+        // Build the Syncfusion-version link for the current calendar: strip the
+        // /nativecal base, keep the slug + query/hash, drop ?native to avoid a
+        // redirect loop back here.
+        (function () {
+            var badge = document.getElementById('engine-badge');
+            if (!badge) return;
+            var base = (window.CAL_BASE || '/nativecal').replace(/\/+$/, '');
+            var path = window.location.pathname;
+            if (base && path.indexOf(base) === 0) path = path.slice(base.length) || '/';
+            var params = new URLSearchParams(window.location.search);
+            params.delete('native');
+            var rest = params.toString();
+            badge.href = path + (rest ? '?' + rest : '') + window.location.hash;
+        })();
+    </script>
+
     <script src="/nativecal/loader.js"></script>
 
 </body>

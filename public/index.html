@@ -7,6 +7,27 @@ Copyright (c) 2025 Kalid Azad
 
 <head>
     <meta charset="UTF-8">
+
+    <!-- Native-renderer opt-in: ?native=1 loads the same calendar (same data,
+         same Firebase) with the new native Vue renderer instead of Syncfusion.
+         Runs first, before the heavy Syncfusion bundle, to avoid loading both.
+         The nativecal app lives under /nativecal/ (CAL_BASE), so we redirect
+         there preserving the slug and any other query params (minus native). -->
+    <script>
+        (function () {
+            try {
+                var params = new URLSearchParams(window.location.search);
+                if (params.get('native') === '1' || params.get('native') === 'true') {
+                    params.delete('native');
+                    var rest = params.toString();
+                    var path = window.location.pathname.replace(/\/+$/, '');
+                    var target = '/nativecal' + path + (rest ? '?' + rest : '') + window.location.hash;
+                    window.location.replace(target);
+                }
+            } catch (e) { /* fall through to normal app */ }
+        })();
+    </script>
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- HTML Meta Tags -->
