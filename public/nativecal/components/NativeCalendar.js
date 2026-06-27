@@ -20,17 +20,17 @@ const CalendarToolbar = {
 
             <!-- View Switcher -->
             <div class="flex bg-2 rounded-lg p-0.5">
-                <button v-for="view in views" 
+                <button v-for="view in views"
                     :key="view"
                     @click="$emit('change-view', view)"
                     :data-testid="'view-' + view.toLowerCase()"
-                    :class="['px-3 py-1 rounded-md text-xs font-medium transition-all', currentView === view ? 'bg-1 text-blue-600 shadow-sm' : 'text-color-1 hover:text-color-2']">
-                    {{ view }}
+                    :class="['px-3 py-1 rounded-md text-xs font-medium transition-all whitespace-nowrap', currentView === view ? 'bg-1 text-blue-600 shadow-sm' : 'text-color-1 hover:text-color-2']">
+                    {{ view === 'Custom' ? customLabel : view }}
                 </button>
             </div>
         </div>
     `,
-    props: ['currentTitle', 'currentView', 'views'],
+    props: ['currentTitle', 'currentView', 'views', 'customLabel'],
     emits: ['prev', 'next', 'today', 'change-view']
 };
 
@@ -266,6 +266,61 @@ var NativeCalendar = {
                 </div>
             `,
             props: ['agenda']
+        },
+        'custom-view': {
+            template: /* html */ `
+                <div class="h-full overflow-auto bg-1">
+                    <!-- Months unit: stacked month grids -->
+                    <template v-if="unitIsWeeks">
+                        <div class="grid grid-cols-7 border-b border-color-default bg-2 sticky top-0 z-10">
+                            <div v-for="day in weekDays" :key="day" class="py-2 text-center text-xs font-semibold text-color-1 uppercase tracking-wide">{{ day }}</div>
+                        </div>
+                        <div class="grid grid-cols-7">
+                            <div v-for="(cell, idx) in weeks" :key="idx"
+                                 class="min-h-[90px] border-b border-r border-color-default p-1 flex flex-col gap-0.5 cursor-pointer hover:bg-2"
+                                 :data-date="cell.date.toISOString()"
+                                 :class="{'bg-blue-50 dark:bg-blue-900/30': isToday(cell.date)}"
+                                 @click="$emit('create-event', cell.date, $event)">
+                                <span class="text-[11px] font-medium ml-auto" :class="isToday(cell.date) ? 'bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center' : 'text-color-1'">{{ cell.dayNumber }}</span>
+                                <div v-for="event in getEventsForDate(cell.date)" :key="event.id"
+                                     class="px-1 py-0.5 text-[10px] rounded truncate text-white"
+                                     :style="getEventStyle(event)"
+                                     @mousedown.stop="$emit('start-drag', event, $event, 'month-move')"
+                                     @click.stop="$emit('select-event', event, $event)">
+                                    <span v-if="event.isRecurringInstance">↻ </span>{{ event.title }}
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    <!-- Months unit: one mini-grid per month -->
+                    <template v-else>
+                        <div v-for="month in months" :key="month.key" class="border-b border-color-default">
+                            <div class="px-3 py-2 bg-2 sticky top-0 z-10 text-sm font-bold text-color-2">{{ month.label }}</div>
+                            <div class="grid grid-cols-7 bg-2 border-b border-color-default">
+                                <div v-for="day in weekDays" :key="day" class="py-1 text-center text-[10px] font-semibold text-color-1 uppercase">{{ day }}</div>
+                            </div>
+                            <div class="grid grid-cols-7">
+                                <div v-for="(cell, idx) in month.cells" :key="idx"
+                                     class="min-h-[70px] border-b border-r border-color-default p-1 flex flex-col gap-0.5 cursor-pointer hover:bg-2"
+                                     :data-date="cell.date.toISOString()"
+                                     :class="{'opacity-40': !cell.isCurrentMonth, 'bg-blue-50 dark:bg-blue-900/30': isToday(cell.date)}"
+                                     @click="cell.isCurrentMonth && $emit('create-event', cell.date, $event)">
+                                    <span class="text-[11px] font-medium ml-auto" :class="isToday(cell.date) ? 'bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center' : 'text-color-1'">{{ cell.dayNumber }}</span>
+                                    <div v-for="event in getEventsForDate(cell.date)" :key="event.id"
+                                         class="px-1 py-0.5 text-[10px] rounded truncate text-white"
+                                         :style="getEventStyle(event)"
+                                         @mousedown.stop="$emit('start-drag', event, $event, 'month-move')"
+                                         @click.stop="$emit('select-event', event, $event)">
+                                        <span v-if="event.isRecurringInstance">↻ </span>{{ event.title }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            `,
+            props: ['unitIsWeeks', 'months', 'weeks', 'weekDays', 'getEventsForDate', 'getEventStyle', 'isToday'],
+            emits: ['create-event', 'start-drag', 'select-event']
         }
     },
     template: /* html */ `
@@ -274,6 +329,7 @@ var NativeCalendar = {
                 :current-title="currentTitle"
                 :current-view="currentView"
                 :views="views"
+                :custom-label="customLabel"
                 @prev="prev"
                 @next="next"
                 @today="today"
@@ -324,6 +380,19 @@ var NativeCalendar = {
                     @jump-to-month="goToMonth">
                 </year-view>
 
+                <custom-view v-if="currentView === 'Custom'"
+                    :unit-is-weeks="customUnitIsWeeks"
+                    :months="customMonths"
+                    :weeks="customWeeks"
+                    :week-days="weekDays"
+                    :get-events-for-date="getEventsForDate"
+                    :get-event-style="getEventStyle"
+                    :is-today="isToday"
+                    @create-event="createMonthEvent"
+                    @start-drag="startDrag"
+                    @select-event="selectEvent">
+                </custom-view>
+
                 <agenda-view v-if="currentView === 'Agenda'"
                     :agenda="agendaSections">
                 </agenda-view>
@@ -349,9 +418,11 @@ var NativeCalendar = {
         readOnly: { type: Boolean, default: false },    // disable create/edit/drag/resize
         colors: { type: Array, default: () => ["#3f51b5", "#e3165b", "#ff6652", "#4caf50", "#ff9800", "#03a9f4", "#9e9e9e", "#27282f"] },
         initialView: { type: String, default: 'Month' },
-        selectedDate: { default: null }            // initial date (Date | ISO string | null)
+        selectedDate: { default: null },           // initial date (Date | ISO string | null)
+        customDuration: { default: 3 },            // N for the custom-duration view
+        customUnit: { type: String, default: 'Months' } // 'Weeks' | 'Months'
     },
-    emits: ['update:events', 'event-click', 'event-create'],
+    emits: ['update:events', 'event-click', 'event-create', 'view-change'],
     /**
      * @param {NativeCalendarProps} props
      * @param {Object} context
@@ -387,8 +458,10 @@ var NativeCalendar = {
         });
         const hourCount = computed(() => 24 - hourStart.value);
 
-        const currentView = ref(['Day', 'Week', 'Month', 'Year', 'Agenda'].includes(props.initialView) ? props.initialView : 'Month');
-        const views = ['Day', 'Week', 'Month', 'Year', 'Agenda'];
+        const views = ['Day', 'Week', 'Month', 'Custom', 'Year', 'Agenda'];
+        const currentView = ref(views.includes(props.initialView) ? props.initialView : 'Month');
+        // Label for the custom-duration view button, e.g. "3 Months" / "12 Weeks".
+        const customLabel = computed(() => `${parseInt(props.customDuration, 10) || 3} ${props.customUnit || 'Months'}`);
         const currentDate = ref(props.selectedDate ? new Date(props.selectedDate) : new Date());
         const selectedEventId = ref(null);
 
@@ -430,6 +503,10 @@ var NativeCalendar = {
                 return 'Agenda: ' + df.format(start, 'MMM d') + ' - ' + df.format(end, 'MMM d');
             }
             if (currentView.value === 'Year') return df.format(currentDate.value, 'yyyy');
+            if (currentView.value === 'Custom') {
+                const r = customRange.value;
+                return df.format(r.start, 'MMM d') + ' - ' + df.format(r.end, 'MMM d, yyyy');
+            }
             return df.format(currentDate.value, 'MMMM yyyy');
         });
 
@@ -449,6 +526,7 @@ var NativeCalendar = {
             else if (currentView.value === 'Week') currentDate.value = df.subWeeks(currentDate.value, 1);
             else if (currentView.value === 'Year') currentDate.value = df.subYears(currentDate.value, 1);
             else if (currentView.value === 'Agenda') currentDate.value = df.subWeeks(currentDate.value, 2);
+            else if (currentView.value === 'Custom') currentDate.value = customUnitIsWeeks.value ? df.subWeeks(currentDate.value, customN.value) : df.subMonths(currentDate.value, customN.value);
             else currentDate.value = df.subDays(currentDate.value, 1);
         };
         const next = () => {
@@ -456,6 +534,7 @@ var NativeCalendar = {
             else if (currentView.value === 'Week') currentDate.value = df.addWeeks(currentDate.value, 1);
             else if (currentView.value === 'Year') currentDate.value = df.addYears(currentDate.value, 1);
             else if (currentView.value === 'Agenda') currentDate.value = df.addWeeks(currentDate.value, 2);
+            else if (currentView.value === 'Custom') currentDate.value = customUnitIsWeeks.value ? df.addWeeks(currentDate.value, customN.value) : df.addMonths(currentDate.value, customN.value);
             else currentDate.value = df.addDays(currentDate.value, 1);
         };
         const today = () => currentDate.value = new Date();
@@ -463,6 +542,42 @@ var NativeCalendar = {
             currentDate.value = df.startOfMonth(date);
             currentView.value = 'Month';
         };
+
+        // ---- Custom-duration view (e.g. "3 Months" / "12 Weeks") ----
+        const customN = computed(() => Math.max(1, parseInt(props.customDuration, 10) || 3));
+        const customUnitIsWeeks = computed(() => (props.customUnit || 'Months') === 'Weeks');
+        // Date span the custom view covers, anchored at the current month/week start.
+        const customRange = computed(() => {
+            if (customUnitIsWeeks.value) {
+                const start = startOfWeekCfg(currentDate.value);
+                return { start, end: df.addDays(start, customN.value * 7 - 1) };
+            }
+            const start = df.startOfMonth(currentDate.value);
+            return { start, end: df.endOfMonth(df.addMonths(start, customN.value - 1)) };
+        });
+        // Months unit: N consecutive month grids (reuses the month-cell shape).
+        const customMonths = computed(() => {
+            const base = df.startOfMonth(currentDate.value);
+            return Array.from({ length: customN.value }, (_, m) => {
+                const monthStart = df.addMonths(base, m);
+                const gridStart = startOfWeekCfg(monthStart);
+                const cells = Array.from({ length: 42 }, (_, i) => {
+                    const date = df.addDays(gridStart, i);
+                    return { date, dayNumber: df.getDate(date), isCurrentMonth: df.isSameMonth(date, monthStart) };
+                });
+                // Drop a trailing all-padding week (keeps short months from showing a blank row).
+                const trimmed = cells.slice(0, df.isSameMonth(cells[35].date, monthStart) ? 42 : 35);
+                return { key: df.format(monthStart, 'yyyy-MM'), label: df.format(monthStart, 'MMMM yyyy'), cells: trimmed };
+            });
+        });
+        // Weeks unit: one continuous grid of N weeks.
+        const customWeeks = computed(() => {
+            const start = startOfWeekCfg(currentDate.value);
+            return Array.from({ length: customN.value * 7 }, (_, i) => {
+                const date = df.addDays(start, i);
+                return { date, dayNumber: df.getDate(date), isCurrentMonth: true };
+            });
+        });
 
         // Grid Logic — 42-cell month grid aligned to the configured first day of week.
         const monthCells = computed(() => {
@@ -506,6 +621,10 @@ var NativeCalendar = {
                  const start = df.startOfYear(currentDate.value);
                  rangeStart = df.subMonths(start, 1);
                  rangeEnd = df.addMonths(df.endOfYear(currentDate.value), 1);
+            } else if (currentView.value === 'Custom') {
+                 const r = customRange.value;
+                 rangeStart = df.subWeeks(r.start, 1);
+                 rangeEnd = df.addWeeks(r.end, 1);
             } else {
                 const visible = visibleDates.value;
                 if (visible.length) {
@@ -887,9 +1006,16 @@ var NativeCalendar = {
             if (v) currentDate.value = new Date(v);
         });
 
+        // Surface the current view + date to the parent so it can build a
+        // shareable "current view" URL and react to navigation.
+        watch([currentView, currentDate], ([view, date]) => {
+            emit('view-change', { view, date: new Date(date).toISOString() });
+        }, { immediate: true });
+
         return {
-            currentView, views, currentTitle, weekDays, monthCells, visibleDates,
+            currentView, views, customLabel, currentTitle, weekDays, monthCells, visibleDates,
             yearMonths, agendaSections, hourStart, hourCount,
+            customUnitIsWeeks, customMonths, customWeeks,
             prev, next, today, changeView, goToMonth,
             getEventsForDate, getEventsWithLayout, getEventStyle, getWeekEventPosition, getGhostStyle, formatTime,
             createMonthEvent, createTimeEvent, startDrag, selectEvent,

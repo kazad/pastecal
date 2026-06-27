@@ -97,6 +97,14 @@ const CalendarVueApp = {
             currentViewURL: '',
             updateLinkTimer: null, // re-render share link
 
+            // Live view/date reported by <native-calendar> (for share URL).
+            calView: 'Month',
+            calDate: new Date().toISOString(),
+            // One-shot overrides to drive the calendar (jump-to-event / deep links).
+            // Bound to :initial-view / :selected-date; bumped to re-trigger watchers.
+            forcedView: null,
+            forcedDate: null,
+
             searchQuery: '',
             searchResults: [],
             _pendingViewActivationHandler: null,
@@ -230,25 +238,44 @@ const CalendarVueApp = {
             return (Array.isArray(this.COLORS) && this.COLORS.length) ? this.COLORS : this.DEFAULT_COLORS;
         },
 
-        // Effective starting view. Precedence: ?view= URL param > calendar-level
-        // defaultView (forces all viewers) > personal defaultView > Month.
+        // Custom-duration view config: calendar-level overrides personal.
+        resolvedCustomDuration() {
+            return this.calendar?.options?.customViewDuration ?? this.globalSettings.customViewDuration ?? 3;
+        },
+        resolvedCustomUnit() {
+            return this.calendar?.options?.customViewUnit ?? this.globalSettings.customViewUnit ?? 'Months';
+        },
+
+        // Effective starting view. Precedence: a one-shot forcedView (jump-to-event,
+        // year mini-month click) > ?view= URL param > calendar-level defaultView
+        // (forces all viewers) > personal defaultView > Month.
         resolvedDefaultView() {
+            if (this.forcedView) return this.forcedView;
             const norm = (v) => {
                 if (!v) return null;
-                const map = { day: 'Day', week: 'Week', month: 'Month', year: 'Year', agenda: 'Agenda', d: 'Day', w: 'Week', m: 'Month', y: 'Year', a: 'Agenda' };
-                return map[String(v).toLowerCase()] || null;
+                const s = String(v).toLowerCase();
+                const map = { day: 'Day', week: 'Week', month: 'Month', year: 'Year', agenda: 'Agenda', custom: 'Custom', d: 'Day', w: 'Week', m: 'Month', y: 'Year', a: 'Agenda', c: 'Custom' };
+                // A "N Months"/"N Weeks" label (from saved settings) is the custom view.
+                if (/^\d+\s+(week|month)s?$/.test(s)) return 'Custom';
+                return map[s] || null;
             };
             try {
                 const urlView = norm(new URLSearchParams(window.location.search).get('view') || new URLSearchParams(window.location.search).get('v'));
                 if (urlView) return urlView;
             } catch (e) { /* ignore */ }
-            const calView = this.calendar?.options?.defaultView;
-            if (calView && calView !== 'Auto') return norm(calView) || 'Month';
+            // Calendar-level defaultView forces all viewers — but only for a real
+            // saved calendar. On the homepage the hardcoded placeholder ('week')
+            // must not override the user's personal preference.
+            if (this.isExisting || this.isReadOnly) {
+                const calView = this.calendar?.options?.defaultView;
+                if (calView && calView !== 'Auto') return norm(calView) || 'Month';
+            }
             return norm(this.globalSettings.defaultView) || 'Month';
         },
 
-        // Deep-linked date from ?date= / ?d= (YYMMDD, YYYYMMDD, or delimited).
+        // Deep-linked date from a one-shot forcedDate (jump-to-event) or ?date=/?d=.
         resolvedSelectedDate() {
+            if (this.forcedDate) return this.forcedDate;
             try {
                 const params = new URLSearchParams(window.location.search);
                 const raw = params.get('date') || params.get('d');
@@ -982,12 +1009,30 @@ const CalendarVueApp = {
             });
         },
 
+        // Track the calendar's live view/date so the "current view" share link
+        // and the address bar stay in sync as the user navigates.
+        handleViewChange({ view, date }) {
+            this.calView = view;
+            this.calDate = date;
+            this.updateCurrentViewURL();
+        },
+
         updateCurrentViewURL() {
-            // TODO: when implementing properly, route through SlugManager.getViewerBaseURL(this.calendar, this.isReadOnly)
-            // and append ?date=...&view=... params — see public/app.js updateCurrentViewURL.
-            // Do NOT interpolate this.calendar.id directly; that leaks the edit id in read-only mode.
-            console.log('[updateCurrentViewURL] NativeCal: Stubbed');
-            this.currentViewURL = window.location.href; // Fallback
+            const dateStr = (this.calDate || new Date().toISOString()).slice(0, 10);
+            let viewParam = (this.calView || 'Month').toLowerCase();
+            if (this.calView === 'Custom') {
+                const unit = (this.resolvedCustomUnit || 'Months').toLowerCase();
+                viewParam = `custom&dur=${this.resolvedCustomDuration}&unit=${unit}`;
+            }
+
+            // Route through SlugManager so read-only mode uses the public slug and
+            // never leaks the edit id. Falls back to href if no slug is available yet.
+            const baseURL = (typeof SlugManager !== 'undefined' && SlugManager.getViewerBaseURL)
+                ? SlugManager.getViewerBaseURL(this.calendar, this.isReadOnly)
+                : null;
+            this.currentViewURL = baseURL
+                ? `${baseURL}?date=${dateStr}&view=${viewParam}`
+                : window.location.href;
         },
 
         // ============================================================
@@ -1101,10 +1146,23 @@ const CalendarVueApp = {
         },
 
         jumpToEvent(event) {
-            let startDate = new Date(event.start);
-            console.log('[jumpToEvent] NativeCal: Stubbed', startDate);
-            // scheduleObj.selectedDate = startDate;
-            // scheduleObj.currentView = 'Week';
+            const startDate = new Date(event.start);
+            if (isNaN(startDate.getTime())) return;
+
+            // Drive the calendar to the event via the one-shot override props.
+            // Use the Day view for timed events, Month for all-day, matching how
+            // you'd want to land on a search result.
+            this.forcedView = event.isAllDay ? 'Month' : 'Day';
+            this.forcedDate = startDate.toISOString();
+
+            // Close the search panel so the calendar is visible.
+            this.closeAllPanels();
+
+            // Surface the event for context (popover) on the next tick once the
+            // calendar has navigated.
+            this.$nextTick(() => {
+                this.handleEventClick({ event });
+            });
         },
 
         toggleRecents() {

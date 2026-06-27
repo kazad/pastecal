@@ -1067,9 +1067,12 @@ Copyright (c) 2025 Kalid Azad
                 :read-only="isReadOnly"
                 :initial-view="resolvedDefaultView"
                 :selected-date="resolvedSelectedDate"
+                :custom-duration="resolvedCustomDuration"
+                :custom-unit="resolvedCustomUnit"
                 @update:events="calendar.setEvents($event)"
                 @event-create="handleEventCreate"
                 @event-click="handleEventClick"
+                @view-change="handleViewChange"
             ></native-calendar>
 
             <quick-create-popover
