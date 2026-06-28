@@ -98,21 +98,35 @@ Legend: ✅ pass · ⚠️ minor difference · 🔧 fixed this pass
    bug; both engines show what's stored. Could add entity-decoding on display if
    desired, but that risks diverging from what's saved.
 
-## What was NOT tested (needs a claimed calendar / manual pass)
+## Write persistence — VERIFIED (cross-renderer)
 
-- **Write persistence to Firebase** — CRUD was verified in-session on unclaimed
-  calendars (which intentionally don't persist). Editing a *claimed* calendar
-  and confirming the write round-trips to Firebase + reflects in the Syncfusion
-  view is the one remaining gap. Recommend: claim a throwaway calendar, add an
-  event in native, reload in Syncfusion, confirm it's there.
+Claimed a throwaway calendar (`nativetest628x`) from the native app and:
+- The **claim itself persisted** to Firebase (calendar created with its events).
+- Created "PERSISTENCE_TEST_marker" (Jul 2, 3 PM, 1h) in the **native** app →
+  confirmed written to Firebase with correct ISO times
+  (`2026-07-02T22:00:00Z`–`23:00Z` = 3–4 PM PDT).
+- The earlier weekly-recurring, resized Sample event (rule + 5 PM end) also
+  round-tripped: saved, reloaded from Firebase, re-rendered correctly.
+- Loaded the same slug in the **Syncfusion** app → `scheduleObj.eventsData`
+  contained the native-created marker. **Write in native, read in Syncfusion —
+  confirmed.** (Test calendar deleted from Firebase afterward.)
+
+The two renderers share the data layer cleanly; events written by either are
+valid, correctly-typed, and visible to the other.
+
+## What was NOT tested
+
 - **ICS export** content correctness (URLs present; output not byte-compared).
 - **Mobile / responsive** layout.
 
 ## Bottom line
 
 The native calendar loads real production data correctly, renders every view,
-and supports the full CRUD + settings + search + recurrence feature set with no
-console errors. The real-data pass paid for itself: it surfaced a systemic
-ISO-string-arithmetic bug class that broke recurrence times and agenda sorting —
-now fixed and verified. Recommended next step is the **claimed-calendar
-persistence round-trip** before shipping behind `?native=1` for wider testing.
+supports the full CRUD + settings + search + recurrence feature set, and
+**writes valid data to real Firebase that the Syncfusion app reads back** — all
+with no console errors. The real-data pass paid for itself: it surfaced a
+systemic ISO-string-arithmetic bug class that broke recurrence times and agenda
+sorting — now fixed and verified. **No blocking parity gaps remain.** The native
+renderer is ready to ship behind `?native=1` for wider testing; the only
+follow-ups are cosmetic ("+N more" overflow) and untested edges (ICS byte
+output, mobile layout).
