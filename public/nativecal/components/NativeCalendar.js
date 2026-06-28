@@ -433,6 +433,12 @@ var NativeCalendar = {
 
         const ALL_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+        // Event start/end are ISO strings from the data layer (recurring instances
+        // are already ms). Coerce to epoch ms before any arithmetic — naive
+        // string subtraction yields NaN, which silently broke agenda sorting and
+        // week-view stacking on real data.
+        const ms = (v) => typeof v === 'number' ? v : new Date(v).getTime();
+
         // First day of week (Sunday=0 / Monday=1), honored everywhere we touch weeks.
         const weekStartsOn = computed(() => {
             const n = parseInt(props.firstDayOfWeek, 10);
@@ -726,13 +732,13 @@ var NativeCalendar = {
         const getEventsWithLayout = (date) => {
             const dayEvents = getEventsForDate(date).map(e => ({...e}));
             if (dayEvents.length === 0) return [];
-            dayEvents.sort((a, b) => a.start - b.start || b.end - a.end);
+            dayEvents.sort((a, b) => (ms(a.start) - ms(b.start)) || (ms(b.end) - ms(a.end)));
             const columns = [];
             dayEvents.forEach(ev => {
                 let placed = false;
                 for (let i = 0; i < columns.length; i++) {
                     const col = columns[i];
-                    const hasOverlap = col.some(existing => Math.max(existing.start, ev.start) < Math.min(existing.end, ev.end));
+                    const hasOverlap = col.some(existing => Math.max(ms(existing.start), ms(ev.start)) < Math.min(ms(existing.end), ms(ev.end)));
                     if (!hasOverlap) {
                         col.push(ev);
                         ev.colIndex = i;
@@ -804,7 +810,7 @@ var NativeCalendar = {
             const end = dates.length ? dates[dates.length - 1] : df.addDays(start, 13);
             const items = processedEvents.value
                 .filter(ev => df.isWithinInterval(new Date(ev.start), { start: df.startOfDay(start), end: df.endOfDay(end) }))
-                .sort((a, b) => a.start - b.start)
+                .sort((a, b) => ms(a.start) - ms(b.start))
                 .map(ev => ({
                     ...ev,
                     color: colors.value[((ev.type || 1) - 1) % colors.value.length],
