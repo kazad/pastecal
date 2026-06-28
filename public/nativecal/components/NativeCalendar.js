@@ -69,18 +69,26 @@ const MonthView = {
                          @mousedown.stop="$emit('start-drag', event, $event, 'month-move')"
                          @click.stop="$emit('select-event', event, $event)">
                          <span v-if="event.isRecurringInstance">↻ </span>
-                        {{ event.title }}
+                         <span v-if="timePrefix(event)" class="opacity-80 font-medium mr-1">{{ timePrefix(event) }}</span>{{ event.title }}
                     </div>
                 </div>
             </div>
         </div>
     `,
-    props: ['cells', 'weekDays', 'dragState', 'getEventsForDate', 'getEventStyle', 'isToday', 'creatingEvent'],
+    props: ['cells', 'weekDays', 'dragState', 'getEventsForDate', 'getEventStyle', 'isToday', 'creatingEvent', 'timeFormat'],
     emits: ['create-event', 'start-drag', 'select-event'],
-    setup() {
+    setup(props) {
         const df = window.dateFns;
         const isSameDay = (d1, d2) => df.isSameDay(d1, d2);
-        return { isSameDay };
+        // Timed events show their start time before the title (matches Syncfusion's
+        // "12:00 PM Title" month-view chips). All-day events show title only.
+        const timePrefix = (event) => {
+            if (event.isAllDay) return '';
+            const d = new Date(event.start);
+            if (isNaN(d.getTime())) return '';
+            return props.timeFormat === '24' ? df.format(d, 'HH:mm') : df.format(d, 'h:mm a');
+        };
+        return { isSameDay, timePrefix };
     }
 };
 
@@ -345,6 +353,7 @@ var NativeCalendar = {
                     :get-event-style="getEventStyle"
                     :is-today="isToday"
                     :creating-event="creatingEvent"
+                    :time-format="timeFormat"
                     @create-event="createMonthEvent"
                     @start-drag="startDrag"
                     @select-event="selectEvent">
