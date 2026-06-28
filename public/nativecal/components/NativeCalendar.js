@@ -676,12 +676,26 @@ var NativeCalendar = {
                         const rule = new RRule(options);
                         
                         const dates = rule.between(rangeStart, rangeEnd, true);
-                        
-                        const duration = event.end - event.start;
-                        
+
+                        // start/end are ISO strings (or ms) — normalize to ms so the
+                        // duration isn't NaN (string subtraction silently broke the
+                        // end time on every recurring instance).
+                        const origStartMs = new Date(event.start).getTime();
+                        const origEndMs = new Date(event.end).getTime();
+                        const duration = (isNaN(origEndMs) || isNaN(origStartMs)) ? 3600000 : (origEndMs - origStartMs);
+                        const origStart = new Date(origStartMs);
+
                         dates.forEach(date => {
-                             // Virtual event
-                             const start = date.getTime();
+                             // rrule.between() returns occurrences whose Y/M/D is correct
+                             // but whose time-of-day is in UTC (rrule's floating-time
+                             // convention). Rebuild each instance on the occurrence's
+                             // calendar day using the ORIGINAL event's local wall-clock
+                             // time, so a 10:00 event stays at 10:00 every day.
+                             const instance = new Date(
+                                 date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(),
+                                 origStart.getHours(), origStart.getMinutes(), origStart.getSeconds()
+                             );
+                             const start = instance.getTime();
                              const end = start + duration;
                              results.push({
                                  ...event,
