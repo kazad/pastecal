@@ -69,6 +69,40 @@
     background-color: rgba(0,0,0,0.1);
 }
 
+/* G8: top-edge resize handle */
+.resize-handle-top {
+    cursor: ns-resize;
+}
+.resize-handle-top:hover {
+    background-color: rgba(0,0,0,0.1);
+}
+
+/* G2: all-day strip in time grid */
+.allday-strip {
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg);
+    flex-shrink: 0;
+}
+
+/* G4: overflow popover */
+.overflow-popover-inner {
+    position: fixed;
+    z-index: 200;
+    background: var(--bg);
+    border: 1px solid var(--border-color);
+    border-radius: 0.75rem;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    padding: 0.75rem;
+    min-width: 200px;
+    max-width: 260px;
+}
+
+/* G7: agenda row hover */
+.agenda-row-clickable:hover {
+    background: var(--bg-interactive-hover);
+    cursor: pointer;
+}
+
 /* Drag Ghost */
 .drag-ghost {
     position: fixed;
