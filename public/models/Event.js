@@ -22,6 +22,12 @@ class Event {
             this.end = new Date(options.EndTime).toISOString() || null;
         }
 
+        // Normalize epoch-ms numbers (produced by the native renderer's editor/drag
+        // paths) to ISO strings — the canonical stored format. Syncfusion parses
+        // ISO strings and Dates but throws on raw numbers ("n.getTime is not a function").
+        if (typeof this.start === 'number') this.start = new Date(this.start).toISOString();
+        if (typeof this.end === 'number') this.end = new Date(this.end).toISOString();
+
         // Firebase saves fail with undefined properties, ensure they are null instead
         for (let prop in this) {
             if (this[prop] === undefined) {

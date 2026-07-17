@@ -285,7 +285,10 @@ const TimeGridView = {
                      :style="{ gridTemplateColumns: '60px repeat(' + visibleDates.length + ', 1fr)' }">
 
                     <div class="flex flex-col text-xs text-color-1 text-right pr-2 pt-[-0.5rem] bg-1 sticky left-0 z-10 border-r border-color-default">
-                        <div v-for="h in hourCount" :key="h" class="h-[50px] -mt-2.5 bg-1 select-none">
+                        <!-- -translate-y-2.5 centers each label on its hour line without
+                             affecting layout. (A -mt on every row compounds: rows collapse
+                             to 40px vs the 50px/hr event math — labels drift 10px/hour.) -->
+                        <div v-for="h in hourCount" :key="h" class="h-[50px] -translate-y-2.5 bg-1 select-none">
                             {{ formatTimeLabel(h - 1 + hourStart) }}
                         </div>
                     </div>
@@ -991,10 +994,25 @@ var NativeCalendar = {
                             : "RRULE:" + ruleString;
 
                         const options = rrulestr(ruleString).options;
-                        options.dtstart = new Date(event.start);
+                        // rrulestr() without DTSTART defaults dtstart to "now" and
+                        // derives byhour/byminute/bysecond from it. Overriding only
+                        // dtstart leaves those stale, which can drop the FIRST
+                        // occurrence (candidate time-of-day < dtstart) and place
+                        // occurrences at parse-time-of-day. Anchor everything to the
+                        // event's local calendar day at 00:00 floating-UTC; the
+                        // instance rebuild below restores the real wall-clock time.
+                        const anchor = new Date(event.start);
+                        options.dtstart = new Date(Date.UTC(
+                            anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), 0, 0, 0
+                        ));
+                        options.byhour = [0];
+                        options.byminute = [0];
+                        options.bysecond = [0];
 
                         const rule = new RRule(options);
-                        const dates = rule.between(rangeStart, rangeEnd, true);
+                        // Widen by a day on both ends: occurrences sit at 00:00
+                        // floating-UTC while rangeStart/rangeEnd are local times.
+                        const dates = rule.between(df.subDays(rangeStart, 1), df.addDays(rangeEnd, 1), true);
 
                         // G1: Parse exception days for day-level matching (DST-tolerant).
                         const exceptionDays = parseExceptionDays(event.recurrenceException);
@@ -1254,17 +1272,11 @@ var NativeCalendar = {
         const selectEvent = (event, e) => {
             if (dragState.value.isDragging || dragState.value.wasDragging) return;
             
-            // Logic to handle recurring instances selection
-            if (event.isRecurringInstance && event.originalEventId) {
-                 const original = props.events.find(ev => ev.id === event.originalEventId);
-                 if (original) {
-                     selectedEventId.value = original.id;
-                     emit('event-click', { event: original, jsEvent: e });
-                     return;
-                 }
-            }
-            
-            selectedEventId.value = event.id;
+            // Recurring instances are emitted AS the instance (occurrence dates +
+            // isRecurringInstance/originalEventId/occurrenceStart) so the app layer
+            // can show occurrence-accurate info and gate edit/delete through the
+            // "This event / Entire series" scope dialog. Highlight the whole series.
+            selectedEventId.value = event.originalEventId || event.id;
             emit('event-click', { event, jsEvent: e });
         };
 
