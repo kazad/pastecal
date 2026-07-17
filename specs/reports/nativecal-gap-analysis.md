@@ -3,6 +3,17 @@
 _Date: 2026-07-16. Derived from `syncfusion-feature-inventory.md` × `nativecal-implementation-inventory.md`,
 plus direct code verification. Feature IDs reference those inventories._
 
+> **STATUS UPDATE (same day): ALL GAPS G1–G16 IMPLEMENTED AND LIVE-VERIFIED.**
+> G17 (agenda nav step) left as-is — nativecal steps its visible window (14 days),
+> which matches its own agenda span; divergence documented. Implementation commits:
+> `880fa57` (editor G5), `ec435a0` (app wiring G1/G6/G12/G14/G15),
+> `5248f93` (renderer G1–G4/G6–G10/G13/G16), `224c100` + `2d9cfd0` (integration
+> fixes found during live verification). Interactive verification evidence in
+> `snapshots/parity-audit/`; verify manually anytime at `/nativecal/test.html`
+> (59-item side-by-side harness). Four additional bugs found & fixed during
+> verification: rrule first-occurrence drop, gutter label drift, instance-click
+> master swap, numeric-time writes breaking Syncfusion.
+
 ## Summary
 
 Of 150 reference features, **~135 are at parity**. The remaining gaps cluster into
