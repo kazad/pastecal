@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NativeCal Parity Test Harness</title>
+<style>
+  :root { --bg:#f7f7f9; --fg:#1a1a2e; --card:#fff; --border:#ddd; --accent:#2563eb; --pass:#16a34a; --fail:#dc2626; --skip:#a1a1aa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:var(--fg); }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  header input[type=text] { padding:6px 10px; border:1px solid var(--border); border-radius:6px; width:140px; }
+  header button, .chip { padding:6px 10px; border:1px solid var(--border); border-radius:6px; background:var(--card); cursor:pointer; font-size:13px; }
+  header button:hover, .chip:hover { border-color:var(--accent); color:var(--accent); }
+  .layout { display:grid; grid-template-columns: 340px 1fr; height: calc(100vh - 53px); }
+  aside { overflow-y:auto; border-right:1px solid var(--border); background:var(--card); padding:10px; }
+  .frames { display:grid; grid-template-rows: auto 1fr 1fr; gap:0; height:100%; }
+  .frames.side { grid-template-rows:auto 1fr; grid-template-columns:1fr 1fr; }
+  .framebar { grid-column:1/-1; display:flex; gap:8px; align-items:center; padding:6px 10px; background:var(--card); border-bottom:1px solid var(--border); font-size:12px; }
+  .frames iframe { width:100%; height:100%; border:0; border-top:2px solid var(--border); }
+  .frames.side iframe { border-top:0; }
+  .frames.side iframe:first-of-type { border-right:2px solid var(--accent); }
+  .cat { margin:14px 0 6px; font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:#666; display:flex; justify-content:space-between; }
+  .item { display:flex; gap:8px; padding:6px 6px; border-radius:6px; align-items:flex-start; }
+  .item:hover { background:#f0f4ff; }
+  .item .id { font-family:ui-monospace,monospace; font-size:11px; color:#888; min-width:34px; padding-top:2px; }
+  .item .desc { flex:1; cursor:pointer; }
+  .item .desc small { color:#777; display:block; }
+  .item .st { display:flex; gap:2px; }
+  .st button { width:22px; height:22px; border-radius:4px; border:1px solid var(--border); background:#fff; cursor:pointer; font-size:12px; line-height:1; padding:0; }
+  .item[data-status=pass] { background:#f0fdf4; } .item[data-status=pass] .st .b-pass { background:var(--pass); color:#fff; border-color:var(--pass); }
+  .item[data-status=fail] { background:#fef2f2; } .item[data-status=fail] .st .b-fail { background:var(--fail); color:#fff; border-color:var(--fail); }
+  .item[data-status=skip] { opacity:.65; } .item[data-status=skip] .st .b-skip { background:var(--skip); color:#fff; border-color:var(--skip); }
+  .progress { font-size:12px; color:#555; margin-left:auto; }
+  .summary { padding:8px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚖️ NativeCal Parity Harness</h1>
+  <label>Calendar: <input type="text" id="slug" value="" placeholder="(homepage)"></label>
+  <button onclick="loadFrames()">Load</button>
+  <span style="border-left:1px solid var(--border); height:22px;"></span>
+  <span class="chip" onclick="setParams('view=day')">Day</span>
+  <span class="chip" onclick="setParams('view=week')">Week</span>
+  <span class="chip" onclick="setParams('view=month')">Month</span>
+  <span class="chip" onclick="setParams('view=custom&dur=3&unit=months')">Custom 3M</span>
+  <span class="chip" onclick="setParams('view=q')">?view=q</span>
+  <span class="chip" onclick="setParams('view=12w')">?view=12w</span>
+  <span class="chip" onclick="setParams('view=year')">Year</span>
+  <span class="chip" onclick="setParams('view=agenda')">Agenda</span>
+  <span class="chip" onclick="setParams('date=2022-08-15&view=month')">Dense Aug-2022</span>
+  <button onclick="toggleLayout()" id="layoutBtn">⬍ Stacked</button>
+  <button onclick="exportResults()">Export results</button>
+  <span class="progress" id="progress"></span>
+</header>
+<div class="layout">
+  <aside id="checklist"></aside>
+  <div class="frames side" id="frames">
+    <div class="framebar">
+      <b style="color:#7c3aed">◀ Syncfusion (reference)</b> <span id="urlA" style="font-family:monospace"></span>
+      &nbsp;·&nbsp; <b style="color:var(--accent)">Native ▶</b> <span id="urlB" style="font-family:monospace"></span>
+    </div>
+    <iframe id="frameA" title="Syncfusion reference"></iframe>
+    <iframe id="frameB" title="Native implementation"></iframe>
+  </div>
+</div>
+
+<script>
+// ── Checklist: every UI-reachable Syncfusion feature, grouped. `setup` = URL params
+//    applied to BOTH frames when the row's description is clicked. Manual steps in `how`.
+const CHECKLIST = [
+ ["Views", [
+  ["V1","Day view renders time grid","view=day","Compare hour labels, event placement, current-time line"],
+  ["V2","Week view (7 cols, first-day-of-week honored)","view=week","Check column order vs Settings→First day"],
+  ["V3","Month view grid + today highlight","view=month",""],
+  ["V4","Custom view (N weeks/months, dynamic button label)","view=custom&dur=3&unit=months","Toolbar 4th button label reads '3 Months'"],
+  ["V5","Year view with event dots","view=year","Multi-color dots on multi-type days"],
+  ["V6","Agenda view, chronological, colored border/dot","view=agenda",""],
+  ["V7","URL aliases q / 12w","view=q","Then try view=12w — Custom 3 Months / 12 Weeks"],
+  ["V8","?date= deep link","date=2022-08-15&view=month","Both frames land on Aug 2022"],
+  ["V9","Extended hours (12AM–5AM) via calendar setting","view=week","Settings→Calendar→Extended hours, grid starts 12AM"]
+ ]],
+ ["Toolbar / Header", [
+  ["T1","Prev / Today / Next per-view step","view=month","Month steps 1 month; Agenda step; Custom steps N"],
+  ["T2","Date-range title matches view","view=week",""],
+  ["T3","Editable calendar title (click, Enter/blur commits)","","Rename; verify other frame gets live update via Firebase"],
+  ["T4","Recents dropdown (logo click/hover, pin, remove)","",""],
+  ["T5","Share pill / View-only pill / Claim input states","",""],
+  ["T6","Mobile header + kebab menu","","Resize window < 768px"]
+ ]],
+ ["Event CRUD", [
+  ["E1","Quick Add NL parsing (Cmd/Ctrl+E)","","'lunch tomorrow 12pm for 90 minutes' → correct times in preview"],
+  ["E2","Click empty cell → quick-create popover","view=week","Title input focused; Enter saves; More Details opens editor"],
+  ["E3","Event click → popover (title, time, desc, edit, delete)","",""],
+  ["E4","Description links clickable in popover","","Add event with a URL in description"],
+  ["E5","Full editor: subject/start/end/all-day/color/description","",""],
+  ["E6","Recurrence: FREQ + INTERVAL","","Weekly every 2 weeks"],
+  ["E7","Recurrence: BYDAY weekday pills (weekly)","","Mon+Wed selected → renders only Mon/Wed"],
+  ["E8","Recurrence: End = Never / On date / After N times","","COUNT=3 stops after 3 occurrences in both engines"],
+  ["E9","Edit recurring instance → This event / Entire series","","'This event' leaves other occurrences untouched"],
+  ["E10","Delete recurring instance → scoped","","'This event' removes only that date (check other engine too!)"],
+  ["E11","recurrenceException round-trip","","Delete occurrence in Syncfusion → native must not render it (reload)"],
+  ["E12","Delete single event","",""]
+ ]],
+ ["Direct manipulation", [
+  ["D1","Drag-move event (week grid, 30-min snap)","view=week",""],
+  ["D2","Drag-move event (month, day granularity)","view=month",""],
+  ["D3","Resize bottom edge","view=week",""],
+  ["D4","Resize TOP edge","view=week",""],
+  ["D5","Drag-select time range → create","view=week","Drag 2pm→4pm on empty column"],
+  ["D6","Drag-select day range (month) → all-day event","view=month",""],
+  ["D7","Drag a recurring instance → moves only that occurrence","view=week",""],
+  ["D8","All-day row in Day/Week views","view=week","All-day events sit in strip above grid, not in hour grid"],
+  ["D9","Multi-day event appears on every spanned day (month)","view=month","Create 3-day event"],
+  ["D10","'+N more' overflow in dense month cell","date=2022-08-15&view=month","Cell caps chips; +N opens day list; chips clickable"]
+ ]],
+ ["Panels", [
+  ["P1","Notes panel (edit + read-only linkified)","",""],
+  ["P2","Search: title match, results sorted, jump-to-event","","Jump navigates + opens popover"],
+  ["P3","Color filter hides types in CALENDAR view","","Toggle a color circle in search panel — events vanish from grid"],
+  ["P4","Share panel: edit URL / view-only URL / customize slug","",""],
+  ["P5","Share panel: current-view URL live-updates","","Navigate while panel open"],
+  ["P6","Share panel: ICS links (both)","",""],
+  ["P7","Help panel","",""],
+  ["P8","Settings: personal column (first day, formats, default view, start hour, theme)","",""],
+  ["P9","Settings: calendar column (default view, extended hrs, 8 colors + labels, reset)","",""],
+  ["P10","Claim dialog on unclaimed calendar","","Homepage → Claim URL button"],
+  ["P11","Toasts (created, copy feedback)","",""]
+ ]],
+ ["Keyboard", [
+  ["K1","Cmd/Ctrl+E opens Quick Add","",""],
+  ["K2","Escape cascade closes topmost overlay first","","Editor > popover > quick-create > panel > recents > mobile menu"],
+  ["K3","ArrowLeft/ArrowRight navigate prev/next","","No input focused"],
+  ["K4","t = today","",""],
+  ["K5","Delete removes event while popover open","",""],
+  ["K6","Enter opens editor from popover","",""]
+ ]],
+ ["URL / data", [
+  ["U1","?native=1 opt-in redirect + engine badge back-link","","From Syncfusion URL add ?native=1"],
+  ["U2","Read-only /view/<slug>: no editing anywhere","","Get slug from Share panel"],
+  ["U3","Homepage draft persists in localStorage","","Create events on /, reload"],
+  ["U4","Live cross-client sync","","Edit in one frame, watch the other update (same slug)"],
+  ["U5","Dark / Light / Auto theme","","Settings→Theme; all views legible"]
+ ]]
+];
+
+const LS_KEY = 'nativecal_parity_results_v1';
+let results = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+let curParams = 'view=month';
+
+function slugPath() { const s = document.getElementById('slug').value.trim(); return s ? '/' + s : '/'; }
+function loadFrames() {
+  const q = curParams ? '?' + curParams : '';
+  const a = slugPath() + q, b = '/nativecal' + (slugPath() === '/' ? '/' : slugPath()) + q;
+  document.getElementById('frameA').src = a;
+  document.getElementById('frameB').src = b;
+  document.getElementById('urlA').textContent = a;
+  document.getElementById('urlB').textContent = b;
+}
+function setParams(p) { curParams = p; loadFrames(); }
+function toggleLayout() {
+  const f = document.getElementById('frames'); f.classList.toggle('side');
+  document.getElementById('layoutBtn').textContent = f.classList.contains('side') ? '⬍ Stacked' : '⬌ Side-by-side';
+}
+function setStatus(id, st) {
+  results[id] = results[id] === st ? null : st; // toggle off on second click
+  localStorage.setItem(LS_KEY, JSON.stringify(results));
+  render();
+}
+function render() {
+  const el = document.getElementById('checklist');
+  let total = 0, done = 0, html = '';
+  for (const [cat, items] of CHECKLIST) {
+    const catDone = items.filter(i => results[i[0]]).length;
+    html += `<div class="cat"><span>${cat}</span><span>${catDone}/${items.length}</span></div>`;
+    for (const [id, desc, setup, how] of items) {
+      total++; if (results[id]) done++;
+      html += `<div class="item" data-status="${results[id] || ''}">
+        <span class="id">${id}</span>
+        <span class="desc" onclick="setParams('${setup || curParams}')" title="Click to set up both frames">${desc}${how ? `<small>${how}</small>` : ''}</span>
+        <span class="st">
+          <button class="b-pass" onclick="setStatus('${id}','pass')" title="Pass">✓</button>
+          <button class="b-fail" onclick="setStatus('${id}','fail')" title="Fail">✗</button>
+          <button class="b-skip" onclick="setStatus('${id}','skip')" title="Skip">–</button>
+        </span></div>`;
+    }
+  }
+  el.innerHTML = `<div class="summary">Click a row to load its setup state into both frames, verify visually/interactively, then mark ✓/✗. Results persist in localStorage.</div>` + html;
+  const p = Object.values(results).filter(v => v === 'pass').length,
+        f = Object.values(results).filter(v => v === 'fail').length;
+  document.getElementById('progress').textContent = `${done}/${total} checked · ${p} pass · ${f} fail`;
+}
+function exportResults() {
+  let md = `# NativeCal parity harness results — ${new Date().toISOString().slice(0,10)}\n\n| ID | Feature | Result |\n|----|---------|--------|\n`;
+  for (const [, items] of CHECKLIST)
+    for (const [id, desc] of items)
+      md += `| ${id} | ${desc} | ${results[id] || '—'} |\n`;
+  navigator.clipboard.writeText(md).then(() => alert('Markdown copied to clipboard'));
+}
+render(); loadFrames();
+</script>
+</body>
+</html>
