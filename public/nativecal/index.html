@@ -1067,6 +1067,7 @@ Copyright (c) 2025 Kalid Azad
 
         <div id="cal2_wrap" style="width: 100%; height: 100%;" class="flex-1 overflow-hidden">
             <native-calendar
+                ref="nativeCal"
                 :events="calendar.events"
                 :time-format="globalSettings.timeFormat"
                 :date-format="resolveDateFormat()"
@@ -1075,6 +1076,7 @@ Copyright (c) 2025 Kalid Azad
                 :start-hour="resolvedStartHour"
                 :extended="resolvedExtended"
                 :colors="resolvedColors"
+                :color-filters="colorFilters.map(v => !v)"
                 :read-only="isReadOnly"
                 :initial-view="resolvedDefaultView"
                 :selected-date="resolvedSelectedDate"
@@ -1084,6 +1086,7 @@ Copyright (c) 2025 Kalid Azad
                 @event-create="handleEventCreate"
                 @event-click="handleEventClick"
                 @view-change="handleViewChange"
+                @occurrence-drag="handleOccurrenceDrag"
             ></native-calendar>
 
             <quick-create-popover
@@ -1109,7 +1112,7 @@ Copyright (c) 2025 Kalid Azad
                 :time-format="globalSettings.timeFormat"
                 :date-format="resolveDateFormat()"
                 @edit="openEditorForEvent"
-                @delete="handleDeleteEvent"
+                @delete="handleDeleteEvent(popoverEvent || $event)"
                 @close="closePopover"
             ></event-popover>
 
@@ -1121,6 +1124,41 @@ Copyright (c) 2025 Kalid Azad
                 @save="handleSaveEvent"
                 @delete="handleDeleteEvent"
             ></event-editor>
+        </div>
+
+        <!-- G1: Recurring event scope modal -->
+        <div v-if="showRecurringModal"
+            class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[1001]" v-cloak>
+            <div class="bg-1 rounded-lg shadow-xl p-6 w-full max-w-sm mx-4 relative">
+                <button @click="closeRecurringModal"
+                    class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd"
+                            d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                            clip-rule="evenodd" />
+                    </svg>
+                </button>
+                <h3 class="text-lg font-bold text-color-2 mb-2">
+                    {{ recurringModalMode === 'edit' ? 'Edit recurring event' : 'Delete recurring event' }}
+                </h3>
+                <p class="text-sm text-color-1 mb-5">This event is part of a series. What would you like to change?</p>
+                <div class="flex flex-col gap-3">
+                    <button
+                        @click="recurringModalMode === 'edit' ? handleRecurringScopeEditThis() : handleRecurringScopeDeleteThis()"
+                        class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors text-sm">
+                        This event
+                    </button>
+                    <button
+                        @click="recurringModalMode === 'edit' ? handleRecurringScopeEditAll() : handleRecurringScopeDeleteAll()"
+                        class="w-full py-2.5 px-4 border border-color-default hover:bg-gray-100 dark:hover:bg-gray-700 text-color-2 font-semibold rounded-lg transition-colors text-sm">
+                        Entire series
+                    </button>
+                    <button @click="closeRecurringModal"
+                        class="w-full py-2 px-4 text-color-1 hover:text-color-2 text-sm transition-colors">
+                        Cancel
+                    </button>
+                </div>
+            </div>
         </div>
 
         <!-- Claim Intervention Modal -->

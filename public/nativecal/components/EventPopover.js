@@ -43,7 +43,7 @@ const EventPopover = {
 
                  <div v-if="event.description" class="flex items-start gap-3 mt-3 pt-3 border-t border-color-default">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-color-1 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
-                    <div class="text-sm text-color-1 whitespace-pre-wrap">{{ event.description }}</div>
+                    <div class="text-sm text-color-1 whitespace-pre-wrap" v-html="linkifyDescription(event.description)"></div>
                  </div>
              </div>
         </div>
@@ -68,6 +68,35 @@ const EventPopover = {
             return props.timeFormat === '12' ? df.format(d, 'h:mm a') : df.format(d, 'HH:mm');
         };
 
-        return { formatDate, formatTime };
+        // G14 — Linkify URLs and emails in description text.
+        // HTML-escapes everything first, then turns URLs/emails into clickable links.
+        const linkifyDescription = (text) => {
+            if (!text) return '';
+            // 1. HTML-escape
+            let escaped = text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+            // 2. Linkify http(s)/ftp URLs
+            escaped = escaped.replace(
+                /(\b(https?|ftp):\/\/[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|])/ig,
+                '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-500 underline hover:text-blue-600">$1</a>'
+            );
+            // 3. Linkify www. URLs not preceded by ://
+            escaped = escaped.replace(
+                /(^|\s)(www\.[\S]+(\b|$))/ig,
+                '$1<a href="http://$2" target="_blank" rel="noopener noreferrer" class="text-blue-500 underline hover:text-blue-600">$2</a>'
+            );
+            // 4. Linkify email addresses
+            escaped = escaped.replace(
+                /([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/g,
+                '<a href="mailto:$1" class="text-blue-500 underline hover:text-blue-600">$1</a>'
+            );
+            return escaped;
+        };
+
+        return { formatDate, formatTime, linkifyDescription };
     }
 };

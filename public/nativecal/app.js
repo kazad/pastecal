@@ -161,6 +161,11 @@ const CalendarVueApp = {
             showQuickCreate: false,
             quickCreateEvent: null,
             quickCreatePosition: { top: 0, left: 0 },
+
+            // G1 — Recurring scope modal
+            showRecurringModal: false,
+            recurringModalMode: 'edit', // 'edit' | 'delete'
+            recurringModalEvent: null,  // the instance event object
         }
     },
 
@@ -238,11 +243,35 @@ const CalendarVueApp = {
             return (Array.isArray(this.COLORS) && this.COLORS.length) ? this.COLORS : this.DEFAULT_COLORS;
         },
 
-        // Custom-duration view config: calendar-level overrides personal.
+        // Custom-duration view config: URL param > view alias > calendar-level > personal.
         resolvedCustomDuration() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                // G15: ?dur=N overrides everything for this session.
+                const durParam = params.get('dur');
+                if (durParam) {
+                    const n = parseInt(durParam, 10);
+                    if (n > 0) return n;
+                }
+                // G15: view aliases that imply a fixed duration.
+                const view = (params.get('view') || params.get('v') || '').toLowerCase();
+                if (view === 'q' || view === 'quarter') return 3;
+                if (view === '12w' || view === '12weeks') return 12;
+            } catch (e) { /* ignore */ }
             return this.calendar?.options?.customViewDuration ?? this.globalSettings.customViewDuration ?? 3;
         },
         resolvedCustomUnit() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                // G15: ?unit=weeks|months overrides everything for this session.
+                const unitParam = (params.get('unit') || '').toLowerCase();
+                if (unitParam === 'weeks' || unitParam === 'week') return 'Weeks';
+                if (unitParam === 'months' || unitParam === 'month') return 'Months';
+                // G15: view aliases that imply a fixed unit.
+                const view = (params.get('view') || params.get('v') || '').toLowerCase();
+                if (view === 'q' || view === 'quarter') return 'Months';
+                if (view === '12w' || view === '12weeks') return 'Weeks';
+            } catch (e) { /* ignore */ }
             return this.calendar?.options?.customViewUnit ?? this.globalSettings.customViewUnit ?? 'Months';
         },
 
@@ -254,7 +283,13 @@ const CalendarVueApp = {
             const norm = (v) => {
                 if (!v) return null;
                 const s = String(v).toLowerCase();
-                const map = { day: 'Day', week: 'Week', month: 'Month', year: 'Year', agenda: 'Agenda', custom: 'Custom', d: 'Day', w: 'Week', m: 'Month', y: 'Year', a: 'Agenda', c: 'Custom' };
+                const map = {
+                    day: 'Day', week: 'Week', month: 'Month', year: 'Year', agenda: 'Agenda', custom: 'Custom',
+                    d: 'Day', w: 'Week', m: 'Month', y: 'Year', a: 'Agenda', c: 'Custom',
+                    // G15 — quarter/12w aliases (these select Custom view; duration/unit are handled
+                    // by resolvedCustomDuration / resolvedCustomUnit)
+                    q: 'Custom', quarter: 'Custom', '12w': 'Custom', '12weeks': 'Custom'
+                };
                 // A "N Months"/"N Weeks" label (from saved settings) is the custom view.
                 if (/^\d+\s+(week|month)s?$/.test(s)) return 'Custom';
                 return map[s] || null;
@@ -443,15 +478,63 @@ const CalendarVueApp = {
             }
 
             if (e.key === 'Escape') {
-                // Close the topmost overlay only, in z-order: editor > popover >
+                // Close the topmost overlay only, in z-order: recurring modal > editor > popover >
                 // quick-create > side panels > recents/mobile menu. (QuickAddDialog
                 // closes itself via its own handler.)
+                if (this.showRecurringModal) { this.closeRecurringModal(); e.preventDefault(); return; }
                 if (this.showEditor) { this.closeEditor(); e.preventDefault(); return; }
                 if (this.showPopover) { this.closePopover(); e.preventDefault(); return; }
                 if (this.showQuickCreate) { this.closeQuickCreate(); e.preventDefault(); return; }
                 if (this.isPanelOpen) { this.closeAllPanels(); e.preventDefault(); return; }
                 if (this.showRecents) { this.showRecents = false; e.preventDefault(); return; }
                 if (this.showMobileMenu) { this.showMobileMenu = false; e.preventDefault(); return; }
+                return;
+            }
+
+            // G12 — while event popover is open: Delete/Backspace deletes, Enter opens editor.
+            if (this.showPopover && this.popoverEvent) {
+                if (e.key === 'Delete' || e.key === 'Backspace') {
+                    e.preventDefault();
+                    this.handleDeleteEventRequest(this.popoverEvent);
+                    return;
+                }
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const ev = this.popoverEvent;
+                    this.closePopover();
+                    this.openEditorForEvent(ev);
+                    return;
+                }
+            }
+
+            // G12 — global nav shortcuts: only when no input/overlay is focused.
+            // Skip if any text input is focused or any overlay is open.
+            if (this.showEditor || this.showRecurringModal || this.showClaimDialog) return;
+            if (this.showPopover || this.showQuickCreate) return;
+            if (this.isPanelOpen()) return;
+            const focused = document.activeElement;
+            if (focused) {
+                const tag = focused.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+                if (focused.isContentEditable) return;
+            }
+            if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                const cal = this.$refs.nativeCal;
+                if (cal && typeof cal.prev === 'function') cal.prev();
+                return;
+            }
+            if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                const cal = this.$refs.nativeCal;
+                if (cal && typeof cal.next === 'function') cal.next();
+                return;
+            }
+            if (e.key === 't' || e.key === 'T') {
+                e.preventDefault();
+                const cal = this.$refs.nativeCal;
+                if (cal && typeof cal.today === 'function') cal.today();
+                return;
             }
         };
         window.addEventListener('keydown', this._quickAddShortcutHandler);
@@ -809,6 +892,125 @@ const CalendarVueApp = {
             this.closeQuickCreate();
         },
 
+        // G1 — Recurring scope modal helpers
+        // Format an occurrence date to Syncfusion exception stamp: yyyyMMddTHHmmssZ (UTC)
+        _occurrenceStamp(occurrenceStartMs) {
+            const d = new Date(occurrenceStartMs);
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+        },
+
+        // Append an exception stamp to the master event and save.
+        _appendRecurrenceException(masterId, occurrenceStartMs) {
+            const events = [...this.calendar.events];
+            const masterIndex = events.findIndex(e => e.id === masterId);
+            if (masterIndex === -1) return;
+            const master = { ...events[masterIndex] };
+            const stamp = this._occurrenceStamp(occurrenceStartMs);
+            const existing = master.recurrenceException ? master.recurrenceException.split(',').map(s => s.trim()).filter(Boolean) : [];
+            if (!existing.includes(stamp)) existing.push(stamp);
+            master.recurrenceException = existing.join(',');
+            events[masterIndex] = new Event(master);
+            this.calendar.setEvents(events);
+        },
+
+        // Open recurring scope modal for edit or delete.
+        openRecurringModal(mode, event) {
+            this.recurringModalMode = mode;
+            this.recurringModalEvent = event;
+            this.showRecurringModal = true;
+        },
+
+        closeRecurringModal() {
+            this.showRecurringModal = false;
+            this.recurringModalEvent = null;
+        },
+
+        // Called from popover Delete button — gate through scope modal if recurring instance.
+        handleDeleteEventRequest(event) {
+            if (event && event.isRecurringInstance) {
+                this.closePopover();
+                this.openRecurringModal('delete', event);
+            } else {
+                this.handleDeleteEvent(event.id || event);
+            }
+        },
+
+        // Scope modal: user chose "This event" for delete.
+        handleRecurringScopeDeleteThis() {
+            const ev = this.recurringModalEvent;
+            if (!ev) { this.closeRecurringModal(); return; }
+            this.closeRecurringModal();
+            this._appendRecurrenceException(ev.id, ev.occurrenceStart);
+            this.closePopover();
+        },
+
+        // Scope modal: user chose "Entire series" for delete.
+        handleRecurringScopeDeleteAll() {
+            const ev = this.recurringModalEvent;
+            if (!ev) { this.closeRecurringModal(); return; }
+            this.closeRecurringModal();
+            this.handleDeleteEvent(ev.id);
+        },
+
+        // Scope modal: user chose "This event" for edit → open editor prefilled from instance.
+        handleRecurringScopeEditThis() {
+            const ev = this.recurringModalEvent;
+            if (!ev) { this.closeRecurringModal(); return; }
+            this.closeRecurringModal();
+            // Open editor with the instance data; on save we'll add exception + standalone child.
+            // We tag the editor event so handleSaveEvent knows to do the exception flow.
+            this.editorEvent = {
+                ...ev,
+                _isRecurringInstanceEdit: true,
+                _masterRecurringId: ev.id,
+                _occurrenceStartMs: ev.occurrenceStart,
+                // Clear recurring fields so we treat it as a standalone on save
+                id: null,
+                recurrencerule: null,
+                recurrenceID: ev.id,
+            };
+            this.showEditor = true;
+        },
+
+        // Scope modal: user chose "Entire series" for edit → open editor on master.
+        handleRecurringScopeEditAll() {
+            const ev = this.recurringModalEvent;
+            if (!ev) { this.closeRecurringModal(); return; }
+            this.closeRecurringModal();
+            // Find the master event in calendar.events by id.
+            const master = this.calendar.events.find(e => e.id === ev.id);
+            this.openEditorForEvent(master || ev);
+        },
+
+        // G1 — Handle occurrence-drag emit from renderer: apply as "this occurrence" move.
+        handleOccurrenceDrag({ masterId, occurrenceStart, newStart, newEnd }) {
+            const events = [...this.calendar.events];
+            // 1. Append exception to master
+            const masterIndex = events.findIndex(e => e.id === masterId);
+            if (masterIndex === -1) return;
+            const master = { ...events[masterIndex] };
+            const stamp = this._occurrenceStamp(occurrenceStart);
+            const existing = master.recurrenceException ? master.recurrenceException.split(',').map(s => s.trim()).filter(Boolean) : [];
+            if (!existing.includes(stamp)) existing.push(stamp);
+            master.recurrenceException = existing.join(',');
+            events[masterIndex] = new Event(master);
+
+            // 2. Create standalone child event
+            const masterEvt = events[masterIndex];
+            const child = new Event({
+                ...masterEvt,
+                id: Utils.randomID(8),
+                recurrencerule: null,
+                recurrenceException: null,
+                recurrenceID: masterId,
+                start: new Date(newStart).toISOString(),
+                end: new Date(newEnd).toISOString(),
+            });
+            events.push(child);
+            this.calendar.setEvents(events);
+        },
+
         handleEventClick({ event, jsEvent }) {
             // Close other popups
             this.closeQuickCreate();
@@ -838,6 +1040,12 @@ const CalendarVueApp = {
         },
 
         openEditorForEvent(event) {
+            // G1 — If this is a recurring instance, show the scope dialog first.
+            if (event && event.isRecurringInstance) {
+                this.closePopover();
+                this.openRecurringModal('edit', event);
+                return;
+            }
             this.editorEvent = { ...event };
             this.showEditor = true;
             this.closePopover();
@@ -856,7 +1064,38 @@ const CalendarVueApp = {
         handleSaveEvent(eventData) {
             // Clone existing events
             const events = [...this.calendar.events];
-            
+
+            // G1 — recurring "this occurrence" edit: append exception to master + create child.
+            if (eventData._isRecurringInstanceEdit) {
+                const masterId = eventData._masterRecurringId;
+                const occurrenceStartMs = eventData._occurrenceStartMs;
+                if (masterId && occurrenceStartMs) {
+                    // Append exception to master
+                    const masterIndex = events.findIndex(e => e.id === masterId);
+                    if (masterIndex !== -1) {
+                        const master = { ...events[masterIndex] };
+                        const stamp = this._occurrenceStamp(occurrenceStartMs);
+                        const existing = master.recurrenceException ? master.recurrenceException.split(',').map(s => s.trim()).filter(Boolean) : [];
+                        if (!existing.includes(stamp)) existing.push(stamp);
+                        master.recurrenceException = existing.join(',');
+                        events[masterIndex] = new Event(master);
+                    }
+                    // Create standalone child event (strip internal flags)
+                    const { _isRecurringInstanceEdit, _masterRecurringId, _occurrenceStartMs, ...cleanData } = eventData;
+                    const child = new Event({
+                        ...cleanData,
+                        id: Utils.randomID(8),
+                        recurrencerule: null,
+                        recurrenceException: null,
+                        recurrenceID: masterId,
+                    });
+                    events.push(child);
+                }
+                this.calendar.setEvents(events);
+                this.closeEditor();
+                return;
+            }
+
             if (eventData.id) {
                 // Update existing
                 const index = events.findIndex(e => e.id === eventData.id);
@@ -869,13 +1108,29 @@ const CalendarVueApp = {
                 const newEvent = new Event(eventData);
                 events.push(newEvent);
             }
-            
+
             // Trigger update
             this.calendar.setEvents(events);
             this.closeEditor();
         },
 
-        handleDeleteEvent(id) {
+        handleDeleteEvent(idOrEvent) {
+            // Accept either an event id string or a full event object.
+            const id = (typeof idOrEvent === 'object' && idOrEvent !== null) ? idOrEvent.id : idOrEvent;
+
+            // G1 — if this is a recurring instance, show scope choice modal.
+            // Check popoverEvent first (the visible context), then look up by id.
+            const eventObj = (typeof idOrEvent === 'object' && idOrEvent !== null)
+                ? idOrEvent
+                : (this.popoverEvent && this.popoverEvent.id === id ? this.popoverEvent : null);
+
+            if (eventObj && eventObj.isRecurringInstance) {
+                this.closePopover();
+                this.openRecurringModal('delete', eventObj);
+                return;
+            }
+
+            // Plain delete — remove by id.
             const events = this.calendar.events.filter(e => e.id !== id);
             this.calendar.setEvents(events);
             this.closePopover();
@@ -1126,9 +1381,13 @@ const CalendarVueApp = {
 
         searchEvents() {
             if (this.searchQuery.trim() !== '') {
-                this.searchResults = this.calendar.events.filter(event =>
-                    event.title.toLowerCase().includes(this.searchQuery.toLowerCase())
-                );
+                this.searchResults = this.calendar.events.filter(event => {
+                    // G6 — colorFilters[idx] = true → type is SHOWN (not hidden).
+                    // If the event's type is hidden (colorFilters[type-1] === false), exclude it.
+                    const typeIdx = (parseInt(event.type, 10) || 1) - 1;
+                    if (typeIdx >= 0 && typeIdx < this.colorFilters.length && !this.colorFilters[typeIdx]) return false;
+                    return event.title.toLowerCase().includes(this.searchQuery.toLowerCase());
+                });
 
                 // sort results by newest first
                 this.searchResults.sort((a, b) => new Date(b.start) - new Date(a.start));
