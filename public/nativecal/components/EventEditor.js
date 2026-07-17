@@ -13,7 +13,7 @@ const EventEditor = {
                 <!-- Body -->
                 <div class="p-4 overflow-y-auto flex-1 bg-1">
                     <div class="mb-4">
-                        <input v-model="localEvent.title" type="text" placeholder="Add title" 
+                        <input v-model="localEvent.title" type="text" placeholder="Add title"
                                data-testid="editor-title"
                                class="w-full text-xl font-semibold border-b-2 border-color-default focus:border-blue-500 focus:outline-none pb-1 placeholder-gray-400 bg-1 text-color-2"
                                ref="titleInput">
@@ -27,16 +27,16 @@ const EventEditor = {
                         <div>
                             <label class="block text-xs font-medium text-color-1 uppercase mb-1">Start</label>
                             <!-- Separate inputs to avoid type mismatch warnings -->
-                            <input v-if="localEvent.isAllDay" type="date" v-model="formattedStart" 
+                            <input v-if="localEvent.isAllDay" type="date" v-model="formattedStart"
                                    class="w-full p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2">
-                            <input v-else type="datetime-local" v-model="formattedStart" 
+                            <input v-else type="datetime-local" v-model="formattedStart"
                                    class="w-full p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-color-1 uppercase mb-1">End</label>
-                            <input v-if="localEvent.isAllDay" type="date" v-model="formattedEnd" 
+                            <input v-if="localEvent.isAllDay" type="date" v-model="formattedEnd"
                                    class="w-full p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2">
-                            <input v-else type="datetime-local" v-model="formattedEnd" 
+                            <input v-else type="datetime-local" v-model="formattedEnd"
                                    class="w-full p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2">
                         </div>
                     </div>
@@ -55,17 +55,55 @@ const EventEditor = {
                                 </select>
                             </div>
                         </div>
-                        <div class="flex gap-4" v-if="recurrenceFreq">
-                            <div class="w-1/3">
-                                <label class="block text-xs font-medium text-color-1 uppercase mb-1">Every</label>
-                                <div class="flex items-center">
-                                    <input type="number" v-model="recurrenceInterval" min="1" class="w-16 p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2 mr-2">
-                                    <span class="text-sm text-color-2 lowercase">{{ getFreqLabel() }}</span>
+
+                        <div v-if="recurrenceFreq">
+                            <!-- Interval row -->
+                            <div class="flex items-center gap-2 mb-3">
+                                <label class="text-xs font-medium text-color-1 uppercase whitespace-nowrap">Every</label>
+                                <input type="number" v-model="recurrenceInterval" min="1"
+                                       class="w-16 p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2">
+                                <span class="text-sm text-color-2 lowercase">{{ getFreqLabel() }}</span>
+                            </div>
+
+                            <!-- BYDAY weekday pills (WEEKLY only) -->
+                            <div v-if="recurrenceFreq === 'WEEKLY'" class="mb-3">
+                                <label class="block text-xs font-medium text-color-1 uppercase mb-1">On days</label>
+                                <div class="flex gap-1">
+                                    <button v-for="day in weekdays" :key="day.code"
+                                            type="button"
+                                            @click="toggleWeekday(day.code)"
+                                            class="w-8 h-8 rounded-full text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1"
+                                            :class="selectedWeekdays.includes(day.code)
+                                                ? 'bg-blue-600 text-white'
+                                                : 'bg-transparent border border-color-default text-color-2 hover:border-blue-400'">
+                                        {{ day.label }}
+                                    </button>
                                 </div>
                             </div>
-                            <div class="flex-1">
-                                <label class="block text-xs font-medium text-color-1 uppercase mb-1">Until (Optional)</label>
-                                <input type="date" v-model="recurrenceUntil" class="w-full p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2">
+
+                            <!-- End condition -->
+                            <div>
+                                <label class="block text-xs font-medium text-color-1 uppercase mb-1">Ends</label>
+                                <div class="flex gap-3 mb-2">
+                                    <label class="flex items-center gap-1 text-sm text-color-2 cursor-pointer">
+                                        <input type="radio" v-model="endCondition" value="never" class="accent-blue-600"> Never
+                                    </label>
+                                    <label class="flex items-center gap-1 text-sm text-color-2 cursor-pointer">
+                                        <input type="radio" v-model="endCondition" value="until" class="accent-blue-600"> On date
+                                    </label>
+                                    <label class="flex items-center gap-1 text-sm text-color-2 cursor-pointer">
+                                        <input type="radio" v-model="endCondition" value="count" class="accent-blue-600"> After
+                                    </label>
+                                </div>
+                                <div v-if="endCondition === 'until'">
+                                    <input type="date" v-model="recurrenceUntil"
+                                           class="w-full p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2">
+                                </div>
+                                <div v-if="endCondition === 'count'" class="flex items-center gap-2">
+                                    <input type="number" v-model="recurrenceCount" min="1"
+                                           class="w-20 p-2 border border-color-default rounded text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-1 text-color-2">
+                                    <span class="text-sm text-color-2">times</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -96,7 +134,7 @@ const EventEditor = {
                         Delete
                     </button>
                     <div v-else></div> <!-- Spacer -->
-                    
+
                     <div class="flex gap-2">
                         <button @click="close" data-testid="editor-cancel" class="px-4 py-2 text-sm font-medium text-color-2 hover:bg-1 rounded transition-colors">Cancel</button>
                         <button @click="save" data-testid="editor-save" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded shadow-sm transition-colors">Save</button>
@@ -127,13 +165,29 @@ const EventEditor = {
         const titleInput = ref(null);
         const recurrenceFreq = ref('');
         const recurrenceInterval = ref(1);
+        // End condition: 'never' | 'until' | 'count'
+        const endCondition = ref('never');
         const recurrenceUntil = ref('');
+        const recurrenceCount = ref(1);
+        // Selected BYDAY weekday codes, e.g. ['MO', 'WE']
+        const selectedWeekdays = ref([]);
+
+        // Weekday definitions in Su–Sa display order (matching rrule SU=0..SA=6)
+        const weekdays = [
+            { code: 'SU', label: 'S' },
+            { code: 'MO', label: 'M' },
+            { code: 'TU', label: 'T' },
+            { code: 'WE', label: 'W' },
+            { code: 'TH', label: 'T' },
+            { code: 'FR', label: 'F' },
+            { code: 'SA', label: 'S' },
+        ];
 
         const isNew = computed(() => !props.event?.id || props.event.id.toString().startsWith('temp_'));
 
         // Format helpers
         const pad = (n) => n.toString().padStart(2, '0');
-        
+
         const toDateTimeStr = (ts) => {
             if (!ts) return '';
             const d = new Date(ts);
@@ -146,6 +200,13 @@ const EventEditor = {
             const d = new Date(ts);
             if (isNaN(d.getTime())) return '';
             return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+        };
+
+        // Return the rrule weekday code (SU, MO, … SA) for a JS Date
+        const weekdayCodeFromDate = (ts) => {
+            const codes = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+            const d = new Date(ts);
+            return isNaN(d.getTime()) ? 'MO' : codes[d.getDay()];
         };
 
         const formattedStart = ref('');
@@ -174,55 +235,87 @@ const EventEditor = {
             return labels[recurrenceFreq.value] || '';
         };
 
+        const toggleWeekday = (code) => {
+            const idx = selectedWeekdays.value.indexOf(code);
+            if (idx === -1) {
+                selectedWeekdays.value = [...selectedWeekdays.value, code];
+            } else {
+                selectedWeekdays.value = selectedWeekdays.value.filter(c => c !== code);
+            }
+        };
+
         const parseRecurrence = (rule) => {
             recurrenceFreq.value = '';
             recurrenceUntil.value = '';
             recurrenceInterval.value = 1;
-            
+            endCondition.value = 'never';
+            recurrenceCount.value = 1;
+            selectedWeekdays.value = [];
+
             if (!rule || typeof rule !== 'string') return;
-            
+
             // Sanitize: remove empty segments or double semicolons
             rule = rule.split(';').filter(part => part.trim() !== '').join(';');
             if (!rule) return;
 
             try {
-                // Simple manual parsing to avoid full RRule overhead if possible, 
-                // but since we loaded rrule, we could use it.
-                // However, rrule.js parsing to options object is rrule.rrulestr(rule).options
                 if (window.rrule && window.rrule.rrulestr) {
-                    // Note: rrulestr might need dtstart if it's a complete set, but for single rule string it's fine.
-                    // Actually, rrulestr parses the string into an RRule object.
-                    const rruleObj = window.rrule.rrulestr("RRULE:" + rule); // Prefix with RRULE: if missing?
-                    // Usually rule is just "FREQ=WEEKLY;..."
-                    // If rrule library is present:
+                    const rruleObj = window.rrule.rrulestr("RRULE:" + rule);
                     const options = rruleObj.options;
-                    
+
                     const freqs = ['YEARLY', 'MONTHLY', 'WEEKLY', 'DAILY', 'HOURLY', 'MINUTELY', 'SECONDLY'];
                     if (options.freq !== undefined && freqs[options.freq]) {
                         recurrenceFreq.value = freqs[options.freq];
                     }
-                    
+
                     if (options.interval) {
                         recurrenceInterval.value = options.interval;
                     }
 
+                    // BYDAY: options.byweekday is array of Weekday objects with .weekday (0=MO..6=SA)
+                    if (options.byweekday && options.byweekday.length > 0) {
+                        // rrule.js Weekday indices: 0=MO,1=TU,2=WE,3=TH,4=FR,5=SA,6=SU
+                        const rruleIdxToCode = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+                        selectedWeekdays.value = options.byweekday.map(wd => {
+                            const idx = typeof wd === 'object' ? wd.weekday : wd;
+                            return rruleIdxToCode[idx] || 'MO';
+                        });
+                    }
+
                     if (options.until) {
+                        endCondition.value = 'until';
                         recurrenceUntil.value = toDateStr(options.until.getTime());
+                    } else if (options.count) {
+                        endCondition.value = 'count';
+                        recurrenceCount.value = options.count;
+                    } else {
+                        endCondition.value = 'never';
                     }
                 } else {
                     // Fallback regex parsing
                     const freqMatch = rule.match(/FREQ=([A-Z]+)/);
                     if (freqMatch) recurrenceFreq.value = freqMatch[1];
-                    
+
                     const intervalMatch = rule.match(/INTERVAL=([0-9]+)/);
                     if (intervalMatch) recurrenceInterval.value = parseInt(intervalMatch[1]);
 
+                    const bydayMatch = rule.match(/BYDAY=([A-Z,]+)/);
+                    if (bydayMatch) {
+                        selectedWeekdays.value = bydayMatch[1].split(',').filter(Boolean);
+                    }
+
                     const untilMatch = rule.match(/UNTIL=([0-9TZ]+)/);
                     if (untilMatch) {
-                        // Parse basic ISO basic format 20250501T000000Z or 20250501
+                        endCondition.value = 'until';
                         const u = untilMatch[1];
                         const y = u.substring(0,4), m = u.substring(4,6), d = u.substring(6,8);
                         recurrenceUntil.value = `${y}-${m}-${d}`;
+                    } else {
+                        const countMatch = rule.match(/COUNT=([0-9]+)/);
+                        if (countMatch) {
+                            endCondition.value = 'count';
+                            recurrenceCount.value = parseInt(countMatch[1]);
+                        }
                     }
                 }
             } catch (e) {
@@ -240,10 +333,10 @@ const EventEditor = {
 
         watch(() => localEvent.value.isAllDay, (newVal, oldVal) => {
             if (newVal === oldVal) return;
-            
+
             let currentStart, currentEnd;
-            
-            if (oldVal) { 
+
+            if (oldVal) {
                 // Was AllDay (Date string), switching to Time (DateTime string)
                 // Treat Date string as local midnight
                 currentStart = new Date(formattedStart.value + 'T00:00').getTime();
@@ -253,10 +346,10 @@ const EventEditor = {
                 currentStart = new Date(formattedStart.value).getTime();
                 currentEnd = new Date(formattedEnd.value).getTime();
             }
-            
+
             if (!isNaN(currentStart)) localEvent.value.start = currentStart;
             if (!isNaN(currentEnd)) localEvent.value.end = currentEnd;
-            
+
             updateFormattedDates();
         });
 
@@ -270,7 +363,7 @@ const EventEditor = {
 
         const save = () => {
             let startTs, endTs;
-            
+
             if (localEvent.value.isAllDay) {
                 startTs = new Date(formattedStart.value + 'T00:00').getTime();
                 endTs = new Date(formattedEnd.value + 'T23:59:59.999').getTime();
@@ -278,7 +371,7 @@ const EventEditor = {
                 startTs = new Date(formattedStart.value).getTime();
                 endTs = new Date(formattedEnd.value).getTime();
             }
-            
+
             if (isNaN(startTs) || isNaN(endTs)) {
                 alert("Invalid dates");
                 return;
@@ -293,22 +386,36 @@ const EventEditor = {
             let rruleStr = "";
             if (recurrenceFreq.value) {
                 rruleStr = `FREQ=${recurrenceFreq.value}`;
-                
+
                 if (recurrenceInterval.value && recurrenceInterval.value > 1) {
                     rruleStr += `;INTERVAL=${recurrenceInterval.value}`;
                 }
 
-                if (recurrenceUntil.value) {
-                    // Format to YYYYMMDDTHHMMSSZ or local
-                    // Since we use local dates for start/end, let's use floating UNTIL (no Z)
-                    // matching the start time.
-                    const uDate = new Date(recurrenceUntil.value + 'T23:59:59'); // inclusive end of that day
+                // BYDAY for weekly: use selectedWeekdays, fall back to event's start weekday
+                if (recurrenceFreq.value === 'WEEKLY') {
+                    let days = selectedWeekdays.value.slice();
+                    if (days.length === 0) {
+                        // Default to the weekday of the event start
+                        days = [weekdayCodeFromDate(startTs)];
+                    }
+                    // Emit in Su–Sa order to match display order
+                    const order = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+                    days.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+                    rruleStr += `;BYDAY=${days.join(',')}`;
+                }
+
+                // End condition — never emit both UNTIL and COUNT
+                if (endCondition.value === 'until' && recurrenceUntil.value) {
+                    // Format to YYYYMMDDTHHmmss (floating, no Z) — matches existing code
+                    const uDate = new Date(recurrenceUntil.value + 'T23:59:59');
                     const y = uDate.getFullYear();
                     const m = pad(uDate.getMonth() + 1);
                     const d = pad(uDate.getDate());
-                    // T235959 to include the whole day
-                    rruleStr += `;UNTIL=${y}${m}${d}T235959`; 
+                    rruleStr += `;UNTIL=${y}${m}${d}T235959`;
+                } else if (endCondition.value === 'count' && recurrenceCount.value >= 1) {
+                    rruleStr += `;COUNT=${recurrenceCount.value}`;
                 }
+                // 'never' → no UNTIL or COUNT appended
             }
 
             emit('save', {
@@ -338,8 +445,13 @@ const EventEditor = {
             titleInput,
             recurrenceFreq,
             recurrenceInterval,
+            endCondition,
             recurrenceUntil,
+            recurrenceCount,
+            selectedWeekdays,
+            weekdays,
             getFreqLabel,
+            toggleWeekday,
             save,
             close,
             deleteEvent
