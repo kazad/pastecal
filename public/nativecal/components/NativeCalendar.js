@@ -6,20 +6,23 @@ const df = window.dateFns;
 
 const CalendarToolbar = {
     template: /* html */ `
-        <div class="flex justify-between items-center p-3 border-b border-color-default bg-1 flex-shrink-0">
-            <div class="flex items-center gap-4">
+        <!-- flex-wrap: at narrow widths (embeds, split screens) the view switcher
+             wraps to a second row instead of squeezing the title into a vertical
+             stack of words. -->
+        <div class="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 p-3 border-b border-color-default bg-1 flex-shrink-0">
+            <div class="flex items-center gap-4 min-w-0">
                 <!-- Date Nav -->
-                <div class="flex items-center bg-2 rounded-lg p-0.5">
+                <div class="flex items-center bg-2 rounded-lg p-0.5 flex-shrink-0">
                     <button @click="$emit('prev')" data-testid="nav-prev" class="px-2 hover:bg-1 rounded-md h-7 flex items-center text-color-1 text-lg leading-none mb-0.5">&lsaquo;</button>
                     <button @click="$emit('today')" data-testid="nav-today" class="px-3 text-xs font-bold hover:bg-1 rounded-md h-7 text-color-2 uppercase tracking-wide">Today</button>
                     <button @click="$emit('next')" data-testid="nav-next" class="px-2 hover:bg-1 rounded-md h-7 flex items-center text-color-1 text-lg leading-none mb-0.5">&rsaquo;</button>
                 </div>
                 <!-- Date Range -->
-                <div class="text-xl font-medium text-color-2" data-testid="current-date-range">{{ currentTitle }}</div>
+                <div class="text-xl font-medium text-color-2 whitespace-nowrap truncate" data-testid="current-date-range">{{ currentTitle }}</div>
             </div>
 
             <!-- View Switcher -->
-            <div class="flex bg-2 rounded-lg p-0.5">
+            <div class="flex bg-2 rounded-lg p-0.5 overflow-x-auto max-w-full">
                 <button v-for="view in views"
                     :key="view"
                     @click="$emit('change-view', view)"
@@ -57,8 +60,10 @@ const MonthView = {
                      :data-testid="'month-cell-' + idx"
                      @click="$emit('create-event', cell.date, $event)">
 
-                    <!-- G16: month-start marking — show "Jul 1" on 1st of month -->
-                    <span class="text-xs font-medium p-1 ml-auto rounded-full w-7 h-7 flex items-center justify-center"
+                    <!-- G16: month-start marking — show "Jul 1" on 1st of month.
+                         min-w-7 (not w-7) so the label can stretch instead of wrapping;
+                         plain day numbers stay circular. -->
+                    <span class="text-xs font-medium p-1 ml-auto rounded-full min-w-7 h-7 whitespace-nowrap flex items-center justify-center"
                           :class="isToday(cell.date) ? 'bg-blue-600 text-white' : 'text-color-2'">
                         <template v-if="cell.dayNumber === 1 && !isToday(cell.date)">
                             <span class="font-semibold text-[10px]">{{ cell.monthLabel }}</span>
@@ -250,7 +255,7 @@ const TimeGridView = {
         <div class="h-full flex flex-col bg-1">
             <!-- Day/Weekday header row -->
             <div class="border-b border-color-default bg-1 flex-shrink-0 grid"
-                 :style="{ gridTemplateColumns: '60px repeat(' + visibleDates.length + ', 1fr)' }">
+                 :style="{ gridTemplateColumns: '72px repeat(' + visibleDates.length + ', minmax(0, 1fr))' }">
                 <div class="border-r border-color-default p-2"></div>
                 <div v-for="(date, idx) in visibleDates" :key="idx"
                      class="p-2 text-center border-r border-color-default">
@@ -265,10 +270,12 @@ const TimeGridView = {
             <!-- G2: All-day strip between header and time grid -->
             <div v-if="allDayEvents"
                  class="border-b border-color-default bg-1 flex-shrink-0 grid allday-strip"
-                 :style="{ gridTemplateColumns: '60px repeat(' + visibleDates.length + ', 1fr)' }">
+                 :style="{ gridTemplateColumns: '72px repeat(' + visibleDates.length + ', minmax(0, 1fr))' }">
                 <div class="border-r border-color-default px-1 py-0.5 text-[10px] text-color-1 flex items-center justify-end pr-2 select-none">all-day</div>
+                <!-- min-w-0 lets the 1fr track shrink below chip-text width; without it
+                     a long all-day title expands its column past the day boundary. -->
                 <div v-for="(date, idx) in visibleDates" :key="idx"
-                     class="border-r border-color-default px-0.5 py-0.5 flex flex-col gap-0.5 min-h-[24px]"
+                     class="border-r border-color-default px-0.5 py-0.5 flex flex-col gap-0.5 min-h-[24px] min-w-0 overflow-hidden"
                      :data-date="date.toISOString()">
                     <div v-for="evt in getAllDayEventsForDate(date)" :key="evt.id"
                          class="px-1.5 py-0.5 text-[10px] rounded truncate cursor-pointer text-white select-none hover:brightness-90"
@@ -282,13 +289,14 @@ const TimeGridView = {
 
             <div class="flex-1 overflow-y-auto relative bg-1" ref="timeScroll">
                 <div class="time-grid relative"
-                     :style="{ gridTemplateColumns: '60px repeat(' + visibleDates.length + ', 1fr)' }">
+                     :style="{ gridTemplateColumns: '72px repeat(' + visibleDates.length + ', minmax(0, 1fr))' }">
 
                     <div class="flex flex-col text-xs text-color-1 text-right pr-2 pt-[-0.5rem] bg-1 sticky left-0 z-10 border-r border-color-default">
-                        <!-- -translate-y-2.5 centers each label on its hour line without
-                             affecting layout. (A -mt on every row compounds: rows collapse
-                             to 40px vs the 50px/hr event math — labels drift 10px/hour.) -->
-                        <div v-for="h in hourCount" :key="h" class="h-[50px] -translate-y-2.5 bg-1 select-none">
+                        <!-- Labels sit at the top of their own 50px row, just below the
+                             hour line — same convention as the Syncfusion reference. No
+                             margins/transforms: those either compound row heights (drift)
+                             or push the first label out of the scrollport (clipping). -->
+                        <div v-for="h in hourCount" :key="h" class="h-[50px] pt-0.5 whitespace-nowrap bg-1 select-none">
                             {{ formatTimeLabel(h - 1 + hourStart) }}
                         </div>
                     </div>
@@ -340,9 +348,10 @@ const TimeGridView = {
                             <!-- G8: top resize handle -->
                             <div class="resize-handle-top absolute top-0 inset-x-0 h-2 z-20"
                                  @mousedown.stop="$emit('start-drag', event, $event, 'resize-top')"></div>
-                            <div class="event-text-content">
-                                <div class="font-bold leading-tight pointer-events-none"><span v-if="event.isRecurringInstance">↻ </span>{{ event.title }}</div>
-                                <div class="opacity-75 text-[10px] pointer-events-none">{{ formatTime(event.start) }} - {{ formatTime(event.end) }}</div>
+                            <!-- truncate: narrow columns must ellipsize, not wrap char-by-char -->
+                            <div class="event-text-content min-w-0">
+                                <div class="font-bold leading-tight truncate pointer-events-none"><span v-if="event.isRecurringInstance">↻ </span>{{ event.title }}</div>
+                                <div class="opacity-75 text-[10px] truncate pointer-events-none">{{ formatTime(event.start) }} - {{ formatTime(event.end) }}</div>
                             </div>
                             <div class="resize-handle absolute bottom-0 inset-x-0 h-2 z-20"
                                  @mousedown.stop="$emit('start-drag', event, $event, 'resize')"></div>
@@ -536,7 +545,7 @@ var NativeCalendar = {
                                  :class="{'bg-blue-50 dark:bg-blue-900/30': isToday(cell.date)}"
                                  @click="$emit('create-event', cell.date, $event)">
                                 <!-- G16: month-start marking -->
-                                <span class="text-[11px] font-medium ml-auto" :class="isToday(cell.date) ? 'bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center' : 'text-color-1'">
+                                <span class="text-[11px] font-medium ml-auto whitespace-nowrap" :class="isToday(cell.date) ? 'bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center' : 'text-color-1'">
                                     <span v-if="cell.dayNumber === 1 && !isToday(cell.date)" class="font-semibold text-[9px]">{{ cell.monthLabel }}</span>
                                     <template v-else>{{ cell.dayNumber }}</template>
                                 </span>
@@ -569,7 +578,7 @@ var NativeCalendar = {
                                      :class="{'opacity-40': !cell.isCurrentMonth, 'bg-blue-50 dark:bg-blue-900/30': isToday(cell.date)}"
                                      @click="cell.isCurrentMonth && $emit('create-event', cell.date, $event)">
                                     <!-- G16: month-start marking -->
-                                    <span class="text-[11px] font-medium ml-auto" :class="isToday(cell.date) ? 'bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center' : 'text-color-1'">
+                                    <span class="text-[11px] font-medium ml-auto whitespace-nowrap" :class="isToday(cell.date) ? 'bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center' : 'text-color-1'">
                                         <span v-if="cell.dayNumber === 1 && !isToday(cell.date)" class="font-semibold text-[9px]">{{ cell.monthLabel }}</span>
                                         <template v-else>{{ cell.dayNumber }}</template>
                                     </span>

@@ -3,13 +3,18 @@
 /* Basic grid for month view */
 .calendar-grid {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    /* minmax(0, 1fr) — a plain 1fr is minmax(auto, 1fr): non-wrapping chip text
+       ("9:00 AM Daily standup") would set each track's min size and overflow the
+       grid horizontally at narrow widths. */
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     border-top: 1px solid var(--border-color);
     border-left: 1px solid var(--border-color);
     height: 100%;
 }
 .calendar-cell {
     min-height: 100px;
+    min-width: 0;
+    overflow: hidden;
     border-right: 1px solid var(--border-color);
     border-bottom: 1px solid var(--border-color);
     padding: 0.25rem;
