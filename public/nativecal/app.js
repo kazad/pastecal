@@ -941,7 +941,9 @@ const CalendarVueApp = {
             const ev = this.recurringModalEvent;
             if (!ev) { this.closeRecurringModal(); return; }
             this.closeRecurringModal();
-            this._appendRecurrenceException(ev.id, ev.occurrenceStart);
+            // Expanded instances carry a synthetic id (masterId_startMs); the
+            // real master id lives in originalEventId.
+            this._appendRecurrenceException(ev.originalEventId || ev.id, ev.occurrenceStart);
             this.closePopover();
         },
 
@@ -950,7 +952,7 @@ const CalendarVueApp = {
             const ev = this.recurringModalEvent;
             if (!ev) { this.closeRecurringModal(); return; }
             this.closeRecurringModal();
-            this.handleDeleteEvent(ev.id);
+            this.handleDeleteEvent(ev.originalEventId || ev.id);
         },
 
         // Scope modal: user chose "This event" for edit → open editor prefilled from instance.
@@ -960,15 +962,16 @@ const CalendarVueApp = {
             this.closeRecurringModal();
             // Open editor with the instance data; on save we'll add exception + standalone child.
             // We tag the editor event so handleSaveEvent knows to do the exception flow.
+            const masterId = ev.originalEventId || ev.id;
             this.editorEvent = {
                 ...ev,
                 _isRecurringInstanceEdit: true,
-                _masterRecurringId: ev.id,
+                _masterRecurringId: masterId,
                 _occurrenceStartMs: ev.occurrenceStart,
                 // Clear recurring fields so we treat it as a standalone on save
                 id: null,
                 recurrencerule: null,
-                recurrenceID: ev.id,
+                recurrenceID: masterId,
             };
             this.showEditor = true;
         },
@@ -979,7 +982,7 @@ const CalendarVueApp = {
             if (!ev) { this.closeRecurringModal(); return; }
             this.closeRecurringModal();
             // Find the master event in calendar.events by id.
-            const master = this.calendar.events.find(e => e.id === ev.id);
+            const master = this.calendar.events.find(e => e.id === (ev.originalEventId || ev.id));
             this.openEditorForEvent(master || ev);
         },
 
