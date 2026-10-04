@@ -720,24 +720,51 @@ const HistoryService = {
         // Trim to the newest HISTORY_KEEP. Push ids are time-ordered, so key order is
         // savedAt order without needing an index.
         //
-        // Ask only for the OLDEST few keys rather than the whole node. Reading every
-        // retained entry just to count them would pull ~14.5MB into the function on the
-        // largest real calendar, on every recorded write -- the payloads are full event
-        // arrays. limitToFirst caps that at the handful that might need deleting.
+        // Read ONLY the keys (REST shallow=true), never the entries. The old
+        // `limitToFirst(HISTORY_KEEP * 2)` read still downloaded up to 40 full-calendar
+        // snapshots on every recorded save: Oct 4, a 400-event calendar being dragged
+        // around cost ~1.5 MB per save, 740 MB in under an hour.
         //
-        // Only the keys are used, so a concurrent trigger trimming at the same time is
-        // harmless: deletes are by explicit push key and idempotent, and the newest
-        // entries are never in this window. The window is wider than one write's growth,
-        // so any backlog drains over the next few writes rather than persisting.
-        const oldest = await ref.orderByKey().limitToFirst(HISTORY_KEEP * 2).once('value');
-        const keys = [];
-        oldest.forEach(c => { keys.push(c.key); });
-        if (keys.length > HISTORY_KEEP) {
+        // Deletes are by explicit push key and idempotent, so a concurrent trigger trimming
+        // at the same time is harmless. If the key read fails, skip trimming this time --
+        // the next save trims the backlog; falling back to a full read is what cost money.
+        const keys = await HistoryService.shallowKeys(`/${HISTORY_ROOT}/${calendarId}`);
+        if (keys && keys.length > HISTORY_KEEP) {
+            keys.sort();
             const del = {};
             for (const k of keys.slice(0, keys.length - HISTORY_KEEP)) del[k] = null;
             await ref.update(del);
         }
         return pushed.key;
+    },
+
+    /**
+     * The child keys of `path`, without their values: REST `?shallow=true`, which the Admin
+     * SDK has no equivalent for. Returns null on any failure (callers must treat that as
+     * "unknown", not "empty").
+     */
+    async shallowKeys(path) {
+        try {
+            const emulator = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+            const dbUrl = emulator ? `http://${emulator}` : 'https://pastecal-web-default-rtdb.firebaseio.com';
+            const params = new URLSearchParams({ shallow: 'true' });
+            const headers = {};
+            if (emulator) {
+                params.set('ns', 'pastecal-web-default-rtdb');
+                headers.Authorization = 'Bearer owner';
+            } else {
+                const { access_token } = await admin.app().options.credential.getAccessToken();
+                headers.Authorization = `Bearer ${access_token}`;
+            }
+            const encoded = path.split('/').map(encodeURIComponent).join('/');
+            const res = await fetch(`${dbUrl}${encoded}.json?${params}`, { headers, signal: AbortSignal.timeout(10000) });
+            if (!res.ok) { console.error(`shallowKeys ${path}: HTTP ${res.status}`); return null; }
+            const v = await res.json();
+            return v && typeof v === 'object' ? Object.keys(v) : [];
+        } catch (e) {
+            console.error(`shallowKeys ${path}: ${e.message}`);
+            return null;
+        }
     },
 };
 

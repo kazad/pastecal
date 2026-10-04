@@ -286,6 +286,56 @@ test('HistoryService.record: trimming does not read the whole node', async () =>
     }
 });
 
+test('HistoryService.record: trimming reads no entry values at all (Oct 4 cost spike)', async () => {
+    // `limitToFirst(HISTORY_KEEP * 2)` still downloaded up to 40 full-calendar snapshots on
+    // every recorded save. Any SDK read under /history/<id> during record() is that bug.
+    const id = 'hist-keysonly-' + Date.now();
+    await cleanup(id);
+    const realRef = db.ref.bind(db);
+    const reads = [];
+    try {
+        let events = Array.from({ length: HISTORY_KEEP + 4 }, (_, i) => ev('E' + i, 'e' + i));
+        for (let i = 0; i < HISTORY_KEEP + 2; i++) {
+            const next = events.slice(1);
+            await HistoryService.record(db, id, cal(id, events), cal(id, next));
+            events = next;
+        }
+        db.ref = (path) => {
+            const r = realRef(path);
+            if (String(path).startsWith(`/${HISTORY_ROOT}/`)) {
+                const spy = (q) => new Proxy(q, { get(t, k) {
+                    if (k === 'once' || k === 'get') return (...a) => { reads.push(path); return t[k](...a); };
+                    if (['orderByKey', 'limitToFirst', 'limitToLast', 'orderByChild'].includes(k)) return (...a) => spy(t[k](...a));
+                    const v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+                } });
+                return spy(r);
+            }
+            return r;
+        };
+        const next = events.slice(1);
+        await HistoryService.record(db, id, cal(id, events), cal(id, next));
+        db.ref = realRef;
+        assert.deepEqual(reads, [], 'record() read history entries through the SDK');
+        assert.equal((await historyOf(id)).length, HISTORY_KEEP, 'still trimmed to KEEP');
+    } finally {
+        db.ref = realRef;
+        await cleanup(id);
+    }
+});
+
+test('HistoryService.shallowKeys: keys only, for names with &, spaces and accents', async () => {
+    const id = 'hist d&d Ñ ' + Date.now();
+    await cleanup(id);
+    try {
+        await db.ref(`${HISTORY_ROOT}/${id}`).set({ a: { big: 'x'.repeat(1000) }, b: { big: 'y' } });
+        const keys = await HistoryService.shallowKeys(`/${HISTORY_ROOT}/${id}`);
+        assert.deepEqual(keys.sort(), ['a', 'b']);
+        assert.deepEqual(await HistoryService.shallowKeys(`/${HISTORY_ROOT}/nothing-here-${Date.now()}`), []);
+    } finally {
+        await cleanup(id);
+    }
+});
+
 // The Admin SDK holds its RTDB socket open, so without this the process lingers ~150s
 // after the last assertion and `node --test` never advances to the next file. Three files
 // without it turned a 3-second suite into an 8-minute one that then timed out and reported
