@@ -1707,10 +1707,20 @@ const CalendarVueApp = {
         },
 
         handleQuickAddEvent(event) {
+            // A start with no end ("standup tomorrow 9am") would be dropped at the write boundary
+            // (CalendarDataService._dropIncompleteEvents) and vanish on reload: default one hour,
+            // as the main app does. The picked color (type) is kept.
+            const start = event.startDateTime;
+            let end = event.endDateTime;
+            if (start && !end) {
+                const startMs = new Date(start).getTime();
+                if (!isNaN(startMs)) end = new Date(startMs + 3600000).toISOString();
+            }
             const newEvent = new Event({
                 title: event.subject,
-                start: event.startDateTime,
-                end: event.endDateTime,
+                start,
+                end,
+                type: event.type || 1,
                 isAllDay: !!event.isAllDay
             });
             this.calendar.events.push(newEvent);

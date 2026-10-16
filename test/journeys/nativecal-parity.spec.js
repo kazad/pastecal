@@ -265,6 +265,19 @@ for (const app of ['sf', 'nc']) {
       expect(first.trim()).toMatch(/^Mon/);
     });
 
+    test('+Event: typing a sentence and picking a color saves that color and a complete time range', async ({ page }) => {
+      test.skip(phone(page), 'the +Event button lives in the phone menu; covered on desktop');
+      await page.locator('button:has-text("+Event"), [aria-label="Quick add event"]').locator('visible=true').first().click();
+      await page.locator('textarea').locator('visible=true').first().fill('Parity lunch on Oct 20 at 12pm');
+      await page.locator('[data-testid="qa-color-3"]').click();
+      await page.getByRole('button', { name: 'Create' }).click();
+      await expect.poll(async () => (await H.savedByTitle(page, 'Parity lunch')).length).toBe(1);
+      const [e] = await H.savedByTitle(page, 'Parity lunch');
+      expect(Number(e.type)).toBe(3);
+      expect(new Date(e.start).getTime()).toBe(await at(page, 20, 12));
+      expect(new Date(e.end).getTime()).toBeGreaterThan(new Date(e.start).getTime());
+    });
+
     test('"+N more" lists the day\'s events in a popup and each opens its quick-info', async ({ page }) => {
       const more = page.locator(app === 'sf' ? '.e-month-view .e-more-indicator' : '[data-testid="more-events"]').first();
       await press(page, more);
