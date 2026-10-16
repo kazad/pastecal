@@ -1,0 +1,269 @@
+// @ts-check
+/**
+ * Parity journeys: the SAME user flows driven against the Syncfusion app (production, "/")
+ * and NativeCal ("/nativecal/"), asserting on what each one SAVED, not on how it drew.
+ * If NativeCal is to replace Syncfusion, every flow here must leave the same data behind.
+ *
+ * Both run on the homepage calendar, whose events live in localStorage ("calendar"), so the
+ * journeys never touch the shared database. Clock is fixed at Wed Oct 14 2026 10:30 local;
+ * see parity-helpers.js for the seeded events.
+ *
+ *   BASE_URL=http://localhost:8020 npx playwright test -c playwright.journeys.config.js nativecal-parity
+ *
+ * Known gaps are test.fixme with the reason; remove the fixme when the gap is closed.
+ */
+const base = require('@playwright/test');
+const H = require('./parity-helpers');
+
+const { test, expect } = base;
+const phone = (page) => (page.viewportSize()?.width || 1280) < 768;
+const press = (page, loc) => (phone(page) ? loc.tap() : loc.click());
+/** Local epoch ms for Oct `d` 2026 at h:m, in the BROWSER's zone (fr runs in Paris). */
+const at = (page, d, h = 0, m = 0) => H.day(page, d, h, m);
+
+for (const app of ['sf', 'nc']) {
+  test.describe(`parity: ${H.APPS[app].label}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await H.openApp(page, app, { settings: undefined });
+    });
+
+    const titleBox = (page) => page.locator(app === 'sf'
+      ? '.e-quick-popup-wrapper.e-popup-open input.e-subject'
+      : '[data-testid="quick-create-title"]');
+    const quickSave = (page) => page.locator(app === 'sf'
+      ? '.e-quick-popup-wrapper.e-popup-open .e-event-create'
+      : '[data-testid="quick-create-save"]');
+    const editorTitle = (page) => H.editorDialog(page, app).locator(app === 'sf' ? 'input[name="Subject"]' : '[data-testid="editor-title"]');
+
+    test('quick-add on a month day saves an all-day event: local midnight start, exclusive end', async ({ page }) => {
+      if (phone(page)) await press(page, await H.monthCell(page, app, 24));
+      else await press(page, await H.monthCell(page, app, 24));
+      await titleBox(page).fill('Parity trip');
+      await quickSave(page).click();
+      await expect.poll(async () => (await H.savedByTitle(page, 'Parity trip')).length).toBe(1);
+      const [e] = await H.savedByTitle(page, 'Parity trip');
+      expect(e.isAllDay).toBe(true);
+      expect(new Date(e.start).getTime()).toBe(await at(page, 24));
+      // Syncfusion writes the exclusive end (next local midnight). NativeCal writes the
+      // legacy "stored form", next midnight minus 1 ms (Event.allDayStoredRange); every
+      // reader rounds to the nearest midnight, so both mean the same day. Not byte-identical.
+      const endMs = new Date(e.end).getTime();
+      expect([await at(page, 25), (await at(page, 25)) - 1]).toContain(endMs);
+      if (app === 'sf') expect(endMs).toBe(await at(page, 25));
+      expect(e.type).toBe(1);
+    });
+
+    test('quick-add on a week slot saves a timed event starting at that slot', async ({ page }) => {
+      test.skip(phone(page), 'week view slots are exercised on desktop; the phone grid is covered by the month tap above');
+      await H.setView(page, app, 'Week');
+      await H.hitSlot(page, app, 15, 9);
+      await titleBox(page).fill('Parity call');
+      await quickSave(page).click();
+      await expect.poll(async () => (await H.savedByTitle(page, 'Parity call')).length).toBe(1);
+      const [e] = await H.savedByTitle(page, 'Parity call');
+      expect(e.isAllDay).toBeFalsy();
+      expect(new Date(e.start).getTime()).toBe(await at(page, 15, 9));
+      expect(new Date(e.end).getTime()).toBeGreaterThan(new Date(e.start).getTime());
+    });
+
+    test('edit: renaming through the editor changes only the title', async ({ page }) => {
+      await H.setView(page, app, 'Week');
+      const before = (await H.savedByTitle(page, 'Dentist'))[0];
+      await H.openEditorFor(page, app, 'Dentist');
+      await editorTitle(page).fill('Dentist (moved)');
+      await H.saveEditor(page, app);
+      await expect.poll(async () => (await H.savedByTitle(page, 'Dentist (moved)')).length).toBe(1);
+      const after = (await H.savedByTitle(page, 'Dentist (moved)'))[0];
+      expect(after.id).toBe(before.id);
+      expect(new Date(after.start).getTime()).toBe(new Date(before.start).getTime());
+      expect(new Date(after.end).getTime()).toBe(new Date(before.end).getTime());
+      expect(after.description).toBe(before.description);
+      expect(after.type).toBe(before.type);
+      expect((await H.savedEvents(page)).length).toBe(11);
+    });
+
+    test('edit: an all-day event stays all-day with the same dates', async ({ page }) => {
+      const before = (await H.savedByTitle(page, 'Conference'))[0];
+      await H.openEditorFor(page, app, 'Conference');
+      await editorTitle(page).fill('Conference 2');
+      await H.saveEditor(page, app);
+      await expect.poll(async () => (await H.savedByTitle(page, 'Conference 2')).length).toBe(1);
+      const after = (await H.savedByTitle(page, 'Conference 2'))[0];
+      expect(after.isAllDay).toBe(true);
+      expect(new Date(after.start).getTime()).toBe(new Date(before.start).getTime());
+      expect(new Date(after.end).getTime()).toBe(new Date(before.end).getTime());
+    });
+
+    test('delete: asks first, then removes just that event', async ({ page }) => {
+      await H.pressDeleteFor(page, app, 'Lunch with Sam');
+      await expect(H.confirmDialog(page, app)).toBeVisible();
+      await H.confirmButton(page, app, 'DELETE');
+      await expect.poll(async () => (await H.savedByTitle(page, 'Lunch with Sam')).length).toBe(0);
+      expect((await H.savedEvents(page)).length).toBe(10);
+    });
+
+    test('delete: Cancel keeps the event', async ({ page }) => {
+      await H.pressDeleteFor(page, app, 'Lunch with Sam');
+      await H.confirmButton(page, app, 'CANCEL');
+      expect((await H.savedByTitle(page, 'Lunch with Sam')).length).toBe(1);
+    });
+
+    test('delete then press Undo in the toast brings the event back', async ({ page }) => {
+      test.fixme(app === 'nc', 'NativeCal (default look) shows no Undo after a delete; only ?ux=2 has a snackbar. Syncfusion app.js offerUndo() toasts "Deleted ... Undo".');
+      await H.pressDeleteFor(page, app, 'Lunch with Sam');
+      await H.confirmButton(page, app, 'DELETE');
+      await expect.poll(async () => (await H.savedByTitle(page, 'Lunch with Sam')).length).toBe(0);
+      await page.getByText('Undo', { exact: true }).first().click();
+      await expect.poll(async () => (await H.savedByTitle(page, 'Lunch with Sam')).length).toBe(1);
+    });
+
+    test('delete then undo with Cmd/Ctrl+Z brings the event back', async ({ page }) => {
+      test.skip(phone(page), 'keyboard shortcut');
+      test.fixme(true, app === 'sf'
+        ? 'PRODUCTION BUG (found by this test): app.js _undoShortcutHandler bails when document.querySelector(\'[aria-modal="true"]\') matches, and Syncfusion keeps aria-modal="true" on its CLOSED editor/quick dialogs, so after any dialog has been opened once Cmd+Z does nothing. NativeCal has no Cmd+Z undo at all.'
+        : 'NativeCal has no Cmd/Ctrl+Z or server-history undo. Needs EventStore wiring like app.js store().');
+      await H.pressDeleteFor(page, app, 'Lunch with Sam');
+      await H.confirmButton(page, app, 'DELETE');
+      await expect.poll(async () => (await H.savedByTitle(page, 'Lunch with Sam')).length).toBe(0);
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+      await expect.poll(async () => (await H.savedByTitle(page, 'Lunch with Sam')).length).toBe(1);
+    });
+
+    test('recurring: "Edit Event" on one occurrence saves an exception row and stamps the series', async ({ page }) => {
+      await H.openEditorFor(page, app, 'Team standup');
+      await H.confirmButton(page, app, 'EDIT EVENT');
+      await editorTitle(page).fill('Standup (late)');
+      await H.saveEditor(page, app);
+      await expect.poll(async () => (await H.savedByTitle(page, 'Standup (late)')).length).toBe(1);
+      const [occ] = await H.savedByTitle(page, 'Standup (late)');
+      const [series] = await H.savedByTitle(page, 'Team standup');
+      expect(series.id).toBe('e1');
+      expect(occ.recurrenceID).toBe('e1');
+      expect(String(series.recurrenceException || '')).toContain('2026');
+      expect(series.recurrencerule).toContain('FREQ=WEEKLY');
+    });
+
+    test('recurring: "Entire series" edit renames the series without creating exceptions', async ({ page }) => {
+      await H.openEditorFor(page, app, 'Team standup');
+      await H.confirmButton(page, app, 'ENTIRE SERIES');
+      await editorTitle(page).fill('Daily sync');
+      await H.saveEditor(page, app);
+      await expect.poll(async () => (await H.savedByTitle(page, 'Daily sync')).length).toBe(1);
+      const rows = await H.savedEvents(page);
+      expect(rows.filter((e) => e.recurrenceID).length).toBe(0);
+      expect(rows.length).toBe(11);
+    });
+
+    test('recurring: deleting one occurrence adds an exception and keeps the series', async ({ page }) => {
+      await H.pressDeleteFor(page, app, 'Team standup');
+      await H.confirmButton(page, app, 'DELETE EVENT');
+      await expect.poll(async () => String((await H.savedByTitle(page, 'Team standup'))[0]?.recurrenceException || '')).not.toBe('');
+      const rows = await H.savedEvents(page);
+      expect(rows.length).toBe(11);
+      expect(rows.find((e) => e.id === 'e1').recurrencerule).toContain('FREQ=WEEKLY');
+    });
+
+    test('recurring: deleting the entire series removes it', async ({ page }) => {
+      await H.pressDeleteFor(page, app, 'Team standup');
+      await H.confirmButton(page, app, 'ENTIRE SERIES');
+      await expect.poll(async () => (await H.savedByTitle(page, 'Team standup')).length).toBe(0);
+      expect((await H.savedEvents(page)).length).toBe(10);
+    });
+
+    test('drag in month view moves a timed event to another day, keeping its time', async ({ page }) => {
+      test.skip(phone(page), 'Syncfusion turns drag off on touch devices; so does NativeCal');
+      const before = (await H.savedByTitle(page, 'Lunch with Sam'))[0];
+      const from = await H.event(page, app, 'Lunch with Sam').boundingBox();
+      const to = await (await H.monthCell(page, app, 16)).boundingBox();
+      await page.mouse.move(from.x + 30, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 60, from.y + from.height / 2 + 4, { steps: 4 });
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+      await page.mouse.up();
+      await expect.poll(async () => new Date((await H.savedByTitle(page, 'Lunch with Sam'))[0].start).getTime())
+        .toBe(new Date(before.start).getTime() + 2 * 86400000);
+    });
+
+    test('drag in week view moves an event later in the day by the dragged distance', async ({ page }) => {
+      test.skip(phone(page), 'drag is off on touch devices');
+      await H.setView(page, app, 'Week');
+      const before = (await H.savedByTitle(page, 'Lunch with Sam'))[0];
+      const box = await H.event(page, app, 'Lunch with Sam').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + 20, { steps: 3 });
+      await page.mouse.move(box.x + box.width / 2, box.y + 12 + 96, { steps: 10 });
+      await page.mouse.up();
+      await expect.poll(async () => new Date((await H.savedByTitle(page, 'Lunch with Sam'))[0].start).getTime())
+        .toBe(new Date(before.start).getTime() + 2 * 3600000);
+      const after = (await H.savedByTitle(page, 'Lunch with Sam'))[0];
+      expect(new Date(after.end).getTime() - new Date(after.start).getTime()).toBe(3600000);
+    });
+
+    test('resize in week view lengthens an event by the dragged distance', async ({ page }) => {
+      test.skip(phone(page), 'resize is off on touch devices');
+      await H.setView(page, app, 'Week');
+      const before = (await H.savedByTitle(page, 'Lunch with Sam'))[0];
+      const ev = H.event(page, app, 'Lunch with Sam');
+      await ev.hover();
+      const handle = ev.locator(app === 'sf' ? '.e-event-resize.e-bottom-handler' : '.nc-resize');
+      const hb = await handle.boundingBox();
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 + 10, { steps: 3 });
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 + 48, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(async () => {
+        const e = (await H.savedByTitle(page, 'Lunch with Sam'))[0];
+        return new Date(e.end).getTime() - new Date(e.start).getTime();
+      }).toBe(2 * 3600000);
+      const after = (await H.savedByTitle(page, 'Lunch with Sam'))[0];
+      expect(new Date(after.start).getTime()).toBe(new Date(before.start).getTime());
+    });
+
+    test('drag-moving one occurrence of a repeating event moves just that occurrence', async ({ page }) => {
+      test.skip(phone(page), 'drag is off on touch devices');
+      test.fixme(app === 'nc', 'NativeCal does not drag or resize repeating events (startDrag returns for occ.recurring); Syncfusion offers Edit Event / Entire Series and writes an exception row.');
+      // The third standup on screen is Fri Oct 9; moving it to Sat Oct 10 skips no later occurrence
+      // (Syncfusion refuses a move that jumps over the next one).
+      const from = await page.locator(H.eventSel(app), { hasText: 'Team standup' }).nth(2).boundingBox();
+      const to = await (await H.monthCell(page, app, 10)).boundingBox();
+      await page.mouse.move(from.x + 30, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 60, from.y + from.height / 2 + 4, { steps: 4 });
+      await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 12 });
+      await page.mouse.up();
+      // Syncfusion moves just that occurrence without asking (it shows the broken-repeat icon).
+      await expect.poll(async () => (await H.savedEvents(page)).filter((e) => e.recurrenceID).length).toBe(1);
+      const [moved] = (await H.savedEvents(page)).filter((e) => e.recurrenceID);
+      expect(new Date(moved.start).getTime()).toBe(await at(page, 10, 9));
+    });
+
+    test('opening the page with ?view=week&date=... lands on that week (shareable "current view" links)', async ({ page }) => {
+      test.skip(phone(page), 'phones fold the view/date into a shorter title');
+      test.fixme(app === 'nc', 'NativeCal ignores ?v= / ?d= (Syncfusion app.js reads them; the Share panel hands them out as "Current view" links).');
+      await page.goto(`${H.APPS[app].path}?v=week&d=2026-11-03`);
+      await H.settled(page, app).catch(() => {});
+      const title = await page.locator(app === 'sf' ? '.e-toolbar-item.e-date-range' : '[data-testid="current-date-range"]').innerText();
+      expect(title).toMatch(/Nov(ember)? 0?[12] ?- ?0?[78], 2026/);
+    });
+
+    test('settings: 24-hour time shows in the grid (saved setting)', async ({ page }) => {
+      await page.evaluate(() => localStorage.setItem('pastecal_global_settings', JSON.stringify({
+        firstDayOfWeek: '1', timeFormat: '24', defaultView: 'Month', customViewDuration: 3, customViewUnit: 'Months',
+        startHour: '05:00', darkMode: 'light', dateFormat: 'auto' })));
+      await page.reload();
+      await H.settled(page, app);
+      await expect(H.event(page, app, 'Team standup')).toContainText(/09:00(?! ?[AP]M)/);
+      // Monday first: the first weekday header is Monday
+      const first = await page.locator(app === 'sf' ? '.e-month-view .e-header-cells' : '.nc-weekday').first().innerText();
+      expect(first.trim()).toMatch(/^Mon/);
+    });
+
+    test('the homepage draft keeps its events but offers a fresh URL name', async ({ page }) => {
+      test.fixme(app === 'nc', 'NativeCal keeps the draft\'s stored id as the URL suggestion (app.js loadLocalStorage in the main app deliberately re-randomizes it, commit b3bd9eb).');
+      const shown = await page.locator('#slug').locator('visible=true').first().inputValue();
+      expect(shown).not.toBe('parity01');
+    });
+  });
+}
