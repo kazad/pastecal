@@ -36,10 +36,17 @@ for (const app of ['sf', 'nc']) {
     const editorTitle = (page) => H.editorDialog(page, app).locator(app === 'sf' ? 'input[name="Subject"]' : '[data-testid="editor-title"]');
 
     test('quick-add on a month day saves an all-day event: local midnight start, exclusive end', async ({ page }) => {
-      if (phone(page)) await press(page, await H.monthCell(page, app, 24));
-      else await press(page, await H.monthCell(page, app, 24));
-      await titleBox(page).fill('Parity trip');
-      await quickSave(page).click();
+      await press(page, await H.monthCell(page, app, 24));
+      if (app === 'sf' && phone(page)) {
+        // Syncfusion on a phone: the first tap only selects the day and shows "+ New Event";
+        // that button opens the full editor (no quick popup). NativeCal opens its quick popup at once.
+        await page.getByText('New Event', { exact: false }).locator('visible=true').first().tap();
+        await editorTitle(page).fill('Parity trip');
+        await H.saveEditor(page, app);
+      } else {
+        await titleBox(page).fill('Parity trip');
+        await quickSave(page).click();
+      }
       await expect.poll(async () => (await H.savedByTitle(page, 'Parity trip')).length).toBe(1);
       const [e] = await H.savedByTitle(page, 'Parity trip');
       expect(e.isAllDay).toBe(true);
@@ -109,7 +116,6 @@ for (const app of ['sf', 'nc']) {
     });
 
     test('delete then press Undo in the toast brings the event back', async ({ page }) => {
-      test.fixme(app === 'nc', 'NativeCal (default look) shows no Undo after a delete; only ?ux=2 has a snackbar. Syncfusion app.js offerUndo() toasts "Deleted ... Undo".');
       await H.pressDeleteFor(page, app, 'Lunch with Sam');
       await H.confirmButton(page, app, 'DELETE');
       await expect.poll(async () => (await H.savedByTitle(page, 'Lunch with Sam')).length).toBe(0);
@@ -241,7 +247,6 @@ for (const app of ['sf', 'nc']) {
 
     test('opening the page with ?view=week&date=... lands on that week (shareable "current view" links)', async ({ page }) => {
       test.skip(phone(page), 'phones fold the view/date into a shorter title');
-      test.fixme(app === 'nc', 'NativeCal ignores ?v= / ?d= (Syncfusion app.js reads them; the Share panel hands them out as "Current view" links).');
       await page.goto(`${H.APPS[app].path}?v=week&d=2026-11-03`);
       await H.settled(page, app).catch(() => {});
       const title = await page.locator(app === 'sf' ? '.e-toolbar-item.e-date-range' : '[data-testid="current-date-range"]').innerText();
@@ -260,9 +265,55 @@ for (const app of ['sf', 'nc']) {
       expect(first.trim()).toMatch(/^Mon/);
     });
 
+    test('"+N more" lists the day\'s events in a popup and each opens its quick-info', async ({ page }) => {
+      const more = page.locator(app === 'sf' ? '.e-month-view .e-more-indicator' : '[data-testid="more-events"]').first();
+      await press(page, more);
+      const pop = page.locator(app === 'sf' ? '.e-more-popup-wrapper.e-popup-open' : '[data-testid="more-popup"]');
+      await expect(pop).toBeVisible();
+      await expect(pop).toContainText('Dentist');
+      await press(page, pop.getByText('Dentist').first());
+      await expect(H.quickPopup(page, app)).toContainText('Dentist');
+    });
+
+    test('the personal default view setting decides the opening view', async ({ page }) => {
+      test.skip(phone(page), 'phones fold the view into a shorter title');
+      await page.evaluate(() => localStorage.setItem('pastecal_global_settings', JSON.stringify({
+        firstDayOfWeek: '0', timeFormat: '12', defaultView: 'Week', customViewDuration: 3, customViewUnit: 'Months',
+        startHour: '05:00', darkMode: 'light', dateFormat: 'auto' })));
+      await page.reload();
+      await H.settled(page, app);
+      // Week of Oct 11 - 17 (a month would read "October 2026")
+      await expect(page.locator(app === 'sf' ? '.e-toolbar-item.e-date-range' : '[data-testid="current-date-range"]'))
+        .toContainText(/October 11 - 17, 2026/);
+    });
+
+    test('a corrupt saved draft or settings blob does not stop the calendar opening', async ({ page, browser }) => {
+      const ctx = await browser.newContext({ baseURL: page.url().split('/').slice(0, 3).join('/') });
+      const p = await ctx.newPage();
+      await p.addInitScript(() => {
+        try { localStorage.setItem('calendar', '{not json'); localStorage.setItem('pastecal_global_settings', '[1,'); localStorage.setItem('pastecal_welcome_seen', '1'); } catch (e) { /* blocked */ }
+      });
+      await p.goto(H.APPS[app].path);
+      await expect(p.locator(app === 'sf' ? '.e-schedule .e-work-cells' : '.nc-cell').first()).toBeVisible({ timeout: 15000 });
+      await ctx.close();
+    });
+
+    test('claiming a taken URL name explains it and offers free alternatives', async ({ page }) => {
+      // The existence check is stubbed so this never reads or writes the shared database:
+      // only "taken-name" is taken, anything else is free (and would be created, so never claim one).
+      await page.evaluate(() => {
+        CalendarDataService.checkExists = (slug, taken, free) => (slug === 'taken-name' ? taken() : free());
+      });
+      await page.locator('#slug, input[aria-label="Custom URL slug"]').locator('visible=true').first().fill('taken-name');
+      await page.locator('button:has-text("Claim")').locator('visible=true').first().click();
+      await expect(page.locator('[data-testid="slug-taken"]')).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('[data-testid="slug-taken"]')).toContainText('is taken');
+      await expect(page.locator('[data-testid="slug-taken"] .pc-slug-taken-option').first()).toBeVisible();
+      expect((await H.savedEvents(page)).length).toBe(11);   // nothing was claimed or lost
+    });
+
     test('the homepage draft keeps its events but offers a fresh URL name', async ({ page }) => {
-      test.fixme(app === 'nc', 'NativeCal keeps the draft\'s stored id as the URL suggestion (app.js loadLocalStorage in the main app deliberately re-randomizes it, commit b3bd9eb).');
-      const shown = await page.locator('#slug').locator('visible=true').first().inputValue();
+      const shown = await page.locator('#slug, input[aria-label="Custom URL slug"]').locator('visible=true').first().inputValue();
       expect(shown).not.toBe('parity01');
     });
   });

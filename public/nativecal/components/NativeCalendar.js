@@ -155,6 +155,7 @@ const NativeCalendar = (() => {
                 showEarlyHours: false,
                 viewMenu: false,
                 selectedCell: null,
+                morePop: null,   // { day, items, x, y } -- the "+N more" popup of a month cell
                 drag: null,
                 isPhone: typeof window !== 'undefined' && window.innerWidth < 768,
                 v2: typeof NcUx !== 'undefined' && NcUx.v2(),
@@ -283,7 +284,7 @@ const NativeCalendar = (() => {
             this._onUp = (e) => this.onDragEnd(e);
             window.addEventListener('mousemove', this._onMove);
             window.addEventListener('mouseup', this._onUp);
-            this._onDocClick = (e) => { if (this.pickerOpen && !e.target.closest('.nc-picker, .nc-title')) this.pickerOpen = false; };
+            this._onDocClick = (e) => { if (this.morePop && !e.target.closest('.nc-more-pop')) this.morePop = null; if (this.pickerOpen && !e.target.closest('.nc-picker, .nc-title')) this.pickerOpen = false; };
             document.addEventListener('mousedown', this._onDocClick);
             this.$nextTick(() => this.scrollToWorkHours());
         },
@@ -304,6 +305,20 @@ const NativeCalendar = (() => {
                 else if (this.view === 'Month') this.date = new Date(d.getFullYear(), d.getMonth() + dir, Math.min(d.getDate(), 28));
                 else if (this.view === '3 Months') this.date = new Date(d.getFullYear(), d.getMonth() + 3 * dir, 1);
                 else if (this.view === 'Year') this.date = new Date(d.getFullYear() + dir, d.getMonth(), 1);
+            },
+            // "+N more": a popup listing that day's events, as Syncfusion does (it stays on the month).
+            openMore(day, jsEvent) {
+                const items = occurrencesBetween(this.events, day, addDays(day, 1));
+                const r = jsEvent.currentTarget.getBoundingClientRect();
+                const w = 190;
+                this.morePop = { day, items, w, x: Math.max(8, Math.min(r.left - 4, window.innerWidth - w - 8)),
+                    y: Math.max(8, Math.min(r.top - 40, window.innerHeight - 60 - items.length * 24)) };
+            },
+            clickMoreItem(occ, jsEvent) { this.morePop = null; this.clickEvent(occ, jsEvent); },
+            // Open on a view and/or date (the opening view setting and ?v= / ?d= links).
+            goTo(view, date) {
+                if (date) this.date = startOfDay(date);
+                if (view && VIEWS.includes(view)) this.setView(view);
             },
             goToday() { this.date = startOfDay(new Date()); this.pickerOpen = false; },
             togglePicker() { this.pickerOpen = !this.pickerOpen; this.pickerYear = this.date.getFullYear(); },
@@ -508,7 +523,7 @@ const NativeCalendar = (() => {
           :class="{ out: !w.inMonth(d), weekend: isWeekend(d), selected: selectedCell === 'd' + d.getTime() }"
           @click="clickCell(d, $event)" @dblclick="clickCell(d, $event, undefined, true)">
           <span class="nc-date" :class="{ today: isToday(d), first: d.getDate() === 1 }" @click.stop="openDay(d)">{{ dayLabel(d) }}</span>
-          <button v-if="w.hidden[c]" class="nc-more" data-testid="more-events" @click.stop="openDay(d)">+{{ w.hidden[c] }}<span class="nc-more-word"> more</span></button>
+          <button v-if="w.hidden[c]" class="nc-more" data-testid="more-events" @click.stop="openMore(d, $event)">+{{ w.hidden[c] }}<span class="nc-more-word"> more</span></button>
         </div>
         <div v-for="b in w.bars" :key="b.occ.key + w.key" class="nc-bar" :style="barStyle(b)"
           :class="{ long: b.occ.allDay || isMultiDayTimed(b.occ), tint: isTint(b), 'clip-l': b.clippedLeft, 'clip-r': b.clippedRight }"
@@ -526,6 +541,14 @@ const NativeCalendar = (() => {
         </div>
       </div>
     </div>
+  </div>
+
+  <div v-if="morePop" class="nc-more-pop" data-testid="more-popup" :style="{ left: morePop.x + 'px', top: morePop.y + 'px', width: morePop.w + 'px' }">
+    <div class="nc-more-head"><button class="nc-more-day" :class="{ today: isToday(morePop.day) }" @click="openDay(morePop.day); morePop = null">
+      <span>{{ weekdayName(morePop.day.getDay(), true) }}</span><b>{{ morePop.day.getDate() }}</b></button>
+      <button class="nc-icon-btn" aria-label="Close" data-testid="more-close" @click="morePop = null"><nc-icon name="x" :size="16"></nc-icon></button></div>
+    <button v-for="o in morePop.items" :key="o.key" class="nc-more-item" :style="{ background: color(o.type) }"
+      :data-testid="'more-' + o.event.id" @click="clickMoreItem(o, $event)">{{ o.title }}</button>
   </div>
 
   <!-- Week & Day -->

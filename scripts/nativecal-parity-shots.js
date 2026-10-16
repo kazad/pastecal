@@ -58,6 +58,9 @@ const SCREENS = {
     await H.confirmButton(p, a, a === 'sf' ? 'Edit Following Events|Edit Series|Entire Series' : 'ENTIRE SERIES'); await wait(p, 800);
   },
   'delete-confirm': async (p, a) => { await H.pressDeleteFor(p, a, 'Lunch with Sam'); await wait(p, 600); },
+  'delete-undo-toast': async (p, a) => {
+    await H.pressDeleteFor(p, a, 'Lunch with Sam'); await H.confirmButton(p, a, 'DELETE'); await wait(p, 800);
+  },
   'delete-recurring-prompt': async (p, a) => { await H.pressDeleteFor(p, a, 'Team standup'); await wait(p, 600); },
   'more-popup': async (p, a) => {
     const next = a === 'sf' ? p.locator('.e-month-view .e-more-indicator').first() : p.locator('[data-testid="more-events"]').first();

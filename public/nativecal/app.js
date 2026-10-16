@@ -145,6 +145,7 @@ const CalendarVueApp = {
 
             // Creation flow
             showClaimDialog: false,
+            slugTaken: null,   // { slug, options: [free alternatives] } after a claim hits a taken name
             userHasEditedSlug: false,
 
             // Mobile Menu
@@ -292,6 +293,41 @@ const CalendarVueApp = {
             this.showToast('Saving paused — reload the page to continue', 'error');
             try { if (window.Analytics) Analytics.jsError('sync_paused', `${writes} writes in a minute`, 'sync'); } catch (e) { /* never rethrow */ }
         };
+
+        // Same save-safety nets as the main app. An event the write path had to drop, or a
+        // write that did not commit, is said out loud instead of left looking saved.
+        CalendarDataService.onIncompleteEvents = (dropped) => {
+            const named = dropped.map(e => e && e.title).filter(Boolean);
+            const what = named.length === 1 ? `"${named[0]}"`
+                : `${dropped.length} event${dropped.length === 1 ? '' : 's'}`;
+            this.showToast(`${what} needs a start and end time — not saved`, 'error');
+        };
+        CalendarDataService.onSyncFailed = () => {
+            this.showToast('Could not save — check your connection', 'error');
+        };
+        // Send any pending debounced write before the page goes away (navigation, close, or a
+        // backgrounded mobile tab, where the process is most likely to be killed first).
+        window.addEventListener('pagehide', () => CalendarDataService.flush());
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') CalendarDataService.flush();
+        });
+        // 'auto' theme follows the OS while the page is open.
+        if (window.matchMedia) {
+            const mql = window.matchMedia('(prefers-color-scheme: dark)');
+            const onSystemThemeChange = () => { if (this.globalSettings.darkMode === 'auto') this.applyTheme(); };
+            mql.addEventListener ? mql.addEventListener('change', onSystemThemeChange) : mql.addListener(onSystemThemeChange);
+        }
+        // Escape closes the open header panel / claim dialog, as in the main app.
+        this._onPanelEscape = (e) => {
+            if (e.key !== 'Escape') return;
+            if (this.showClaimDialog) { this.showClaimDialog = false; return; }
+            if (this.confirmDialog || this.showEditor || this.showPopover || this.showQuickCreate) return;   // those close first (_onKeydown)
+            if (this.showSettings) { this.showSettings = false; return; }
+            if (this.showSearch) { this.showSearch = false; return; }
+            if (this.showShare) { this.showShare = false; return; }
+            if (this.showHelp) { this.showHelp = false; }
+        };
+        window.addEventListener('keydown', this._onPanelEscape);
 
         // Initialize recents
         this.recentManager = new RecentCalendars();
@@ -631,8 +667,37 @@ const CalendarVueApp = {
         // ============================================================
 
         // Apply default view to schedule (if no URL override)
+        // The grid's view names are Day, Week, Month, 3 Months, Year, Agenda. A custom
+        // duration/unit (Settings) is not drawn yet, so any custom view opens as 3 Months.
+        nativeViewName(name) {
+            if (['Day', 'Week', 'Month', 'Year', 'Agenda'].includes(name)) return name;
+            // Exact names only, as in the main app: an unknown value (the lowercase 'week' a fresh
+            // homepage calendar stores) leaves the grid on its opening view.
+            return /^\d+ (Month|Week)s?$/.test(String(name)) ? '3 Months' : null;
+        },
+
+        // ?v= / ?view= and ?d= / ?date= (the "Current view" links the Share panel hands out).
+        // Returns true when the URL chose a view.
+        applyUrlView() {
+            const cal = this.$refs.cal;
+            const q = new URLSearchParams(window.location.search);
+            const v = (q.get('v') || q.get('view') || '').toLowerCase();
+            const names = { d: 'Day', day: 'Day', w: 'Week', week: 'Week', m: 'Month', month: 'Month', q: '3 Months', quarter: '3 Months',
+                c: '3 Months', custom: '3 Months', '12w': '3 Months', '12weeks': '3 Months', y: 'Year', year: 'Year', a: 'Agenda', agenda: 'Agenda' };
+            let d = null;
+            try { d = Utils.parseDate(q.get('d') || q.get('date')); } catch (e) { d = null; }
+            if (!cal || (!names[v] && !d)) return false;
+            cal.goTo(names[v], d);
+            return !!names[v];
+        },
+
         applyDefaultView() {
-             console.log('[applyDefaultView] NativeCal: Stubbed');
+            const cal = this.$refs.cal;
+            if (!cal) return;
+            if (this.applyUrlView()) return;
+            if (/[?&](view|v)=/.test(window.location.search)) return;
+            cal.goTo(this.nativeViewName(this.getActualViewName(
+                this.calendar?.options?.defaultView || this.globalSettings.defaultView || 'Month')));
         },
 
         // Apply theme based on user preference and system settings
@@ -735,10 +800,19 @@ const CalendarVueApp = {
         },
 
         loadLocalStorage() {
-            var c = JSON.parse(localStorage.getItem("calendar"));
-            if (c) {
+            var c = null;
+            try {
+                c = JSON.parse(localStorage.getItem("calendar"));
+            } catch (e) {
+                // Blocked or corrupt storage must not stop the calendar opening (main app, 656f1b6).
+                console.warn('Ignoring unreadable saved draft:', e && e.message);
+            }
+            if (c && typeof c === 'object' && !Array.isArray(c)) {
                 // Load ALL draft data from localStorage (ID, title, events, settings, colors, notes, etc.)
                 this.calendar.import(c);
+                // Keep the draft's events and settings but not its URL name: a name typed on an
+                // earlier visit (maybe taken, maybe abandoned) should not come back as the suggestion.
+                this.calendar.id = Utils.randomID(8);
                 // Re-initialize local settings to load custom colors and labels
                 this.initializeLocalSettings();
             } else {
@@ -751,7 +825,7 @@ const CalendarVueApp = {
             // Only save to localStorage when on homepage
             // Named calendars should never overwrite homepage data
             if (this.isHomepageCalendar) {
-                localStorage.setItem("calendar", JSON.stringify(this.calendar));
+                try { localStorage.setItem("calendar", JSON.stringify(this.calendar)); } catch (e) { /* blocked or full */ }
             }
         },
 
@@ -938,7 +1012,8 @@ const CalendarVueApp = {
             const before = this.calendar.events;
             this._declareShrink(before, next);
             this.calendar.setEvents(next);
-            if (!this.ux2 || !undoText) return;
+            // Deletes can be taken back in both looks (the main app toasts "Deleted ... Undo"); a move only in v2.
+            if (!undoText || (!this.ux2 && !/^Deleted/.test(undoText))) return;
             const snap = (list) => new Map(list.filter(e => e && e.id).map(e => [e.id, JSON.stringify(e)]));
             const was = snap(before), now = snap(next);
             const touched = [...new Set([...was.keys(), ...now.keys()])].filter(id => was.get(id) !== now.get(id));
@@ -1142,32 +1217,17 @@ const CalendarVueApp = {
         // REGION: Calendar CRUD Operations
         // ============================================================
 
-        create() {
-            // If user hasn't manually edited the slug, show intervention dialog
-            if (!this.userHasEditedSlug) {
-                this.showClaimDialog = true;
-                // Focus input in dialog on next tick
-                this.$nextTick(() => {
-                    if (this.$refs.claimInput) {
-                        this.$refs.claimInput.focus();
-                        this.$refs.claimInput.select();
-                    }
-                });
-                return;
-            }
-
-            this.confirmClaim();
-        },
-
         confirmClaim() {
             if (this.calendar.id) {
                 // Proceed with creation
-                this._performCreate();
+                this.create();
                 this.showClaimDialog = false;
             }
         },
 
-        _performCreate() {
+        // Claim goes straight through, as in the main app (the "Name your calendar" interstitial
+        // was dropped there); a taken name is explained inline with free alternatives.
+        create() {
             let slug = this.calendar.id;
             if (!slug) {
                 slug = Utils.randomID(8);
@@ -1180,8 +1240,7 @@ const CalendarVueApp = {
 
             // check for existing
             CalendarDataService.checkExists(slug, () => {
-                // Revert to alert for this validation as per user request
-                alert("This URL is already taken. Please choose another.");
+                this.offerSlugAlternatives(slug);
             }, () => {
                 // does not exist, proceed
                 this.isLoading = true;
@@ -1191,7 +1250,7 @@ const CalendarVueApp = {
                     // Record in recents here rather than relying on the post-redirect
                     // load to do it, so a calendar you just made is always in the list.
                     // Flagged `mine` so it's stored durably and never evicted by the
-                    // recents cap — this list is the only way back without a login.
+                    // recents cap -- this list is the only way back without a login.
                     this.recentManager.add(slug, this.calendar.title, true);
                     this.recentCalendars = this.recentManager.getAll();
                     this.showToast('Calendar created!', 'success');
@@ -1202,6 +1261,33 @@ const CalendarVueApp = {
 
         handleSlugInput() {
             this.userHasEditedSlug = true;
+            this.slugTaken = null;
+        },
+
+        // Show "taken" and up to 3 alternatives that are actually free. The message is up
+        // at once; the options fill in when the (parallel) existence checks come back.
+        offerSlugAlternatives(slug) {
+            this.slugTaken = { slug, options: [] };
+            const candidates = SlugManager.suggestSlugs(slug);
+            const free = new Array(candidates.length).fill(false);
+            let pending = candidates.length;
+            const settle = () => {
+                if (--pending > 0) return;
+                // Only if it is still the same name: the user may have typed on or dismissed it.
+                if (!this.slugTaken || this.slugTaken.slug !== slug) return;
+                this.slugTaken.options = candidates.filter((_, i) => free[i]).slice(0, 3);
+            };
+            if (!pending) return;
+            candidates.forEach((c, i) => {
+                CalendarDataService.checkExists(c, settle, () => { free[i] = true; settle(); });
+            });
+        },
+
+        pickSlugAlternative(slug) {
+            this.calendar.id = slug;
+            this.userHasEditedSlug = true;
+            this.slugTaken = null;
+            this.create();
         },
 
         randomizeId() {
@@ -1284,11 +1370,16 @@ const CalendarVueApp = {
         },
 
         updateCurrentViewURL() {
-            // TODO: when implementing properly, route through SlugManager.getViewerBaseURL(this.calendar, this.isReadOnly)
-            // and append ?date=...&view=... params — see public/app.js updateCurrentViewURL.
-            // Do NOT interpolate this.calendar.id directly; that leaks the edit id in read-only mode.
-            console.log('[updateCurrentViewURL] NativeCal: Stubbed');
-            this.currentViewURL = window.location.href; // Fallback
+            const cal = this.$refs.cal;
+            if (!cal) { this.currentViewURL = window.location.href; return; }
+            const d = cal.date;
+            const currentDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const viewParam = cal.view === '3 Months' ? 'custom&dur=3&unit=months' : cal.view.toLowerCase();
+            // Through SlugManager so a read-only visitor never gets the edit id in the link.
+            const baseURL = SlugManager.getViewerBaseURL(this.calendar, this.isReadOnly);
+            this.currentViewURL = baseURL
+                ? `${baseURL}?date=${currentDate}&view=${viewParam}`
+                : window.location.href;
         },
 
         // ============================================================
@@ -1309,6 +1400,38 @@ const CalendarVueApp = {
         getReadOnlyICSURL() {
             // Use SlugManager for centralized read-only link operations
             return SlugManager.getReadOnlyICSURL(this.calendar);
+        },
+
+        /** The feed to hand out for subscribing: read-only when there is one, so subscribing never spreads edit access. */
+        getSubscribeICSURL() {
+            return this.getReadOnlyICSURL() || this.getEditableICSURL();
+        },
+
+        /** webcal:// hands the feed to the OS default calendar app (one tap instead of copy-paste). */
+        getWebcalURL() {
+            const url = this.getSubscribeICSURL();
+            if (!url) return null;
+            return url.replace(/^https?:\/\//, 'webcal://');
+        },
+
+        getGoogleSubscribeURL() {
+            const webcal = this.getWebcalURL();
+            if (!webcal) return null;
+            return 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(webcal);
+        },
+
+        getOutlookSubscribeURL() {
+            // Outlook's add-from-web takes the https URL, not the webcal one.
+            const url = this.getSubscribeICSURL();
+            if (!url) return null;
+            return 'https://outlook.live.com/calendar/0/addfromweb?url='
+                + encodeURIComponent(url)
+                + '&name=' + encodeURIComponent(this.calendar.title || 'PasteCal');
+        },
+
+        /** Records which subscribe path was used. */
+        trackSubscribe(method) {
+            try { if (window.Analytics) Analytics.calendarShared(method); } catch (e) { /* observational only */ }
         },
 
         createReadOnlyLink() {
@@ -1628,8 +1751,13 @@ const CalendarVueApp = {
 
         // Global Settings methods (device-specific, stored in localStorage)
         loadGlobalSettings() {
-            const settings = JSON.parse(localStorage.getItem('pastecal_global_settings'));
-            if (settings) {
+            let settings = null;
+            try {
+                settings = JSON.parse(localStorage.getItem('pastecal_global_settings'));
+            } catch (e) {
+                console.warn('Ignoring unreadable saved settings:', e && e.message);
+            }
+            if (settings && typeof settings === 'object' && !Array.isArray(settings)) {
                 this.globalSettings = { ...this.globalSettings, ...settings };
 
                 // Ensure custom view properties exist for backwards compatibility
@@ -1753,13 +1881,13 @@ const CalendarVueApp = {
 
         // settings which are stored in the remote calendar object
         applyGlobalSettingsAfterRemote() {
-             console.log('[applyGlobalSettingsAfterRemote] NativeCal: Stubbed');
+            // The calendar's own default view is known only now.
+            this.applyDefaultView();
         },
 
         applyGlobalSettings() {
-            console.log('[applyGlobalSettings] NativeCal: Settings applied via props');
-            // Syncfusion specific logic removed.
-            // NativeCalendar component reacts to globalSettings prop changes.
+            // Everything else reaches NativeCalendar through props; the opening view does not.
+            this.applyDefaultView();
         },
 
         // Calendar-specific Settings methods (stored in calendar.options)
