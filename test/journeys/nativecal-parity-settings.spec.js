@@ -66,6 +66,46 @@ for (const app of ['sf', 'nc']) {
   });
 }
 
+// The configurable fourth view ("N Weeks" / "N Months") from Settings and from links.
+const viewButton = (page, app, re) => page.locator(app === 'sf' ? '.e-toolbar-item.e-views' : '.nc-views button', { hasText: re });
+const activeView = (page, app, re) => page.locator(app === 'sf' ? '.e-toolbar-item.e-views.e-active-view' : '.nc-views button.on', { hasText: re });
+const SF_CUSTOM_OPEN_BUG = 'PRODUCTION: Syncfusion names the fourth button correctly but does not open on it (the default-view / ?v= activation lands on Week or Day instead).';
+for (const app of ['sf', 'nc']) {
+  test(`${H.APPS[app].label}: a custom view of 2 Weeks names the fourth view button "2 Weeks"`, async ({ page }) => {
+    test.skip(phone(page), 'desktop toolbar');
+    await H.openApp(page, app, { settings: { ...settingsWith('us', '12'), defaultView: 'Custom', customViewDuration: 2, customViewUnit: 'Weeks' } });
+    await expect(viewButton(page, app, /^\s*2 weeks\s*$/i)).toHaveCount(1);
+    await expect(viewButton(page, app, /^\s*3 months\s*$/i)).toHaveCount(0);
+  });
+
+  test(`${H.APPS[app].label}: a custom default view of 2 Weeks opens on it and shows both weeks`, async ({ page }) => {
+    test.skip(phone(page), 'desktop toolbar');
+    test.fixme(app === 'sf', SF_CUSTOM_OPEN_BUG);
+    await H.openApp(page, app, { settings: { ...settingsWith('us', '12'), defaultView: 'Custom', customViewDuration: 2, customViewUnit: 'Weeks' } });
+    await expect(activeView(page, app, /2 weeks/i)).toHaveCount(1);
+    // Oct 11 - 24: the standups of Oct 12, 14, 16, 19, 21 and 23
+    await expect(page.locator(H.eventSel(app), { hasText: 'Team standup' })).toHaveCount(6);
+  });
+
+  test(`${H.APPS[app].label}: ?v=12w opens a 12 Weeks view for this visit`, async ({ page }) => {
+    test.skip(phone(page), 'desktop toolbar');
+    test.fixme(app === 'sf', SF_CUSTOM_OPEN_BUG);
+    await H.openApp(page, app, {});
+    await page.goto(`${H.APPS[app].path}?v=12w`);
+    await H.settled(page, app);
+    await expect(activeView(page, app, /12 weeks/i)).toHaveCount(1);
+  });
+
+  test(`${H.APPS[app].label}: ?v=custom&dur=6&unit=months opens a 6 Months view`, async ({ page }) => {
+    test.skip(phone(page), 'desktop toolbar');
+    test.fixme(app === 'sf', SF_CUSTOM_OPEN_BUG);
+    await H.openApp(page, app, {});
+    await page.goto(`${H.APPS[app].path}?v=custom&dur=6&unit=months`);
+    await H.settled(page, app);
+    await expect(activeView(page, app, /6 months/i)).toHaveCount(1);
+  });
+}
+
 // "+ Add category": a ninth color, saved with the calendar, and a ninth filter dot.
 for (const app of ['sf', 'nc']) {
   test(`${H.APPS[app].label}: + Add category adds a ninth color and label to the calendar`, async ({ page }) => {

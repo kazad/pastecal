@@ -29,7 +29,6 @@ const NativeCalendar = (() => {
     const HOUR_PX = 48;                 // Syncfusion: two 24px slots per hour
     const MONTH_ROW_PX = 100;           // fixed month row height, like Syncfusion
     const BAR_PX = 20, BAR_GAP = 2, DATE_HEADER_PX = 26;
-    const VIEWS = ['Day', 'Week', 'Month', '3 Months', 'Year', 'Agenda'];
     const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -144,11 +143,13 @@ const NativeCalendar = (() => {
             startHour: { type: String, default: '05:00' },
             readOnly: { type: Boolean, default: false },
             initialView: { type: String, default: 'Month' },
+            // The configurable fourth view (Settings: "N Weeks" or "N Months"), 3 Months by default.
+            customView: { type: Object, default: () => ({ duration: 3, unit: 'Months' }) },
         },
         emits: ['update:events', 'event-click', 'event-create', 'view-change', 'range-change', 'occurrence-edit'],
         data() {
             return {
-                view: VIEWS.includes(this.initialView) ? this.initialView : 'Month',
+                view: this.initialView || 'Month',
                 date: startOfDay(new Date()),
                 now: new Date(),
                 pickerOpen: false, pickerYear: new Date().getFullYear(),
@@ -162,6 +163,12 @@ const NativeCalendar = (() => {
             };
         },
         computed: {
+            customN() { const n = parseInt(this.customView && this.customView.duration, 10); return n >= 1 ? n : 3; },
+            customUnit() { return (this.customView && this.customView.unit) === 'Weeks' ? 'Weeks' : 'Months'; },
+            // "3 Months", "12 Weeks", "1 Month": the label is also the view's name.
+            customLabel() { return `${this.customN} ${this.customN === 1 ? this.customUnit.slice(0, -1) : this.customUnit}`; },
+            viewList() { return ['Day', 'Week', 'Month', this.customLabel, 'Year', 'Agenda']; },
+            isCustom() { return this.view === this.customLabel; },
             palette() {
                 return (this.colors && this.colors.length) ? this.colors
                     : ['#3f51b5', '#e3165b', '#ff6652', '#4caf50', '#ff9800', '#03a9f4', '#9e9e9e', '#27282f'];
@@ -177,8 +184,14 @@ const NativeCalendar = (() => {
                     if (s.getMonth() !== e.getMonth()) return `${MONTHS[s.getMonth()]} ${s.getDate()} - ${MONTHS[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`;
                     return `${MONTHS[s.getMonth()]} ${s.getDate()} - ${e.getDate()}, ${e.getFullYear()}`;
                 }
-                if (this.view === '3 Months') {
-                    const e = addMonths(d, 2);
+                if (this.isCustom && this.customUnit === 'Weeks') {
+                    const s = startOfWeek(d, this.first), e = addDays(s, 7 * this.customN - 1);
+                    if (s.getFullYear() !== e.getFullYear()) return `${MONTHS[s.getMonth()]} ${s.getDate()}, ${s.getFullYear()} - ${MONTHS[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`;
+                    return `${MONTHS[s.getMonth()]} ${s.getDate()} - ${MONTHS[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`;
+                }
+                if (this.isCustom) {
+                    const e = addMonths(d, this.customN - 1);
+                    if (this.customN === 1) return `${M} ${d.getFullYear()}`;
                     return e.getFullYear() === d.getFullYear() ? `${M} - ${MONTHS[e.getMonth()]} ${e.getFullYear()}` : `${M} ${d.getFullYear()} - ${MONTHS[e.getMonth()]} ${e.getFullYear()}`;
                 }
                 if (this.view === 'Year') return String(d.getFullYear());
@@ -191,16 +204,18 @@ const NativeCalendar = (() => {
                 if (this.view === 'Week') { const s = startOfWeek(d, this.first); return { start: s.getTime(), end: addDays(s, 7).getTime() }; }
                 if (this.view === 'Agenda') return { start: startOfDay(d).getTime(), end: addDays(startOfDay(d), 7).getTime() };
                 if (this.view === 'Year') return { start: new Date(d.getFullYear(), 0, 1).getTime(), end: new Date(d.getFullYear() + 1, 0, 1).getTime() };
-                const m0 = new Date(d.getFullYear(), d.getMonth(), 1), mEnd = addMonths(m0, this.view === 'Month' ? 1 : 3);
+                if (this.isCustom && this.customUnit === 'Weeks') { const s = startOfWeek(d, this.first); return { start: s.getTime(), end: addDays(s, 7 * this.customN).getTime() }; }
+                const m0 = new Date(d.getFullYear(), d.getMonth(), 1), mEnd = addMonths(m0, this.view === 'Month' ? 1 : this.customN);
                 const s = startOfWeek(m0, this.first);
                 let e = s; while (e < mEnd) e = addDays(e, 7);
                 return { start: s.getTime(), end: e.getTime() };
             },
             // ---- month / 3 months --------------------------------------------------------
             monthWeeks() {
-                if (this.view !== 'Month' && this.view !== '3 Months') return [];
-                const m0 = new Date(this.date.getFullYear(), this.date.getMonth(), 1);
-                const mEnd = addMonths(m0, this.view === 'Month' ? 1 : 3);
+                if (this.view !== 'Month' && !this.isCustom) return [];
+                const byWeeks = this.isCustom && this.customUnit === 'Weeks';
+                const m0 = byWeeks ? startOfWeek(this.date, this.first) : new Date(this.date.getFullYear(), this.date.getMonth(), 1);
+                const mEnd = byWeeks ? addDays(m0, 7 * this.customN) : addMonths(m0, this.view === 'Month' ? 1 : this.customN);
                 const weeks = [];
                 for (let ws = startOfWeek(m0, this.first); ws < mEnd; ws = addDays(ws, 7)) {
                     const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(ws, i));
@@ -288,6 +303,8 @@ const NativeCalendar = (() => {
         watch: {
             view(v) { this.morePop = null; this.$emit('view-change', { view: v, date: this.date }); },
             date() { this.morePop = null; },
+            // Reconfigured in Settings while it is the view on screen: stay on it under its new name.
+            customLabel(now, was) { if (this.view === was) this.view = now; },
             range: { handler(r) { this.$emit('range-change', r); }, immediate: true },
         },
         mounted() {
@@ -320,7 +337,8 @@ const NativeCalendar = (() => {
                 if (this.view === 'Day') this.date = addDays(d, dir);
                 else if (this.view === 'Week' || this.view === 'Agenda') this.date = addDays(d, 7 * dir);
                 else if (this.view === 'Month') this.date = new Date(d.getFullYear(), d.getMonth() + dir, Math.min(d.getDate(), 28));
-                else if (this.view === '3 Months') this.date = new Date(d.getFullYear(), d.getMonth() + 3 * dir, 1);
+                else if (this.isCustom && this.customUnit === 'Weeks') this.date = addDays(d, 7 * this.customN * dir);
+                else if (this.isCustom) this.date = new Date(d.getFullYear(), d.getMonth() + this.customN * dir, 1);
                 else if (this.view === 'Year') this.date = new Date(d.getFullYear() + dir, d.getMonth(), 1);
             },
             // "+N more": a popup listing that day's events, as Syncfusion does (it stays on the month).
@@ -335,7 +353,7 @@ const NativeCalendar = (() => {
             // Open on a view and/or date (the opening view setting and ?v= / ?d= links).
             goTo(view, date) {
                 if (date) this.date = startOfDay(date);
-                if (view && VIEWS.includes(view)) this.setView(view);
+                if (view && this.viewList.includes(view)) this.setView(view);
             },
             goToday() { this.date = startOfDay(new Date()); this.pickerOpen = false; },
             togglePicker() { this.pickerOpen = !this.pickerOpen; this.pickerYear = this.date.getFullYear(); },
@@ -524,18 +542,18 @@ const NativeCalendar = (() => {
       <button class="nc-icon-btn" aria-label="Change view" data-testid="view-menu" @click="viewMenu = !viewMenu">
         <nc-icon name="ellipsis-vertical" :size="20"></nc-icon></button>
       <div v-if="viewMenu" class="nc-view-menu">
-        <button v-for="v in ['Day','Week','Month','3 Months','Year','Agenda']" :key="v" :class="{ on: view === v }"
+        <button v-for="v in viewList" :key="v" :class="{ on: view === v }"
           :data-testid="'view-' + v.replace(' ', '')" @click="setView(v); viewMenu = false">{{ v }}</button>
       </div>
     </div>
     <div class="nc-views" role="tablist">
-      <button v-for="v in ['Day','Week','Month','3 Months','Year','Agenda']" :key="v" role="tab" :aria-selected="view === v"
+      <button v-for="v in viewList" :key="v" role="tab" :aria-selected="view === v"
         :class="{ on: view === v }" :data-testid="'view-' + v.replace(' ', '')" @click="setView(v)">{{ v2 ? v : v.toUpperCase() }}</button>
     </div>
   </div>
 
   <!-- Month & 3 Months -->
-  <div v-if="view === 'Month' || view === '3 Months'" class="nc-month" data-testid="month-view-grid">
+  <div v-if="view === 'Month' || isCustom" class="nc-month" data-testid="month-view-grid">
     <div class="nc-month-head">
       <div v-for="i in weekdayOrder" :key="i" class="nc-weekday"
         :class="{ today: now.getDay() === i && monthWeeks.some(w => w.days.some(d => isToday(d))) }">{{ weekdayName(i, v2 && isPhone) }}</div>

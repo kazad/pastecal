@@ -219,6 +219,7 @@ const CalendarVueApp = {
             showRecentChanges: false,   // the recent-changes dialog
             lastEditedAt: null,         // server ms of the last real edit (/history_meta)
             serverTimeOffset: 0,        // server clock minus ours
+            customViewOverride: null,   // a ?v=q / ?v=12w / ?v=custom link's view, for this visit only
             lastSeenAt: null,     // when this browser last opened THIS calendar (before this visit)
             visibleRange: null,   // { start, end } ms of the dates the grid shows, reported by NativeCalendar
 
@@ -337,6 +338,13 @@ const CalendarVueApp = {
             return this.undoEntries.filter(e => e.savedAt > this.lastSeenAt).length;
         },
 
+        // The configurable fourth view: the calendar's setting, else yours, else 3 Months.
+        customViewSpec() {
+            if (this.customViewOverride) return this.customViewOverride;
+            const duration = this.calendar?.options?.customViewDuration || this.globalSettings.customViewDuration || 3;
+            const unit = this.calendar?.options?.customViewUnit || this.globalSettings.customViewUnit || 'Months';
+            return this.validateCustomView(duration, unit) ? { duration, unit } : { duration: 3, unit: 'Months' };
+        },
         // "N events are hidden" banner (issue #41): the color filter outlives the search panel,
         // so whenever any color is off the grid says so, where the user is already looking.
         isColorFilterActive() {
@@ -925,7 +933,7 @@ const CalendarVueApp = {
             if (['Day', 'Week', 'Month', 'Year', 'Agenda'].includes(name)) return name;
             // Exact names only, as in the main app: an unknown value (the lowercase 'week' a fresh
             // homepage calendar stores) leaves the grid on its opening view.
-            return /^\d+ (Month|Week)s?$/.test(String(name)) ? '3 Months' : null;
+            return /^\d+ (Month|Week)s?$/.test(String(name)) ? String(name) : null;
         },
 
         // ?v= / ?view= and ?d= / ?date= (the "Current view" links the Share panel hands out).
@@ -934,13 +942,28 @@ const CalendarVueApp = {
             const cal = this.$refs.cal;
             const q = new URLSearchParams(window.location.search);
             const v = (q.get('v') || q.get('view') || '').toLowerCase();
-            const names = { d: 'Day', day: 'Day', w: 'Week', week: 'Week', m: 'Month', month: 'Month', q: '3 Months', quarter: '3 Months',
-                c: '3 Months', custom: '3 Months', '12w': '3 Months', '12weeks': '3 Months', y: 'Year', year: 'Year', a: 'Agenda', agenda: 'Agenda' };
+            const names = { d: 'Day', day: 'Day', w: 'Week', week: 'Week', m: 'Month', month: 'Month', y: 'Year', year: 'Year', a: 'Agenda', agenda: 'Agenda' };
+            let view = names[v] || null;
+            // The configurable view: ?v=q (3 Months), ?v=12w (12 Weeks) or ?v=custom&dur=6&unit=months, for this visit only.
+            let custom = null;
+            if (v === 'q' || v === 'quarter') custom = { duration: 3, unit: 'Months' };
+            else if (v === '12w' || v === '12weeks') custom = { duration: 12, unit: 'Weeks' };
+            else if (v === 'c' || v === 'custom') {
+                const dur = parseInt(q.get('dur') || q.get('duration'), 10);
+                const unitRaw = q.get('unit') || '';
+                const unit = unitRaw ? unitRaw.charAt(0).toUpperCase() + unitRaw.slice(1).toLowerCase() : '';
+                custom = dur && unit && this.validateCustomView(dur, unit) ? { duration: dur, unit } : this.customViewSpec;
+            }
+            if (custom) {
+                this.customViewOverride = custom;
+                view = `${custom.duration} ${custom.duration === 1 ? custom.unit.slice(0, -1) : custom.unit}`;
+            }
             let d = null;
             try { d = Utils.parseDate(q.get('d') || q.get('date')); } catch (e) { d = null; }
-            if (!cal || (!names[v] && !d)) return false;
-            cal.goTo(names[v], d);
-            return !!names[v];
+            if (!cal || (!view && !d)) return false;
+            // The custom view's name changes with its configuration: let the grid see the new one first.
+            this.$nextTick(() => cal.goTo(view, d));
+            return !!view;
         },
 
         applyDefaultView() {
@@ -1698,7 +1721,8 @@ const CalendarVueApp = {
             if (!cal) { this.currentViewURL = window.location.href; return; }
             const d = cal.date;
             const currentDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-            const viewParam = cal.view === '3 Months' ? 'custom&dur=3&unit=months' : cal.view.toLowerCase();
+            const customMatch = cal.view.match(/^(\d+)\s+(Week|Month)s?$/);
+            const viewParam = customMatch ? `custom&dur=${customMatch[1]}&unit=${customMatch[2].toLowerCase()}s` : cal.view.toLowerCase();
             // Through SlugManager so a read-only visitor never gets the edit id in the link.
             const baseURL = SlugManager.getViewerBaseURL(this.calendar, this.isReadOnly);
             this.currentViewURL = baseURL
