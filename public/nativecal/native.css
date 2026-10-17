@@ -554,3 +554,17 @@ html[data-ux="2"] .ne-dt .ne-datebox, html[data-ux="2"] .ne-dt .ne-timetext { wi
 .ne-radio input[type=radio] { width: 18px; height: 18px; accent-color: var(--nc-today); margin: 0; }
 .ne-radio select, .ne-monthon .ne-select select { border: 0; border-bottom: 1px solid #9e9e9e; background: transparent; color: var(--nc-text); font: 14px Roboto, sans-serif; padding: 4px 2px; }
 .ne-radio .ne-num { width: 60px; border: 0; border-bottom: 1px solid #9e9e9e; background: transparent; color: var(--nc-text); font: 14px Roboto, sans-serif; padding: 4px 0; }
+
+/* ---- Syncfusion look-alike polish (default look only; ux=2 keeps its own) -------------------
+   Measured against the Syncfusion app at 1280x800 (see docs/nativecal-parity.md). */
+html:not([data-ux="2"]) .nc-title { font-size: 14px; padding: 3px 8px; }
+html:not([data-ux="2"]) .nc-weekday { padding: 5px 4px 5px; line-height: 19px; }
+html:not([data-ux="2"]) .nc-bar { border-radius: 6px; font-size: 13px; }
+html:not([data-ux="2"]) .nc-phone .nc-bar { border-radius: 8px; }
+html:not([data-ux="2"]) .nc-now-dotted { border-top-color: rgba(0,0,0,.3); }
+/* the continuation arrows of a multi-day event (Syncfusion draws « and » at the clipped ends) */
+.nc-clip { flex: none; font-weight: 700; font-size: 13px; line-height: 1; opacity: .95; }
+/* Dark: Syncfusion's Material-dark greys -- cells #303030, weekends and other months #424242, toolbar #212121 */
+html:not([data-ux="2"])[data-theme="dark"] { --nc-weekend: #424242; --nc-toolbar: #212121; --nc-line: #373737; }
+html:not([data-ux="2"])[data-theme="dark"] .nc { background: #303030; }
+html:not([data-ux="2"])[data-theme="dark"] .nc-now-dotted { border-top-color: #666; }

@@ -571,14 +571,16 @@ const NativeCalendar = (() => {
           :data-testid="'event-' + b.occ.event.id" :title="b.occ.title"
           @mousedown="startDrag($event, b.occ, 'month')" @click.stop="clickEvent(b.occ, $event)">
           <template v-if="b.occ.allDay || isMultiDayTimed(b.occ)">
+            <span v-if="b.clippedLeft" class="nc-clip" aria-hidden="true">&laquo;</span>
             <span v-if="!b.occ.allDay && !b.clippedLeft" class="nc-bar-time">{{ time(b.occ.start) }}</span>
             <span class="nc-bar-title center">{{ b.occ.title }}</span>
             <span v-if="!b.occ.allDay && !b.clippedRight" class="nc-bar-time">{{ time(b.occ.end) }}</span>
+            <span v-if="b.clippedRight" class="nc-clip" aria-hidden="true">&raquo;</span>
           </template>
           <template v-else>
             <span class="nc-bar-time">{{ time(b.occ.start) }}</span><span class="nc-bar-title">{{ b.occ.title }}</span>
           </template>
-          <nc-icon v-if="b.occ.recurring" class="nc-recur" name="repeat" :size="11" :stroke-width="2.5"></nc-icon>
+          <nc-icon v-if="b.occ.recurring" class="nc-recur" name="refresh-cw" :size="11" :stroke-width="2.5"></nc-icon>
         </div>
       </div>
     </div>
@@ -631,7 +633,7 @@ const NativeCalendar = (() => {
             <div v-for="it in gridLayout.timed[i]" :key="it.occ.key" class="nc-timed" :style="timedStyle(it)"
               :data-testid="'event-' + it.occ.event.id"
               @mousedown="startDrag($event, it.occ, 'move', { top0: it.top, top: it.top, height: it.height })" @click.stop="clickEvent(it.occ, $event)">
-              <div class="nc-timed-title">{{ it.occ.title }} <nc-icon v-if="it.occ.recurring" class="nc-recur" name="repeat" :size="11" :stroke-width="2.5"></nc-icon></div>
+              <div class="nc-timed-title">{{ it.occ.title }} <nc-icon v-if="it.occ.recurring" class="nc-recur" name="refresh-cw" :size="11" :stroke-width="2.5"></nc-icon></div>
               <div v-if="it.height > 34" class="nc-timed-time">{{ time(it.occ.start) }} - {{ time(it.occ.end) }}</div>
               <div class="nc-resize" @mousedown.stop="startDrag($event, it.occ, 'resize', { height0: it.height, height: it.height, top: it.top, top0: it.top })"></div>
             </div>
@@ -664,7 +666,7 @@ const NativeCalendar = (() => {
       <div class="nc-agenda-items">
         <div v-for="it in day.items" :key="it.key" class="nc-agenda-item" :style="{ borderLeftColor: color(it.occ.type) }"
           :data-testid="'event-' + it.occ.event.id" @click="clickEvent(it.occ, $event)">
-          <div class="t">{{ it.occ.title }} <nc-icon v-if="it.occ.recurring" class="nc-recur dark" name="repeat" :size="11" :stroke-width="2.5"></nc-icon></div>
+          <div class="t">{{ it.occ.title }} <nc-icon v-if="it.occ.recurring" class="nc-recur dark" name="refresh-cw" :size="11" :stroke-width="2.5"></nc-icon></div>
           <div class="w">{{ it.when }}</div>
         </div>
       </div>

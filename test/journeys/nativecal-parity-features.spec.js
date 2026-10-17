@@ -14,6 +14,19 @@ const phone = (page) => (page.viewportSize()?.width || 1280) < 768;
 const rangeTitle = (page, app) => page.locator(app === 'sf' ? '.e-toolbar-item.e-date-range' : '[data-testid="current-date-range"]');
 
 // ---------------------------------------------------------------------------------------
+// A multi-day timed event that wraps onto the next week row shows « and » at the clipped ends,
+// as Syncfusion draws it (Red-eye flight, Sat Oct 17 10 PM -> Sun Oct 18 2 AM).
+// ---------------------------------------------------------------------------------------
+test('native: the wrapped ends of a multi-day event carry continuation arrows', async ({ page }) => {
+  test.skip(phone(page), 'desktop month grid');
+  await H.openApp(page, 'nc', {});
+  const bars = page.locator('.nc-bar', { hasText: 'Red-eye flight' });
+  await expect(bars).toHaveCount(2);
+  await expect(bars.nth(0).locator('.nc-clip')).toHaveText('»');   // Saturday end of the first row
+  await expect(bars.nth(1).locator('.nc-clip')).toHaveText('«');   // Sunday start of the next row
+});
+
+// ---------------------------------------------------------------------------------------
 // Resizing / moving ONE occurrence of a repeating event writes an exception row.
 // ---------------------------------------------------------------------------------------
 for (const app of ['sf', 'nc']) {
