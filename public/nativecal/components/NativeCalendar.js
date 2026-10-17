@@ -145,7 +145,7 @@ const NativeCalendar = (() => {
             readOnly: { type: Boolean, default: false },
             initialView: { type: String, default: 'Month' },
         },
-        emits: ['update:events', 'event-click', 'event-create', 'view-change', 'range-change'],
+        emits: ['update:events', 'event-click', 'event-create', 'view-change', 'range-change', 'occurrence-edit'],
         data() {
             return {
                 view: VIEWS.includes(this.initialView) ? this.initialView : 'Month',
@@ -432,7 +432,7 @@ const NativeCalendar = (() => {
             createLabel() { const r = this.createRange(this.drag); return `${this.time(r.start)} - ${this.time(r.end)}`; },
             // ---- drag & resize (mouse; timed and month) ------------------------------------
             startDrag(e, occ, mode, extra) {
-                if (this.readOnly || this.isPhone || e.button !== 0 || occ.recurring) return;
+                if (this.readOnly || this.isPhone || e.button !== 0) return;
                 this.drag = { key: occ.key, occ, mode, x0: e.clientX, y0: e.clientY, moved: false, ...extra };
             },
             onDragMove(e) {
@@ -485,6 +485,12 @@ const NativeCalendar = (() => {
                 // The row to change: the very object the drag started on, or -- if the list was rebuilt
                 // meanwhile (an all-day event is shown as a fresh copy each time, and a server snapshot can
                 // land mid-drag) -- the one row with the same id. Without this the drag was silently dropped.
+                // One occurrence of a repeating series: not a row of its own, so the app writes an
+                // exception row for it (as Syncfusion does) instead of changing the series.
+                if (ev.recurrencerule && !ev.recurrenceID) {
+                    this.$emit('occurrence-edit', { series: ev, occurrenceStart: d.occ.start, occurrenceEnd: d.occ.end, start: start.toISOString(), end: out.toISOString() });
+                    return;
+                }
                 const same = (x) => x && ev && x.id === ev.id && (x.recurrenceID || '') === (ev.recurrenceID || '');
                 const target = this.events.find(x => x === ev) || this.events.find(same);
                 const next = this.events.map(x => x === target ? { ...x, start: start.toISOString(), end: out.toISOString() } : x);

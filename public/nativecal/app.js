@@ -1315,6 +1315,24 @@ const CalendarVueApp = {
             if (s && s.undo) s.undo();
         },
 
+        /**
+         * Drag / resize of ONE occurrence of a repeating event: an exception row at the new time plus a
+         * stamp on the series, exactly what "Edit Event" on that occurrence writes.
+         */
+        onOccurrenceEdit({ series, occurrenceStart, start, end }) {
+            const stored = this.calendar.events.find(e => e.id === series.id && !e.recurrenceID);
+            if (!stored) return;
+            const stamp = this._stamp(occurrenceStart);
+            const list = String(stored.recurrenceException || '').split(',').map(s => s.trim()).filter(Boolean);
+            if (!list.includes(stamp)) list.push(stamp);
+            const events = this.calendar.events.map(e => e === stored ? new Event({ ...e, recurrenceException: list.join(',') }) : e);
+            events.push(new Event({
+                ...this.toStoredEvent({ title: stored.title, description: stored.description, type: stored.type, isAllDay: stored.isAllDay, start, end }, null),
+                id: Utils.uuidv4(), recurrenceID: stored.id, recurrencerule: stored.recurrencerule, recurrenceException: stamp,
+            }));
+            this._applyEvents(events, `Moved "${stored.title || '(No title)'}"`);
+        },
+
         /** Drag / resize from the calendar. */
         onCalendarEdit(shown) {
             // The grid hands back the display list (see displayEvents), which leaves out events a

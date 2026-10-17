@@ -1178,6 +1178,7 @@ Copyright (c) 2025 Kalid Azad
                 :start-hour="globalSettings.startHour"
                 :read-only="!canEdit"
                 @update:events="onCalendarEdit"
+                @occurrence-edit="onOccurrenceEdit"
                 @event-create="handleEventCreate"
                 @event-click="handleEventClick"
                 @range-change="visibleRange = $event"

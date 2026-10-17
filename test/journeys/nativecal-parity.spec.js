@@ -226,7 +226,6 @@ for (const app of ['sf', 'nc']) {
 
     test('drag-moving one occurrence of a repeating event moves just that occurrence', async ({ page }) => {
       test.skip(phone(page), 'drag is off on touch devices');
-      test.fixme(app === 'nc', 'NativeCal does not drag or resize repeating events (startDrag returns for occ.recurring); Syncfusion offers Edit Event / Entire Series and writes an exception row.');
       // The third standup on screen is Fri Oct 9; moving it to Sat Oct 10 skips no later occurrence
       // (Syncfusion refuses a move that jumps over the next one).
       const from = await page.locator(H.eventSel(app), { hasText: 'Team standup' }).nth(2).boundingBox();
@@ -240,6 +239,10 @@ for (const app of ['sf', 'nc']) {
       await expect.poll(async () => (await H.savedEvents(page)).filter((e) => e.recurrenceID).length).toBe(1);
       const [moved] = (await H.savedEvents(page)).filter((e) => e.recurrenceID);
       expect(new Date(moved.start).getTime()).toBe(await at(page, 10, 9));
+      expect(moved.recurrenceID).toBe('e1');
+      const series = (await H.savedEvents(page)).find((e) => e.id === 'e1');
+      expect(String(series.recurrenceException || '')).not.toBe('');   // the original slot is stamped out of the series
+      expect(series.recurrencerule).toContain('FREQ=WEEKLY');
     });
 
     test('opening the page with ?v=week&d=2026-11-03 lands on that week (shareable "current view" links)', async ({ page }) => {

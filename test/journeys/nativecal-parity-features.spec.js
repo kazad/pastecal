@@ -14,6 +14,33 @@ const phone = (page) => (page.viewportSize()?.width || 1280) < 768;
 const rangeTitle = (page, app) => page.locator(app === 'sf' ? '.e-toolbar-item.e-date-range' : '[data-testid="current-date-range"]');
 
 // ---------------------------------------------------------------------------------------
+// Resizing / moving ONE occurrence of a repeating event writes an exception row.
+// ---------------------------------------------------------------------------------------
+for (const app of ['sf', 'nc']) {
+  test(`${H.APPS[app].label}: resizing one occurrence of a repeating event lengthens just that one`, async ({ page }) => {
+    test.skip(phone(page), 'resize is off on touch devices');
+    await H.openApp(page, app, {});
+    await H.setView(page, app, 'Week');
+    const ev = page.locator(H.eventSel(app), { hasText: 'Team standup' }).nth(1);   // Wed Oct 14
+    await ev.hover();
+    const hb = await ev.locator(app === 'sf' ? '.e-event-resize.e-bottom-handler' : '.nc-resize').boundingBox();
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 + 10, { steps: 3 });
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 + 48, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await H.savedEvents(page)).filter((e) => e.recurrenceID).length).toBe(1);
+    const [occ] = (await H.savedEvents(page)).filter((e) => e.recurrenceID);
+    expect(occ.recurrenceID).toBe('e1');
+    expect(new Date(occ.start).getTime()).toBe(await H.day(page, 14, 9));
+    expect(new Date(occ.end).getTime()).toBe(await H.day(page, 14, 10, 30));
+    const series = (await H.savedEvents(page)).find((e) => e.id === 'e1');
+    expect(new Date(series.end).getTime() - new Date(series.start).getTime()).toBe(30 * 60000);   // the series keeps its length
+    expect(String(series.recurrenceException || '')).not.toBe('');
+  });
+}
+
+// ---------------------------------------------------------------------------------------
 // Color filter: the grid hides what is switched off, says so in a banner, and never loses the
 // hidden events when something else is dragged.
 // ---------------------------------------------------------------------------------------
