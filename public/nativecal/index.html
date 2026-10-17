@@ -586,11 +586,17 @@ Copyright (c) 2025 Kalid Azad
                         <span class="text-xs text-color-1">Show</span>
                         <div class="flex space-x-2">
                             <template v-for="(color, idx) in COLORS">
-                                <span @click="toggleColorFilter(idx)"
-                                    class="w-5 h-5 rounded-full cursor-pointer border-2 transition-all"
-                                    :class="{'opacity-100 border-color-default': colorFilters[idx], 'opacity-25': !colorFilters[idx]}"
-                                    :style="{ backgroundColor: color }">
-                                </span>
+                                <button type="button" role="switch"
+                                    @click="toggleColorFilter(idx)"
+                                    :aria-checked="colorFilters[idx] ? 'true' : 'false'"
+                                    :aria-label="typeLabelFor(idx)"
+                                    :title="colorFilters[idx] ? typeLabelFor(idx) + ' (shown)' : typeLabelFor(idx) + ' (hidden)'"
+                                    class="pc-filter-dot w-5 h-5 rounded-full cursor-pointer border-2 transition-all"
+                                    :class="colorFilters[idx] ? 'opacity-100 border-color-default' : 'opacity-40 border-dashed'"
+                                    :style="colorFilters[idx]
+                                        ? { backgroundColor: color, borderColor: color }
+                                        : { backgroundColor: 'transparent', borderColor: color }">
+                                </button>
                             </template>
                         </div>
                     </div>
@@ -1120,6 +1126,16 @@ Copyright (c) 2025 Kalid Azad
             </div>
         </panel>
 
+        <div v-if="isColorFilterActive" data-testid="hidden-events-banner"
+            class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2 px-3 py-2 rounded-sm border border-color-default bg-2 text-sm"
+            v-cloak>
+            <span class="text-color-2">{{ hiddenEventsMessage }}</span>
+            <button @click="resetColorFilters" type="button"
+                class="underline text-color-1 hover:text-red-500 transition-colors">
+                Show all events
+            </button>
+        </div>
+
         <div id="cal2_wrap" style="width: 100%; height: 100%;" class="flex-1 overflow-hidden">
             <native-calendar
                 ref="cal"
@@ -1133,6 +1149,7 @@ Copyright (c) 2025 Kalid Azad
                 @update:events="onCalendarEdit"
                 @event-create="handleEventCreate"
                 @event-click="handleEventClick"
+                @range-change="visibleRange = $event"
             ></native-calendar>
 
             <quick-create-popover

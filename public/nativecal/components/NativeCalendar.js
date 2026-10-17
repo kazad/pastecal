@@ -133,7 +133,7 @@ const NativeCalendar = (() => {
         return items;
     }
 
-    return {
+    const component = {
         name: 'NativeCalendar',
         props: {
             events: { type: Array, default: () => [] },
@@ -145,7 +145,7 @@ const NativeCalendar = (() => {
             readOnly: { type: Boolean, default: false },
             initialView: { type: String, default: 'Month' },
         },
-        emits: ['update:events', 'event-click', 'event-create', 'view-change'],
+        emits: ['update:events', 'event-click', 'event-create', 'view-change', 'range-change'],
         data() {
             return {
                 view: VIEWS.includes(this.initialView) ? this.initialView : 'Month',
@@ -183,6 +183,18 @@ const NativeCalendar = (() => {
                 }
                 if (this.view === 'Year') return String(d.getFullYear());
                 return `${M} ${d.getFullYear()}`;
+            },
+            // The dates on screen, [start, end) in ms: what the hidden-events banner counts within.
+            range() {
+                const d = this.date;
+                if (this.view === 'Day') return { start: startOfDay(d).getTime(), end: addDays(d, 1).getTime() };
+                if (this.view === 'Week') { const s = startOfWeek(d, this.first); return { start: s.getTime(), end: addDays(s, 7).getTime() }; }
+                if (this.view === 'Agenda') return { start: startOfDay(d).getTime(), end: addDays(startOfDay(d), 7).getTime() };
+                if (this.view === 'Year') return { start: new Date(d.getFullYear(), 0, 1).getTime(), end: new Date(d.getFullYear() + 1, 0, 1).getTime() };
+                const m0 = new Date(d.getFullYear(), d.getMonth(), 1), mEnd = addMonths(m0, this.view === 'Month' ? 1 : 3);
+                const s = startOfWeek(m0, this.first);
+                let e = s; while (e < mEnd) e = addDays(e, 7);
+                return { start: s.getTime(), end: e.getTime() };
             },
             // ---- month / 3 months --------------------------------------------------------
             monthWeeks() {
@@ -276,6 +288,7 @@ const NativeCalendar = (() => {
         watch: {
             view(v) { this.morePop = null; this.$emit('view-change', { view: v, date: this.date }); },
             date() { this.morePop = null; },
+            range: { handler(r) { this.$emit('range-change', r); }, immediate: true },
         },
         mounted() {
             this._tick = setInterval(() => { this.now = new Date(); }, 60000);
@@ -635,6 +648,9 @@ const NativeCalendar = (() => {
   </div>
 </div>`,
     };
+    // The same expansion the grid draws from, for callers that must count what is on screen (hidden-events banner).
+    component.occurrencesBetween = occurrencesBetween;
+    return component;
 })();
 
 if (typeof window !== 'undefined') window.NativeCalendar = NativeCalendar;

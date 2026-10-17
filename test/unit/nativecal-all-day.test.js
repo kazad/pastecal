@@ -56,8 +56,10 @@ function nativeVm(events) {
       setEvents(list) { this.events = list.map(e => new Event(e)); },
     },
     closeEditor() {},
+    colorFilters: Array(8).fill(true),
+    COLORS: Array(8).fill('#000000'),
   };
-  for (const name of ['toStoredEvent', 'handleEventsUpdate', 'handleSaveEvent']) {
+  for (const name of ['toStoredEvent', 'handleEventsUpdate', 'handleSaveEvent', 'isEventVisible', 'filterSlotFor']) {
     vm[name] = NativeApp.methods[name].bind(vm);
   }
   Object.defineProperty(vm, 'displayEvents', {
