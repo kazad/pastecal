@@ -18,6 +18,7 @@ const NC_ICONS = {
     'repeat': '<path d="m17 2 4 4-4 4" /> <path d="M3 11v-1a4 4 0 0 1 4-4h14" /> <path d="m7 22-4-4 4-4" /> <path d="M21 13v1a4 4 0 0 1-4 4H3" />',
     'ellipsis-vertical': '<circle cx="12" cy="12" r="1" /> <circle cx="12" cy="5" r="1" /> <circle cx="12" cy="19" r="1" />',
     'check': '<path d="M20 6 9 17l-5-5" />',
+    'calendar': '<path d="M8 2v4" /> <path d="M16 2v4" /> <rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" />',
 };
 const NcIcon = {
     props: { name: { type: String, required: true }, size: { type: [Number, String], default: 18 }, strokeWidth: { type: [Number, String], default: 2 } },

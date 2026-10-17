@@ -537,3 +537,12 @@ html[data-ux="2"][data-theme="dark"] .nc-bar :is(.nc-bar-time, .nc-recur) { opac
 .nc-more-day b { font-size: 16px; font-weight: 400; text-decoration: underline; }
 .nc-more-day.today { color: #e3165b; }
 .nc-more-item { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; color: #fff !important; font-size: 12px; font-weight: 500; padding: 2px 6px; margin-top: 3px; height: 21px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+
+/* Date / time boxes that follow Settings (see NcDateInput / NcTimeInput in EventEditor.js) */
+.ne-datebox { position: relative; display: inline-block; flex: 1 1 56%; min-width: 0; }
+.ne-datebox .ne-datetext { padding-right: 28px; }
+.ne-calbtn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 2px; cursor: pointer; color: var(--nc-muted, #757575); display: inline-flex; }
+.ne-calbtn:hover { color: var(--nc-text); }
+.ne-datepick { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.ne-dt .ne-timetext { flex: 1 1 40%; width: 40%; min-width: 0; }
+html[data-ux="2"] .ne-dt .ne-datebox, html[data-ux="2"] .ne-dt .ne-timetext { width: 100%; }

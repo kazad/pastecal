@@ -201,7 +201,8 @@ const CalendarVueApp = {
                 customViewDuration: 3,
                 customViewUnit: 'Months',
                 startHour: '05:00',
-                darkMode: 'auto'
+                darkMode: 'auto',
+                dateFormat: 'auto' // 'auto' | 'us' | 'iso' | 'eu' -- see resolveDateFormat()
             },
             localSettings: {
                 typeLabels: Array(COLORS.length).fill().map((_, i) => `Type ${i + 1}`),
@@ -2005,6 +2006,19 @@ const CalendarVueApp = {
                 hour12: true
             };
             return new Date(dateString).toLocaleString(undefined, options);
+        },
+
+        // Resolves globalSettings.dateFormat to a pattern, as the main app does for its pickers.
+        // 'auto' inspects navigator.language: US locales use M/d/yy; ISO regions (Sweden, Hungary,
+        // Korea, ...) use yyyy-MM-dd; everywhere else dd/MM/yyyy.
+        resolveDateFormat() {
+            const patterns = { us: 'M/d/yy', iso: 'yyyy-MM-dd', eu: 'dd/MM/yyyy' };
+            const choice = this.globalSettings.dateFormat || 'auto';
+            if (choice !== 'auto') return patterns[choice] || patterns.us;
+            const locale = (navigator.language || 'en-US').toLowerCase();
+            if (locale.startsWith('en-us')) return patterns.us;
+            if (/^(sv|hu|ko|lt|et|lv|mn|ja)/.test(locale)) return patterns.iso;
+            return patterns.eu;
         },
 
         handleQuickAddEvent(event) {

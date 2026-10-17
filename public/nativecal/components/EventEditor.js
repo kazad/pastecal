@@ -14,6 +14,85 @@
  * The Timezone checkbox Syncfusion shows is left out on purpose: the app never
  * stores a timezone, so it would be a control that does nothing.
  */
+/**
+ * Date and time boxes that follow the Settings (Date format, Time format), as the Syncfusion
+ * editor's pickers do -- browser <input type=date/time> follow the browser's locale instead.
+ * They hold ISO "YYYY-MM-DD" and "HH:MM" and show/parse the chosen pattern; a native date
+ * picker is one click away on the calendar button.
+ */
+const NcDateInput = {
+    inheritAttrs: false,
+    props: { modelValue: String, pattern: { type: String, default: 'yyyy-MM-dd' } },
+    emits: ['update:modelValue'],
+    computed: {
+        text() { return this.fmt(this.modelValue); },
+        placeholder() { return this.pattern; },
+    },
+    methods: {
+        fmt(iso) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+            if (!m) return '';
+            const [, y, mo, d] = m;
+            if (this.pattern === 'M/d/yy') return `${+mo}/${+d}/${y.slice(2)}`;
+            if (this.pattern === 'dd/MM/yyyy') return `${d}/${mo}/${y}`;
+            return `${y}-${mo}-${d}`;
+        },
+        parse(text) {
+            const t = String(text || '').trim();
+            let y, mo, d, m;
+            if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+            else if ((m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/.exec(t))) {
+                const a = +m[1], b = +m[2]; y = +m[3]; if (y < 100) y += 2000;
+                if (this.pattern === 'M/d/yy') { mo = a; d = b; } else { d = a; mo = b; }
+            } else return null;
+            const date = new Date(y, mo - 1, d);
+            if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
+            return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        },
+        commit(e) {
+            const iso = this.parse(e.target.value);
+            if (iso) this.$emit('update:modelValue', iso);
+            e.target.value = this.fmt(iso || this.modelValue);   // an unreadable entry goes back, as in a strict picker
+        },
+        openPicker() { try { this.$refs.pick.showPicker(); } catch (err) { this.$refs.pick.focus(); } },
+    },
+    template: `<span class="ne-datebox">
+        <input type="text" class="ne-datetext" :value="text" :placeholder="placeholder" autocomplete="off" v-bind="$attrs" @change="commit">
+        <button type="button" class="ne-calbtn" tabindex="-1" aria-label="Pick a date" @click="openPicker"><nc-icon name="calendar" :size="16"></nc-icon></button>
+        <input ref="pick" type="date" class="ne-datepick" tabindex="-1" aria-hidden="true" :value="modelValue" @input="$emit('update:modelValue', $event.target.value)">
+    </span>`,
+};
+const NcTimeInput = {
+    inheritAttrs: false,
+    props: { modelValue: String, timeFormat: { type: String, default: '12' } },
+    emits: ['update:modelValue'],
+    computed: { text() { return this.fmt(this.modelValue); } },
+    methods: {
+        fmt(hhmm) {
+            const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || '');
+            if (!m) return '';
+            const h = +m[1], mi = m[2], pad = (n) => String(n).padStart(2, '0');
+            if (this.timeFormat === '24') return `${pad(h)}:${mi}`;
+            return `${pad(h % 12 || 12)}:${mi} ${h < 12 ? 'AM' : 'PM'}`;
+        },
+        parse(text) {
+            const m = /^(\d{1,2})(?::?(\d{2}))?\s*([ap])?\.?m?\.?$/i.exec(String(text || '').trim());
+            if (!m) return null;
+            let h = +m[1]; const mi = m[2] === undefined ? 0 : +m[2];
+            if (m[3]) { if (h < 1 || h > 12) return null; h = (h % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0); }
+            if (h > 23 || mi > 59) return null;
+            return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+        },
+        commit(e) {
+            const v = this.parse(e.target.value);
+            if (v) this.$emit('update:modelValue', v);
+            e.target.value = this.fmt(v || this.modelValue);
+        },
+    },
+    template: `<input type="text" class="ne-timetext" :value="text" :placeholder="timeFormat === '24' ? 'HH:mm' : 'hh:mm AM'" autocomplete="off" v-bind="$attrs" @change="commit">`,
+};
+if (typeof window !== 'undefined') { window.NcDateInput = NcDateInput; window.NcTimeInput = NcTimeInput; }
+
 const EventEditor = {
     props: {
         event: Object,
@@ -21,7 +100,9 @@ const EventEditor = {
         colors: { type: Array, default: () => [] },
         labels: { type: Array, default: () => [] },
         timeFormat: { type: String, default: '12' },
+        dateFormat: { type: String, default: 'yyyy-MM-dd' },
     },
+    components: { 'nc-date-input': NcDateInput, 'nc-time-input': NcTimeInput },
     emits: ['save', 'delete', 'update:visible'],
     data() {
         return {
@@ -220,9 +301,9 @@ const EventEditor = {
       </div>
       <div class="ne-row">
         <label class="ne-field ne-grow"><span>Start</span>
-          <div class="ne-dt"><input type="date" v-model="startDate" data-testid="editor-start-date"><input v-if="!isAllDay" type="time" v-model="startTime" data-testid="editor-start-time"></div></label>
+          <div class="ne-dt"><nc-date-input v-model="startDate" :pattern="dateFormat" data-testid="editor-start-date"></nc-date-input><nc-time-input v-if="!isAllDay" v-model="startTime" :time-format="timeFormat" data-testid="editor-start-time"></nc-time-input></div></label>
         <label class="ne-field ne-grow"><span>End</span>
-          <div class="ne-dt"><input type="date" v-model="endDate" data-testid="editor-end-date"><input v-if="!isAllDay" type="time" v-model="endTime" data-testid="editor-end-time"></div></label>
+          <div class="ne-dt"><nc-date-input v-model="endDate" :pattern="dateFormat" data-testid="editor-end-date"></nc-date-input><nc-time-input v-if="!isAllDay" v-model="endTime" :time-format="timeFormat" data-testid="editor-end-time"></nc-time-input></div></label>
       </div>
       <label class="ne-check"><input type="checkbox" v-model="isAllDay" data-testid="editor-allday"> All day</label>
       <!-- v1: Syncfusion's two columns -- Repeat | Repeat every, then Repeat On | End.
@@ -241,7 +322,7 @@ const EventEditor = {
           <div class="ne-rep-end">
             <label class="ne-field"><span>End</span>
               <span class="ne-select"><select v-model="endMode" data-testid="editor-end-mode"><option value="never">Never</option><option value="until">Until</option><option value="count">Count</option></select></span></label>
-            <label v-if="endMode === 'until'" class="ne-field"><span>Until</span><input type="date" v-model="until" data-testid="editor-until"></label>
+            <label v-if="endMode === 'until'" class="ne-field"><span>Until</span><nc-date-input v-model="until" :pattern="dateFormat" data-testid="editor-until"></nc-date-input></label>
             <label v-if="endMode === 'count'" class="ne-field"><span>Occurrences</span><input type="number" min="1" v-model="count" class="ne-num" data-testid="editor-count"></label>
           </div>
         </div>
