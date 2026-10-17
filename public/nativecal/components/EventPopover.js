@@ -47,6 +47,16 @@ const EventPopover = {
             const unit = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[f] || 'time';
             let s = n > 1 ? `Repeats every ${n} ${unit}s` : `Repeats every ${unit}`;
             if (f === 'WEEKLY' && days) s += ' on ' + days.split(',').map(d => names[d.replace(/^[+-]?\d+/, '')]).filter(Boolean).join(', ');
+            if (f === 'MONTHLY' || f === 'YEARLY') {
+                const monthDay = (r.match(/BYMONTHDAY=(\d+)/) || [])[1];
+                const setPos = (r.match(/BYSETPOS=(-?\d+)/) || [])[1];
+                const ordinal = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', '-1': 'last' };
+                const month = (r.match(/BYMONTH=(\d+)/) || [])[1];
+                const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+                if (monthDay) s += ` on day ${monthDay}`;
+                else if (days && setPos && ordinal[setPos]) s += ` on the ${ordinal[setPos]} ${names[days.split(',')[0].replace(/^[+-]?\d+/, '')] || ''}`;
+                if (f === 'YEARLY' && month) s += ` in ${months[month - 1]}`;
+            }
             return s;
         },
         linkified() {

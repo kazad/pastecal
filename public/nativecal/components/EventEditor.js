@@ -109,6 +109,7 @@ const EventEditor = {
             title: '', type: 1, description: '', isAllDay: false,
             startDate: '', startTime: '09:00', endDate: '', endTime: '10:00',
             freq: '', interval: 1, byDay: [], endMode: 'never', until: '', count: 10,
+            monthType: 'day', monthDay: 1, monthPos: 1, monthWeekday: 0, yearMonth: 1,
             colorMenu: false, menuStyle: null, error: '',
             v2: typeof NcUx !== 'undefined' && NcUx.v2(),
         };
@@ -175,6 +176,10 @@ const EventEditor = {
         },
         parseRule(rule, start) {
             this.freq = ''; this.interval = 1; this.byDay = [start.getDay()]; this.endMode = 'never'; this.until = ''; this.count = 10;
+            // Monthly / yearly defaults come from the start date: "day 14", or "the second Wednesday".
+            const nth = Math.ceil(start.getDate() / 7);
+            this.monthType = 'day'; this.monthDay = start.getDate(); this.monthPos = nth > 4 ? -1 : nth;
+            this.monthWeekday = start.getDay(); this.yearMonth = start.getMonth() + 1;
             if (!rule) return;
             const parts = Object.fromEntries(String(rule).replace(/^RRULE:/i, '').split(';').filter(p => p.includes('=')).map(p => p.split('=')));
             this.freq = parts.FREQ || '';
@@ -182,7 +187,15 @@ const EventEditor = {
             if (parts.BYDAY) {
                 const map = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
                 this.byDay = parts.BYDAY.split(',').map(d => map[d.replace(/^[+-]?\d+/, '')]).filter(n => n !== undefined);
+                if (this.freq === 'MONTHLY' || this.freq === 'YEARLY') {
+                    // "BYDAY=WE;BYSETPOS=2" (Syncfusion) or "BYDAY=2WE" (other apps)
+                    const pre = /^([+-]?\d+)/.exec(parts.BYDAY.split(',')[0]);
+                    const pos = parts.BYSETPOS !== undefined ? parseInt(parts.BYSETPOS, 10) : (pre ? parseInt(pre[1], 10) : NaN);
+                    if (!isNaN(pos)) { this.monthType = 'daypos'; this.monthPos = pos > 4 ? -1 : pos; this.monthWeekday = this.byDay[0] ?? this.monthWeekday; }
+                }
             }
+            if (parts.BYMONTHDAY && (this.freq === 'MONTHLY' || this.freq === 'YEARLY')) { this.monthType = 'day'; this.monthDay = parseInt(parts.BYMONTHDAY, 10) || this.monthDay; }
+            if (parts.BYMONTH && this.freq === 'YEARLY') this.yearMonth = parseInt(parts.BYMONTH, 10) || this.yearMonth;
             if (parts.UNTIL) {
                 // A UTC stamp: show the LOCAL day it falls on.
                 const u = parts.UNTIL, t = /T(\d{2})(\d{2})(\d{2})/.exec(u) || [0, '00', '00', '00'];
@@ -191,7 +204,7 @@ const EventEditor = {
             }
             else if (parts.COUNT) { this.endMode = 'count'; this.count = parseInt(parts.COUNT, 10) || 1; }
         },
-        ruleSig() { return JSON.stringify([this.freq, this.interval, [...this.byDay].sort(), this.endMode, this.until, this.count]); },
+        ruleSig() { return JSON.stringify([this.freq, this.interval, [...this.byDay].sort(), this.endMode, this.until, this.count, this.monthType, this.monthDay, this.monthPos, this.monthWeekday, this.yearMonth]); },
         toggleDay(d) {
             const i = this.byDay.indexOf(d);
             if (i >= 0) { if (this.byDay.length > 1) this.byDay.splice(i, 1); } else this.byDay.push(d);
@@ -202,6 +215,14 @@ const EventEditor = {
             if (this._loaded && this._loaded.rule && this._loaded.sig === this.ruleSig()) return this._loaded.rule;
             let r = `FREQ=${this.freq};`;
             if (this.freq === 'WEEKLY') r += `BYDAY=${[...this.byDay].sort().map(d => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',')};`;
+            // Monthly / yearly, in Syncfusion's own forms:
+            //   FREQ=MONTHLY;BYMONTHDAY=20;...   FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1;...
+            //   FREQ=YEARLY;BYMONTHDAY=3;BYMONTH=3;...   FREQ=YEARLY;BYDAY=FR;BYSETPOS=-1;BYMONTH=6;...
+            if (this.freq === 'MONTHLY' || this.freq === 'YEARLY') {
+                if (this.monthType === 'daypos') r += `BYDAY=${['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][this.monthWeekday]};BYSETPOS=${this.monthPos};`;
+                else r += `BYMONTHDAY=${Math.min(31, Math.max(1, parseInt(this.monthDay, 10) || 1))};`;
+                if (this.freq === 'YEARLY') r += `BYMONTH=${this.yearMonth};`;
+            }
             r += `INTERVAL=${Math.max(1, parseInt(this.interval, 10) || 1)};`;
             if (this.endMode === 'until' && this.until) {
                 const [y, m, d] = this.until.split('-').map(Number);
@@ -319,6 +340,18 @@ const EventEditor = {
           <div v-if="freq === 'WEEKLY'" class="ne-field ne-rep-on"><span>Repeat On</span>
             <div class="ne-days">
               <button v-for="(n, d) in ['S','M','T','W','T','F','S']" :key="d" type="button" :class="{ on: byDay.includes(d) }" @click="toggleDay(d)">{{ n }}</button></div></div>
+          <div v-if="freq === 'MONTHLY' || freq === 'YEARLY'" class="ne-monthon" data-testid="editor-month-on">
+            <span class="ne-monthon-label">Repeat On</span>
+            <span v-if="freq === 'YEARLY'" class="ne-select"><select v-model.number="yearMonth" data-testid="editor-year-month">
+              <option v-for="(m, i) in ['January','February','March','April','May','June','July','August','September','October','November','December']" :key="m" :value="i + 1">{{ m }}</option></select></span>
+            <label class="ne-radio"><input type="radio" value="day" v-model="monthType" data-testid="editor-month-type-day"> Day
+              <input type="number" min="1" max="31" v-model.number="monthDay" class="ne-num" data-testid="editor-month-day" @input="monthType = 'day'"></label>
+            <label class="ne-radio"><input type="radio" value="daypos" v-model="monthType" data-testid="editor-month-type-pos">
+              <select v-model.number="monthPos" data-testid="editor-month-pos" @change="monthType = 'daypos'">
+                <option :value="1">First</option><option :value="2">Second</option><option :value="3">Third</option><option :value="4">Fourth</option><option :value="-1">Last</option></select>
+              <select v-model.number="monthWeekday" data-testid="editor-month-weekday" @change="monthType = 'daypos'">
+                <option v-for="(w, i) in ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']" :key="w" :value="i">{{ w }}</option></select></label>
+          </div>
           <div class="ne-rep-end">
             <label class="ne-field"><span>End</span>
               <span class="ne-select"><select v-model="endMode" data-testid="editor-end-mode"><option value="never">Never</option><option value="until">Until</option><option value="count">Count</option></select></span></label>
