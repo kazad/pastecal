@@ -31,7 +31,7 @@ const EventPopover = {
             const fmtT = (d) => this.timeFormat === '24' ? `${pad(d.getHours())}:${pad(d.getMinutes())}`
                 : `${this.v2 ? (d.getHours() % 12 || 12) : pad(d.getHours() % 12 || 12)}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
             if (e.isAllDay) {
-                const day = (v) => { const r = new Date(new Date(v).getTime() + 43200000); return new Date(r.getUTCFullYear(), r.getUTCMonth(), r.getUTCDate()); };
+                const day = (v) => Event.allDayToLocal(v);   // the same mapping as the grid, the feed and Syncfusion (+13h, so UTC+13 lands on the right day)
                 s = this.occurrence ? new Date(this.occurrence.start) : day(e.start);
                 const last = new Date((this.occurrence ? new Date(this.occurrence.end) : day(e.end)).getTime() - 86400000);
                 return last > s ? `${fmtD(s)} - ${fmtD(last)} (All day)` : `${fmtD(s)} (All day)`;

@@ -179,11 +179,14 @@ class Event {
         const s = toDate(displayStart);
         const e = toDate(displayEnd);
         return {
+            // Written exactly as the Syncfusion app writes it (Event.allDayFromLocal): ISO
+            // strings, the writer's local midnight of the first day and the EXCLUSIVE end
+            // (local midnight after the last day). Both ends read back through allDayDateUTC.
             start: s === null ? null : keep(
-                new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime(),
+                new Date(s.getFullYear(), s.getMonth(), s.getDate()).toISOString(),
                 Event.localDateUTC(s), stored && stored.start),
             end: e === null ? null : keep(
-                new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1).getTime() - 1,
+                new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1).toISOString(),
                 Event.localDateUTC(e, 1), stored && stored.end),
         };
     }

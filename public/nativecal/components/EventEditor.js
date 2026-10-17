@@ -78,7 +78,7 @@ const EventEditor = {
             if (this.isAllDay) {
                 // Read the stored instant as the day it stands for (nearest midnight), and
                 // show the end INCLUSIVELY, as Syncfusion's dialog does.
-                const day = (v) => { const r = new Date(new Date(v).getTime() + 43200000); return new Date(r.getUTCFullYear(), r.getUTCMonth(), r.getUTCDate()); };
+                const day = (v) => Event.allDayToLocal(v);   // the same mapping as the grid, the feed and Syncfusion (+13h, so UTC+13 lands on the right day)
                 s = day(s); en = day(en); if (en > s) en = new Date(en.getFullYear(), en.getMonth(), en.getDate() - 1);
             }
             this.startDate = this.dateStr(s); this.startTime = this.timeStr(s);

@@ -112,7 +112,7 @@ for (const viewer of ['America/Los_Angeles', 'Asia/Tokyo']) {
   }
 }
 
-test('nativecal writes a new all-day event in its legacy shape: local midnight .. 23:59:59.999', () => {
+test('nativecal writes a new all-day event exactly as the Syncfusion app does: ISO local midnight .. exclusive next midnight', () => {
   for (const tz of ['America/Los_Angeles', 'Asia/Tokyo', 'Europe/Berlin', 'Pacific/Auckland']) {
     inTZ(tz, () => {
       const vm = nativeVm([]);
@@ -120,14 +120,13 @@ test('nativecal writes a new all-day event in its legacy shape: local midnight .
       vm.handleSaveEvent({ title: 'Holiday', isAllDay: true, type: 1,
         start: new Date(2026, 9, 2).getTime(), end: new Date(2026, 9, 2, 23, 59, 59, 999).getTime() });
       const e = vm.calendar.events[0];
-      assert.equal(e.start, new Date(2026, 9, 2).getTime(), `start written in ${tz}`);
-      assert.equal(e.end, new Date(2026, 9, 2, 23, 59, 59, 999).getTime(), `end written in ${tz}`);
-      // An old nativecal tab in the same zone (raw stored values) shows exactly this.
-      assert.equal(local(e.start), '2026-10-02 00:00:00.000', `old tab start in ${tz}`);
-      assert.equal(local(e.end), '2026-10-02 23:59:59.999', `old tab end in ${tz}`);
+      assert.equal(e.start, new Date(2026, 9, 2).toISOString(), `start written in ${tz}`);
+      assert.equal(e.end, new Date(2026, 9, 3).toISOString(), `exclusive end written in ${tz}`);
+      assert.equal(local(e.end), '2026-10-03 00:00:00.000', `end is next local midnight in ${tz}`);
+      // Reads back as the one day it was made for.
       const shown = nativeVm([e]).displayEvents[0];
-      assert.equal(shown.start, e.start, `new tab agrees in ${tz}`);
-      assert.equal(shown.end, e.end, `new tab agrees in ${tz}`);
+      assert.equal(local(shown.start), '2026-10-02 00:00:00.000', `new tab start in ${tz}`);
+      assert.equal(local(shown.end), '2026-10-02 23:59:59.999', `new tab end in ${tz}`);
     });
   }
 });
@@ -181,8 +180,8 @@ test('nativecal: editing the date of a legacy all-day event writes the editor\'s
     const vm = nativeVm([stored]);
     vm.handleSaveEvent({ ...vm.displayEvents[0],
       start: new Date(2026, 9, 5).getTime(), end: new Date(2026, 9, 5, 23, 59, 59, 999).getTime() });
-    assert.equal(vm.calendar.events[0].start, new Date(2026, 9, 5).getTime());
-    assert.equal(vm.calendar.events[0].end, new Date(2026, 9, 5, 23, 59, 59, 999).getTime());
+    assert.equal(vm.calendar.events[0].start, new Date(2026, 9, 5).toISOString());
+    assert.equal(vm.calendar.events[0].end, new Date(2026, 9, 6).toISOString());
   });
 });
 
