@@ -51,12 +51,11 @@ for (const app of ['sf', 'nc']) {
       const [e] = await H.savedByTitle(page, 'Parity trip');
       expect(e.isAllDay).toBe(true);
       expect(new Date(e.start).getTime()).toBe(await at(page, 24));
-      // Syncfusion writes the exclusive end (next local midnight). NativeCal writes the
-      // legacy "stored form", next midnight minus 1 ms (Event.allDayStoredRange); every
-      // reader rounds to the nearest midnight, so both mean the same day. Not byte-identical.
+      // Both apps write the exclusive end: the next local midnight, as an ISO string.
       const endMs = new Date(e.end).getTime();
-      expect([await at(page, 25), (await at(page, 25)) - 1]).toContain(endMs);
-      if (app === 'sf') expect(endMs).toBe(await at(page, 25));
+      expect(typeof e.start).toBe('string');
+      expect(typeof e.end).toBe('string');
+      expect(endMs).toBe(await at(page, 25));   // both apps store the same form
       expect(e.type).toBe(1);
     });
 
@@ -245,10 +244,10 @@ for (const app of ['sf', 'nc']) {
       expect(new Date(moved.start).getTime()).toBe(await at(page, 10, 9));
     });
 
-    test('opening the page with ?view=week&date=... lands on that week (shareable "current view" links)', async ({ page }) => {
+    test('opening the page with ?v=week&d=2026-11-03 lands on that week (shareable "current view" links)', async ({ page }) => {
       test.skip(phone(page), 'phones fold the view/date into a shorter title');
       await page.goto(`${H.APPS[app].path}?v=week&d=2026-11-03`);
-      await H.settled(page, app).catch(() => {});
+      await H.settled(page, app);
       const title = await page.locator(app === 'sf' ? '.e-toolbar-item.e-date-range' : '[data-testid="current-date-range"]').innerText();
       expect(title).toMatch(/Nov(ember)? 0?[12] ?- ?0?[78], 2026/);
     });
@@ -300,15 +299,63 @@ for (const app of ['sf', 'nc']) {
         .toContainText(/October 11 - 17, 2026/);
     });
 
-    test('a corrupt saved draft or settings blob does not stop the calendar opening', async ({ page, browser }) => {
-      const ctx = await browser.newContext({ baseURL: page.url().split('/').slice(0, 3).join('/') });
+    test('a corrupt saved draft still opens the calendar, with the sample event and locale defaults', async ({ page, browser }) => {
+      const ctx = await browser.newContext({ baseURL: page.url().split('/').slice(0, 3).join('/'), locale: 'en-US', timezoneId: 'America/Los_Angeles' });
       const p = await ctx.newPage();
+      await p.clock.setFixedTime(new Date(H.NOW));
       await p.addInitScript(() => {
-        try { localStorage.setItem('calendar', '{not json'); localStorage.setItem('pastecal_global_settings', '[1,'); localStorage.setItem('pastecal_welcome_seen', '1'); } catch (e) { /* blocked */ }
+        try { localStorage.setItem('calendar', '{not json'); localStorage.setItem('pastecal_welcome_seen', '1'); } catch (e) { /* blocked */ }
       });
       await p.goto(H.APPS[app].path);
-      await expect(p.locator(app === 'sf' ? '.e-schedule .e-work-cells' : '.nc-cell').first()).toBeVisible({ timeout: 15000 });
+      // A fresh sample calendar: its one event is drawn, and the title is the default.
+      await expect(H.event(p, app, 'Sample event')).toBeVisible({ timeout: 15000 });
+      await expect(p.locator('body')).toContainText('New Calendar');
       await ctx.close();
+    });
+
+    test('corrupt saved settings fall back to the locale defaults (12-hour, Sunday first in en-US)', async ({ page, browser }) => {
+      const ctx = await browser.newContext({ baseURL: page.url().split('/').slice(0, 3).join('/'), locale: 'en-US', timezoneId: 'America/Los_Angeles' });
+      const p = await ctx.newPage();
+      await p.clock.setFixedTime(new Date(H.NOW));
+      await p.addInitScript(() => {
+        try { localStorage.setItem('pastecal_global_settings', '[1,'); localStorage.setItem('pastecal_welcome_seen', '1'); } catch (e) { /* blocked */ }
+      });
+      await p.goto(H.APPS[app].path);
+      await expect(H.event(p, app, 'Sample event')).toBeVisible({ timeout: 15000 });
+      await expect(H.event(p, app, 'Sample event')).toContainText(/12:00 PM/);
+      const first = await p.locator(app === 'sf' ? '.e-month-view .e-header-cells' : '.nc-weekday').first().innerText();
+      expect(first.trim()).toMatch(/^Sun/);
+      await ctx.close();
+    });
+
+    test('quick-add with no end time saves a one-hour event instead of dropping it', async ({ page }) => {
+      const start = new Date('2026-10-20T19:00:00.000Z').toISOString();
+      await page.evaluate((s) => {
+        const vm = document.querySelector('#app')._vnode.component.proxy;
+        vm.handleQuickAddEvent({ subject: 'No end given', startDateTime: s, endDateTime: null, type: 1, isAllDay: false });
+      }, start);
+      await expect.poll(async () => (await H.savedByTitle(page, 'No end given')).length).toBe(1);
+      const [e] = await H.savedByTitle(page, 'No end given');
+      expect(new Date(e.end).getTime() - new Date(e.start).getTime()).toBe(3600000);
+    });
+
+    test('opening the page with only ?d= goes to that date, staying in the default view', async ({ page }) => {
+      test.skip(phone(page), 'phones fold the date into a shorter title');
+      await page.goto(`${H.APPS[app].path}?d=2026-11-03`);
+      await H.settled(page, app);
+      await expect(page.locator(app === 'sf' ? '.e-toolbar-item.e-date-range' : '[data-testid="current-date-range"]')).toContainText('November 2026');
+    });
+
+    test('claiming still completes when browser storage is blocked', async ({ page }) => {
+      test.fixme(app === 'sf', 'PRODUCTION: app.js clearLocalStorage() is unguarded; with blocked storage the claim callback throws before the redirect and the page sits on the spinner.');
+      await page.evaluate(() => {
+        CalendarDataService.checkExists = (slug, taken, free) => free();
+        CalendarDataService.createWithId = (slug, value, ok) => ok();   // the "server" accepts it
+        Storage.prototype.removeItem = () => { throw new Error('storage blocked'); };
+      });
+      await page.locator('#slug, input[aria-label="Custom URL slug"]').locator('visible=true').first().fill('blocked-storage-test');
+      await page.locator('button:has-text("Claim")').locator('visible=true').first().click();
+      await page.waitForURL(/blocked-storage-test/, { timeout: 10000 });
     });
 
     test('claiming a taken URL name explains it and offers free alternatives', async ({ page }) => {
@@ -331,3 +378,83 @@ for (const app of ['sf', 'nc']) {
     });
   });
 }
+
+// ---------------------------------------------------------------------------------------
+// All-day events in the zone that exposes every rounding mistake: Auckland is UTC+13 in
+// October. An all-day event must sit in the same month column in both apps, whichever form
+// wrote it (Syncfusion: local midnight .. next local midnight; the old NativeCal form: ..
+// 23:59:59.999), and one app's write must read back on the right day in the other.
+// ---------------------------------------------------------------------------------------
+test.describe('all-day events at UTC+13 (Pacific/Auckland)', () => {
+  test.use({ locale: 'en-US', timezoneId: 'Pacific/Auckland' });
+
+  // Oct 20 2026 in NZDT (UTC+13): local midnight is Oct 19 11:00Z.
+  const SF_FORM = { title: 'NZ holiday', start: '2026-10-19T11:00:00.000Z', end: '2026-10-20T11:00:00.000Z', isAllDay: true, type: 2 };
+  const OLD_NC_FORM = { title: 'NZ old form', start: '2026-10-20T11:00:00.000Z', end: '2026-10-21T10:59:59.999Z', isAllDay: true, type: 3 };
+
+  /** Which day number the chip sits in (by the month cell its centre falls inside). */
+  async function chipDay(page, app, title) {
+    const chip = await H.event(page, app, title).boundingBox();
+    const cx = chip.x + chip.width / 2, cy = chip.y + chip.height / 2;
+    for (let d = 1; d <= 31; d++) {
+      const box = await (await H.monthCell(page, app, d)).boundingBox();
+      if (box && cx >= box.x && cx <= box.x + box.width && cy >= box.y && cy <= box.y + box.height) return d;
+    }
+    return null;
+  }
+
+  for (const app of ['sf', 'nc']) {
+    test(`${H.APPS[app].label}: all-day events land on their own day, whichever form wrote them`, async ({ page }) => {
+      test.skip(phone(page), 'desktop geometry');
+      await H.openApp(page, app, { events: [SF_FORM, OLD_NC_FORM] });
+      expect(await chipDay(page, app, 'NZ holiday')).toBe(20);
+      expect(await chipDay(page, app, 'NZ old form')).toBe(21);
+    });
+  }
+
+  for (const [from, to] of [['sf', 'nc'], ['nc', 'sf']]) {
+    test(`an all-day event made in ${H.APPS[from].label} reads back on the same day in ${H.APPS[to].label}`, async ({ page, browser }) => {
+      test.skip(phone(page), 'desktop geometry');
+      await H.openApp(page, from, {});
+      await press(page, await H.monthCell(page, from, 24));
+      await page.locator(from === 'sf' ? '.e-quick-popup-wrapper.e-popup-open input.e-subject' : '[data-testid="quick-create-title"]').fill('Round trip');
+      await page.locator(from === 'sf' ? '.e-quick-popup-wrapper.e-popup-open .e-event-create' : '[data-testid="quick-create-save"]').click();
+      await expect.poll(async () => (await H.savedByTitle(page, 'Round trip')).length).toBe(1);
+      const [saved] = await H.savedByTitle(page, 'Round trip');
+      // The stored form is identical no matter which app wrote it.
+      expect(saved.start).toBe('2026-10-23T11:00:00.000Z');
+      expect(saved.end).toBe('2026-10-24T11:00:00.000Z');
+
+      const ctx = await browser.newContext({ baseURL: page.url().split('/').slice(0, 3).join('/'), locale: 'en-US', timezoneId: 'Pacific/Auckland', viewport: { width: 1280, height: 800 } });
+      const p2 = await ctx.newPage();
+      await H.openApp(p2, to, { events: [{ title: 'Round trip', start: saved.start, end: saved.end, isAllDay: true }] });
+      expect(await chipDay(p2, to, 'Round trip')).toBe(24);
+      await ctx.close();
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------------------
+// "+N more" popup housekeeping (NativeCal): it must not outlive the state it describes.
+// ---------------------------------------------------------------------------------------
+test.describe('+N more popup closes', () => {
+  test.beforeEach(async ({ page }) => {
+    test.skip(phone(page), 'desktop');
+    await H.openApp(page, 'nc', {});
+    await page.locator('[data-testid="more-events"]').first().click();
+    await expect(page.locator('[data-testid="more-popup"]')).toBeVisible();
+  });
+  test('on Escape', async ({ page }) => {
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-testid="more-popup"]')).toHaveCount(0);
+  });
+  test('when the view changes', async ({ page }) => {
+    // Not by clicking (any outside click closes it already): the view can also change from code, e.g. a ?v= link or the opening-view setting.
+    await page.evaluate(() => document.querySelector('#app')._vnode.component.proxy.$refs.cal.setView('Week'));
+    await expect(page.locator('[data-testid="more-popup"]')).toHaveCount(0);
+  });
+  test('when the date changes', async ({ page }) => {
+    await page.evaluate(() => document.querySelector('#app')._vnode.component.proxy.$refs.cal.step(1));
+    await expect(page.locator('[data-testid="more-popup"]')).toHaveCount(0);
+  });
+});

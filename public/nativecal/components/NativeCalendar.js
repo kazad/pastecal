@@ -47,7 +47,7 @@ const NativeCalendar = (() => {
         return `${pad(h)}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
     };
     // The stored instant -> the calendar day it stands for (see header).
-    const allDayDate = (v) => { const r = new Date(new Date(v).getTime() + 12 * 3600000); return new Date(r.getUTCFullYear(), r.getUTCMonth(), r.getUTCDate()); };
+    const allDayDate = (v) => Event.allDayToLocal(v);   // the same mapping as the grid, the feed and Syncfusion (+13h, so UTC+13 lands on the right day)
     const toFloating = (d) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()));
     const fromFloating = (u) => new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds());
     const utcStamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -274,7 +274,8 @@ const NativeCalendar = (() => {
             },
         },
         watch: {
-            view(v) { this.$emit('view-change', { view: v, date: this.date }); },
+            view(v) { this.morePop = null; this.$emit('view-change', { view: v, date: this.date }); },
+            date() { this.morePop = null; },
         },
         mounted() {
             this._tick = setInterval(() => { this.now = new Date(); }, 60000);
@@ -284,6 +285,8 @@ const NativeCalendar = (() => {
             this._onUp = (e) => this.onDragEnd(e);
             window.addEventListener('mousemove', this._onMove);
             window.addEventListener('mouseup', this._onUp);
+            this._onMoreEscape = (e) => { if (e.key === 'Escape' && this.morePop) this.morePop = null; };
+            document.addEventListener('keydown', this._onMoreEscape);
             this._onDocClick = (e) => { if (this.morePop && !e.target.closest('.nc-more-pop')) this.morePop = null; if (this.pickerOpen && !e.target.closest('.nc-picker, .nc-title')) this.pickerOpen = false; };
             document.addEventListener('mousedown', this._onDocClick);
             this.$nextTick(() => this.scrollToWorkHours());
@@ -294,6 +297,7 @@ const NativeCalendar = (() => {
             window.removeEventListener('mousemove', this._onMove);
             window.removeEventListener('mouseup', this._onUp);
             document.removeEventListener('mousedown', this._onDocClick);
+            document.removeEventListener('keydown', this._onMoreEscape);
         },
         methods: {
             // ---- navigation --------------------------------------------------------------

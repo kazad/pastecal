@@ -24,6 +24,7 @@ const day = (page, d, h = 0, m = 0) => page.evaluate(([dd, hh, mm]) => new Date(
  * Runs in the browser before any page script: seeds the homepage calendar and settings.
  * `opts.settings` (object) is saved as the global settings; leave it out to let the app
  * detect them from the browser locale (what a first-time visitor gets).
+ * `opts.events` replaces the seeded events with [{ title, start, end, isAllDay?, type?, ... }].
  */
 function seedInBrowser(opts) {
   const L = (d, h = 0, m = 0) => new Date(2026, 9, d, h, m).toISOString();
@@ -31,7 +32,7 @@ function seedInBrowser(opts) {
     id, title, description: '', repeat: '', recurrencerule: '', start, end, type: 1,
     recurrenceID: null, recurrenceException: null, isAllDay: false, ...extra,
   });
-  const events = opts.empty ? [ev('s0', 'Sample event', L(14, 12), L(14, 13))] : [
+  const events = opts.events ? opts.events.map((e, i) => ev('x' + i, e.title, e.start, e.end, e)) : opts.empty ? [ev('s0', 'Sample event', L(14, 12), L(14, 13))] : [
     ev('e1', 'Team standup', L(5, 9), L(5, 9, 30), { type: 1, recurrencerule: 'FREQ=WEEKLY;BYDAY=MO,WE,FR;INTERVAL=1;' }),
     ev('e2', 'Lunch with Sam', L(14, 12), L(14, 13), { type: 4 }),
     ev('e3', 'Dentist', L(14, 14), L(14, 15), { type: 2, description: 'Bring insurance card. https://example.com/dentist' }),
@@ -73,6 +74,23 @@ async function openApp(page, app, opts = {}) {
   await page.goto(APPS[app].path);
   await settled(page, app);
 }
+
+/**
+ * Open a NAMED calendar served by the fake in-memory store (see fake-store.js), so the page
+ * goes through CalendarDataService for real while the shared database is never touched.
+ */
+async function openFake(page, app, calendar) {
+  const { installFakeStore } = require('./fake-store');
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.addInitScript(() => { try { localStorage.setItem('pastecal_welcome_seen', '1'); } catch (e) { /* blocked */ } });
+  const fake = await installFakeStore(page, calendar);
+  await page.goto(APPS[app].path + calendar.id);
+  await settled(page, app);
+  return fake;
+}
+
+/** The Vue root's public instance, for calling the app's own methods from a test. */
+const vm = (page) => page.evaluateHandle(() => document.querySelector('#app')._vnode.component.proxy);
 
 async function settled(page, app) {
   await page.waitForSelector(app === 'sf' ? '.e-schedule .e-appointment' : '.nc .nc-bar, .nc .nc-timed, .nc .nc-agenda-item, .nc .nc-mini', { timeout: 20000 });
@@ -172,7 +190,7 @@ const savedEvents = (page) => page.evaluate(() => (JSON.parse(localStorage.getIt
 const savedByTitle = async (page, title) => (await savedEvents(page)).filter((e) => e.title === title);
 
 module.exports = {
-  APPS, NOW, EN_SETTINGS, day, openApp, settled, setView, monthCell, timeSlot, hitSlot, event, eventSel,
+  APPS, NOW, EN_SETTINGS, day, openApp, openFake, vm, settled, setView, monthCell, timeSlot, hitSlot, event, eventSel,
   quickPopup, quickCreate, editorDialog, openEditorFor, pressDeleteFor, confirmDialog, confirmButton,
   saveEditor, savedEvents, savedByTitle,
 };

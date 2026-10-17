@@ -780,7 +780,9 @@ const CalendarVueApp = {
         },
 
         clearLocalStorage() {
-            localStorage.removeItem("calendar");
+            // Blocked storage must not stop the claim from finishing (it would leave the
+            // page on the spinner, before the redirect).
+            try { localStorage.removeItem("calendar"); } catch (e) { /* blocked */ }
         },
 
         resetToDefaults() {
@@ -1404,7 +1406,10 @@ const CalendarVueApp = {
 
         /** The feed to hand out for subscribing: read-only when there is one, so subscribing never spreads edit access. */
         getSubscribeICSURL() {
-            return this.getReadOnlyICSURL() || this.getEditableICSURL();
+            // Never the editable feed: these buttons hand the URL to third parties (Google,
+            // Outlook, the OS), and the editable one carries the secret edit id. With no
+            // read-only link yet the subscribe buttons are simply not offered.
+            return this.getReadOnlyICSURL();
         },
 
         /** webcal:// hands the feed to the OS default calendar app (one tap instead of copy-paste). */
