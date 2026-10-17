@@ -79,11 +79,11 @@ async function openApp(page, app, opts = {}) {
  * Open a NAMED calendar served by the fake in-memory store (see fake-store.js), so the page
  * goes through CalendarDataService for real while the shared database is never touched.
  */
-async function openFake(page, app, calendar) {
+async function openFake(page, app, calendar, opts = {}) {
   const { installFakeStore } = require('./fake-store');
   await page.clock.setFixedTime(new Date(NOW));
   await page.addInitScript(() => { try { localStorage.setItem('pastecal_welcome_seen', '1'); } catch (e) { /* blocked */ } });
-  const fake = await installFakeStore(page, calendar);
+  const fake = await installFakeStore(page, calendar, opts);
   await page.goto(APPS[app].path + calendar.id);
   await settled(page, app);
   return fake;

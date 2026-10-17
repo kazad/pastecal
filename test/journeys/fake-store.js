@@ -7,13 +7,13 @@
  * stubs the lookup Cloud Function, and silences AuthorSignal (it writes to the real database).
  * Nothing else is faked: sync() runs its real transaction body against this store.
  *
- *   const fake = await installFakeStore(page, { id: 'fakecal', title: 'Fake', events: [...], options: {} });
+ *   const fake = await installFakeStore(page, { id: 'fakecal', title: 'Fake', events: [...], options: {} }, { history: [{ key, agoMs, removedEvents, ... }] });
  *   await page.goto('/nativecal/fakecal');
  *   await fake.node(page)  // what the "server" holds
  */
 
-async function installFakeStore(page, calendar) {
-  await page.addInitScript((cal) => {
+async function installFakeStore(page, calendar, { history = null } = {}) {
+  await page.addInitScript(([cal, hist]) => {
     const nodes = { [cal.id]: JSON.parse(JSON.stringify(cal)) };
     const listeners = {};
     const clone = (v) => (v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)));
@@ -33,8 +33,10 @@ async function installFakeStore(page, calendar) {
         if (done) done(null, true, snap(nodes[id]));
       },
     });
-    window.__fake = { nodes, writes: 0, root: { child } };
-  }, calendar);
+    // history rows as the /history log holds them; savedAt is given as `agoMs` against the (fixed) page clock
+    const rows = (hist || []).map((h) => { const r = { ...h, savedAt: Date.now() - h.agoMs }; delete r.agoMs; return r; });
+    window.__fake = { nodes, writes: 0, history: rows, root: { child } };
+  }, [calendar, history]);
 
   await page.route(/\/services\/CalendarDataService\.js/, async (route) => {
     const res = await route.fetch();
@@ -44,6 +46,7 @@ async function installFakeStore(page, calendar) {
       body: body + `
 ;(function () {
   CalendarDataService.db = window.__fake.root;
+  CalendarDataService.loadUndoEntries = async () => window.__fake.history.map((r) => JSON.parse(JSON.stringify(r)));
   CalendarDataService.lookupCalendar = async (slug) => ({ data: { found: true, isReadOnly: false, actualSlug: slug } });
 })();`,
     });

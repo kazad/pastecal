@@ -124,9 +124,7 @@ for (const app of ['sf', 'nc']) {
 
     test('delete then undo with Cmd/Ctrl+Z brings the event back', async ({ page }) => {
       test.skip(phone(page), 'keyboard shortcut');
-      test.fixme(true, app === 'sf'
-        ? 'PRODUCTION BUG (found by this test): app.js _undoShortcutHandler bails when document.querySelector(\'[aria-modal="true"]\') matches, and Syncfusion keeps aria-modal="true" on its CLOSED editor/quick dialogs, so after any dialog has been opened once Cmd+Z does nothing. NativeCal has no Cmd+Z undo at all.'
-        : 'NativeCal has no Cmd/Ctrl+Z or server-history undo. Needs EventStore wiring like app.js store().');
+      test.fixme(app === 'sf', 'PRODUCTION BUG (found by this test): app.js _undoShortcutHandler bails when document.querySelector(\'[aria-modal="true"]\') matches, and Syncfusion keeps aria-modal="true" on its CLOSED editor/quick dialogs, so after any dialog has been opened once Cmd+Z does nothing. NativeCal checks its own open dialogs instead.');
       await H.pressDeleteFor(page, app, 'Lunch with Sam');
       await H.confirmButton(page, app, 'DELETE');
       await expect.poll(async () => (await H.savedByTitle(page, 'Lunch with Sam')).length).toBe(0);

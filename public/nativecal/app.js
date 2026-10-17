@@ -214,6 +214,10 @@ const CalendarVueApp = {
             EXTRA_COLORS: EXTRA_COLORS,
             MAX_COLORS: MAX_COLORS,
             colorFilters: COLORS.map(() => true), // allow all color types by default
+            undoEntries: [],            // changes this calendar can undo (read from /history)
+            showRecentChanges: false,   // the recent-changes dialog
+            lastEditedAt: null,         // server ms of the last real edit (/history_meta)
+            serverTimeOffset: 0,        // server clock minus ours
             lastSeenAt: null,     // when this browser last opened THIS calendar (before this visit)
             visibleRange: null,   // { start, end } ms of the dates the grid shows, reported by NativeCalendar
 
@@ -289,6 +293,48 @@ const CalendarVueApp = {
                     recurrencerule: Event.allDayRuleToLocal(e.recurrencerule) }
                 : e);
         },
+        changesByDay() {
+            const dayKey = (ms) => {
+                const d = new Date(ms);
+                return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+            };
+            const startOfDay = (ms) => {
+                const d = new Date(ms);
+                d.setHours(0, 0, 0, 0);
+                return d.getTime();
+            };
+            const today = startOfDay(Date.now());
+            const label = (ms) => {
+                const days = Math.round((today - startOfDay(ms)) / 86400000);
+                if (days <= 0) return 'Today';
+                if (days === 1) return 'Yesterday';
+                if (days < 7) return new Date(ms).toLocaleDateString(undefined, { weekday: 'long' });
+                return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            };
+
+            const groups = [];
+            for (const entry of this.undoEntries) {   // already newest-first
+                const key = dayKey(entry.savedAt);
+                let g = groups[groups.length - 1];
+                if (!g || g.key !== key) {
+                    g = { key, label: label(entry.savedAt), entries: [], unseen: 0 };
+                    groups.push(g);
+                }
+                // A change is "new to you" only if it landed after your last visit AND
+                // you have visited before -- on a first visit the whole history is new,
+                // and flagging all of it says nothing.
+                if (this.lastSeenAt && entry.savedAt > this.lastSeenAt) g.unseen += 1;
+                g.entries.push(entry);
+            }
+            return groups;
+        },
+
+        /** How many changes landed since this browser last opened the calendar. */
+        unseenChangeCount() {
+            if (!this.lastSeenAt) return 0;
+            return this.undoEntries.filter(e => e.savedAt > this.lastSeenAt).length;
+        },
+
         // "N events are hidden" banner (issue #41): the color filter outlives the search panel,
         // so whenever any color is off the grid says so, where the user is already looking.
         isColorFilterActive() {
@@ -418,6 +464,31 @@ const CalendarVueApp = {
         CalendarDataService.onSyncMerged = (counts) => { track(a => a.syncMerged(counts)); };
         CalendarDataService.onSyncShape = (shape) => { track(a => a.syncShape(shape)); };
 
+        // Undo bookkeeping, deliberately non-reactive: what this session already undid, so the
+        // /history fallback of a later Cmd+Z does not re-apply it (or undo the undo).
+        this._handledUndo = [];
+        this._undoneHistoryKeys = new Set();
+
+        // Cmd/Ctrl+Z is the reflex when something disappears. Ignored while typing (it still means
+        // "undo my text") and while a dialog is open (an undo under an open editor changes the event
+        // it is about to save).
+        this._undoShortcutHandler = (e) => {
+            const isZ = typeof e.key === 'string' && e.key.toLowerCase() === 'z';
+            if (!((e.metaKey || e.ctrlKey) && isZ) || e.shiftKey) return;
+            const el = document.activeElement;
+            const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+            const dialogOpen = this.showEditor || this.confirmDialog || this.showRecentChanges || this.showClaimDialog
+                || this.showQuickCreate || !!document.querySelector('.pc-modal');
+            if (dialogOpen || typing) return;
+            if (!this.isExisting && !this.store().canUndo) return;
+            e.preventDefault();
+            // This visit's last change is known exactly; undo it directly. Otherwise fall back to
+            // server history (after a reload, or for a change made in another browser).
+            if (this.store().canUndo && this.undoLastLocal()) return;
+            this.undoLastChange();
+        };
+        window.addEventListener('keydown', this._undoShortcutHandler);
+
         // Same save-safety nets as the main app. An event the write path had to drop, or a
         // write that did not commit, is said out loud instead of left looking saved.
         CalendarDataService.onIncompleteEvents = (dropped) => {
@@ -446,6 +517,7 @@ const CalendarVueApp = {
         // Escape closes the open header panel / claim dialog, as in the main app.
         this._onPanelEscape = (e) => {
             if (e.key !== 'Escape') return;
+            if (this.showRecentChanges) { this.showRecentChanges = false; return; }
             if (this.showClaimDialog) { this.showClaimDialog = false; return; }
             if (this.confirmDialog || this.showEditor || this.showPopover || this.showQuickCreate) return;   // those close first (_onKeydown)
             if (this.showSettings) { this.showSettings = false; return; }
@@ -540,8 +612,8 @@ const CalendarVueApp = {
                     this.$nextTick(() => { this.isApplyingRemote = false; });
                     // "Edited N ago" in the header. Deferred: the stamp is written by a
                     // Cloud Function reacting to this same write.
-                    clearTimeout(this._editStampTimer);
-                    this.loadLastEdit();
+                    this.watchLastEdited(this.calendar.id);
+                    this.loadLastEdit();   // seed from the calendar's own stamp until the listener answers
                     console.log('[CalendarDataService] Calendar imported, defaultView:', this.calendar?.options?.defaultView);
                     this.ensureCalendarOptionsDefaults();
                     // Update custom view in schedule with calendar's settings
@@ -664,6 +736,25 @@ const CalendarVueApp = {
     },
 
     watch: {
+        // Move focus into the Recent changes dialog when it opens and give it back to
+        // whatever opened it on close, so keyboard and screen-reader users are not left
+        // stranded on the page behind a modal.
+        showRecentChanges(open) {
+            if (open) {
+                this._recentChangesOpener = document.activeElement;
+                this.$nextTick(() => {
+                    const panel = this.$refs.recentChangesPanel;
+                    if (panel) panel.focus();
+                });
+            } else {
+                const opener = this._recentChangesOpener;
+                this._recentChangesOpener = null;
+                if (opener && document.contains(opener) && typeof opener.focus === 'function') {
+                    opener.focus();
+                }
+            }
+        },
+
         showShare(newValue) {
             if (newValue) {
                 this.updateCurrentViewURL();
@@ -698,6 +789,7 @@ const CalendarVueApp = {
                 if (!this.isExisting) {
                     this.saveLocalStorage();
                 } else {
+                    this.saveLocalBackup();
                     // because calendar.options.notes may be noisy
                     CalendarDataService.debounce_sync(this.calendar);
                 }
@@ -775,6 +867,8 @@ const CalendarVueApp = {
 
 
     beforeUnmount() {
+        this.unwatchLastEdited();
+        window.removeEventListener('keydown', this._undoShortcutHandler);
         document.removeEventListener("keydown", this._onKeydown);
         document.removeEventListener("pointerdown", this._onDocPointerDown, true);
     },
@@ -983,6 +1077,45 @@ const CalendarVueApp = {
             }
         },
 
+        // A per-browser copy of the last good state of a NAMED calendar. Until now a
+        // named calendar had no local copy at all -- saveLocalStorage() is homepage-only
+        // -- so an edit that never reached the server (offline, closed tab, or the Sept
+        // 2026 save bug) existed nowhere once the tab was gone.
+        //
+        // This is a net for the person who did the editing, not a guarantee: it is
+        // per-device, cleared with site data, and can be stale if someone else edited
+        // since. It is never auto-applied; the server-side /history node is the durable
+        // record. Kept for the last three calendars visited so it stays bounded.
+        //
+        // Never overwrites a copy that has events with one that has none: the failure this
+        // exists for is precisely "the events just vanished", and recording that state
+        // would destroy the one copy worth keeping.
+        saveLocalBackup() {
+            if (!this.calendar || !this.calendar.id || !this.isExisting) return;
+            try {
+                const key = 'pastecal_backup_' + this.calendar.id;
+                const events = this.calendar.events || [];
+                if (events.length === 0) {
+                    const existing = JSON.parse(localStorage.getItem(key) || 'null');
+                    if (existing && existing.events && existing.events.length > 0) return;
+                }
+                localStorage.setItem(key, JSON.stringify({
+                    savedAt: Date.now(),
+                    id: this.calendar.id,
+                    title: this.calendar.title,
+                    options: this.calendar.options,
+                    events,
+                }));
+                const index = JSON.parse(localStorage.getItem('pastecal_backup_index') || '[]')
+                    .filter(k => k !== key);
+                index.push(key);
+                while (index.length > 3) localStorage.removeItem(index.shift());
+                localStorage.setItem('pastecal_backup_index', JSON.stringify(index));
+            } catch (e) {
+                // Quota or private mode. The server is the store; this is only a net.
+            }
+        },
+
         updateCalendarView() {
             // NativeCal: Reactivity is handled by Vue props binding to <native-calendar :events="calendar.events">
             // No manual sync needed.
@@ -1164,22 +1297,11 @@ const CalendarVueApp = {
 
         _applyEvents(next, undoText) {
             this.editorSaved = true;
-            const before = this.calendar.events;
-            this._declareShrink(before, next);
-            this.calendar.setEvents(next);
+            const label = String(undoText || 'Edited events');
+            const r = this._commitList(next, label);
             // Deletes can be taken back in both looks (the main app toasts "Deleted ... Undo"); a move only in v2.
-            if (!undoText || (!this.ux2 && !/^Deleted/.test(undoText))) return;
-            const snap = (list) => new Map(list.filter(e => e && e.id).map(e => [e.id, JSON.stringify(e)]));
-            const was = snap(before), now = snap(next);
-            const touched = [...new Set([...was.keys(), ...now.keys()])].filter(id => was.get(id) !== now.get(id));
-            this.showSnackbar(undoText, () => {
-                const cur = this.calendar.events;
-                const out = cur.filter(e => !touched.includes(e.id) || was.has(e.id))
-                    .map(e => touched.includes(e.id) ? new Event(JSON.parse(was.get(e.id))) : e);
-                for (const id of touched) if (was.has(id) && !out.some(e => e.id === id)) out.push(new Event(JSON.parse(was.get(id))));
-                this._declareShrink(cur, out);
-                this.calendar.setEvents(out);
-            });
+            if (!r.ok || !undoText || (!this.ux2 && !/^Deleted/.test(undoText))) return;
+            this.showSnackbar(undoText, () => this.undoLastLocal());
         },
 
         showSnackbar(text, undo) {
@@ -1339,7 +1461,7 @@ const CalendarVueApp = {
                 events.push(new Event(this.toStoredEvent(data, null)));
                 track(a => a.eventAdded('grid', this.calendar));
             }
-            this.calendar.setEvents(events);
+            this._commitList(events, _occurrenceOf ? 'Edited event' : (data.id ? `Edited "${data.title || '(No title)'}"` : `Added "${data.title || '(No title)'}"`));
             if (typeof AuthorSignal !== 'undefined') AuthorSignal.touch(this.calendar.id);
             this.closeEditor();
         },
@@ -1895,15 +2017,9 @@ const CalendarVueApp = {
                 const startMs = new Date(start).getTime();
                 if (!isNaN(startMs)) end = new Date(startMs + 3600000).toISOString();
             }
-            const newEvent = new Event({
-                title: event.subject,
-                start,
-                end,
-                type: event.type || 1,
-                isAllDay: !!event.isAllDay
-            });
-            this.calendar.events.push(newEvent);
-            this.calendar.setEvents(this.calendar.events);
+            const r = this.store().dispatch({ type: 'add', event: { title: event.subject, start, end, type: event.type || 1, isAllDay: !!event.isAllDay } },
+                { label: `Added "${(event.subject || '').trim()}"` });
+            if (!r.ok) return;
             if (this.isExisting && typeof AuthorSignal !== 'undefined') AuthorSignal.touch(this.calendar.id);
             track(a => a.eventAdded('quick_add', this.calendar));
         },
@@ -2352,27 +2468,6 @@ const CalendarVueApp = {
             this.calendar.options.notes = newNotes;
         },
 
-        /** Header "Edited 2d ago": calendar.lastEditedAt, as the main app reads it. */
-        async loadLastEdit() {
-            if (!this.calendar?.id) return;
-            try {
-                // On the calendar itself (CalendarDataService._lastEditedAt); /history_meta once
-                // for a calendar not edited since that field existed.
-                let at = this.calendar.lastEditedAt || null;
-                if (!at && !this._lastEditMetaRead) {
-                    this._lastEditMetaRead = true;
-                    this._lastEditMeta = (await firebase.database().ref('/history_meta/' + this.calendar.id + '/lastEditedAt').once('value')).val();
-                }
-                at = at || this._lastEditMeta || null;
-                if (!at) { this.lastEditLabel = ''; return; }
-                const s = Math.max(0, Math.round((Date.now() - at) / 1000)), m = Math.round(s / 60), h = Math.round(m / 60), d = Math.round(h / 24);
-                const ago = s < 60 ? 'just now' : m < 60 ? `${m}m ago` : h < 24 ? `${h}h ago` : d < 7 ? `${d}d ago`
-                    : d < 35 ? `${Math.round(d / 7)}w ago` : d < 365 ? `${Math.round(d / 30)}mo ago` : `${Math.round(d / 365)}y ago`;
-                this.lastEditLabel = `Edited ${ago}`;
-                this.lastEditExact = new Date(at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-            } catch (err) { /* the label is a nicety; never break the header over it */ }
-        },
-
         /** The pill copies the VIEW-ONLY link (falling back to the edit link), as in the main app. */
         copyShareLink() {
             const url = this.getReadOnlyURL() || this.getEditableURL();
@@ -2429,9 +2524,808 @@ const CalendarVueApp = {
             this.isReadOnly = this.normalizeBoolean(val);
         },
 
-        showToast(message, type = 'info') {
-            this.$refs.toast.display(message, type);
+        showToast(message, type = 'info', options = {}) {
+            this.$refs.toast.display(message, type, options);
         },
+
+        /**
+         * The EventStore for this calendar -- the one place events change. It saves through
+         * the existing path (calendar.setEvents -> CalendarDataService), so what is stored
+         * and how it syncs are unchanged; it decides WHAT goes into that list.
+         */
+        store() {
+            if (!this._eventStore) {
+                this._eventStore = new EventStore({
+                    getEvents: () => this.calendar.events,
+                    commit: (list, info) => {
+                        // The write gate refuses a save that shrinks the calendar unless the
+                        // shrink was declared. The store knows the exact number, so it is
+                        // declared here and nowhere else.
+                        // Named by key as well, so a refused write knows WHICH rows were deleted
+                        // on purpose instead of guessing (see CalendarDataService.sync).
+                        if (info.shrink) {
+                            const kept = new Set(list.map(EventStore.keyOf));
+                            CalendarDataService.declareIntent(info.shrink,
+                                (this.calendar.events || []).map(EventStore.keyOf).filter(k => !kept.has(k)));
+                        }
+                        this.calendar.setEvents(list);
+                    },
+                    onError: (err, command) => {
+                        console.warn('[store] command failed:', err.message, command);
+                        track(a => a.jsError('command_failed', err.message, (command && command.label) || (command && command.type) || 'command'));
+                        this.showToast(`Couldn't save that change: ${err.message.replace(/^\w+: /, '')}`, 'error');
+                    },
+                });
+            }
+            return this._eventStore;
+        },
+
+        // Every list-shaped write (editor save, delete, drag, repeat edits) goes through the store as one
+        // undoable batch: the rows that differ become commands, so Undo puts back exactly those rows.
+        _commitList(next, label) {
+            const commands = EventStore.changesBetween(this.calendar.events, next);
+            if (!commands.length) return { ok: true };
+            return this.store().dispatch({ type: 'batch', commands, label }, { label });
+        },
+
+        // Read the changes this calendar can undo. /history is written by a Cloud Function
+        // on every write that changed events, and is read-only to clients -- so this is a
+        // plain read with nothing to keep in sync.
+        //
+        // Only called when someone looks (the panel, Settings, a Cmd+Z with nothing local
+        // to undo): the log can be large, and the header label has its own live stamp.
+        async loadUndoEntries() {
+            // Calls overlap (open panel + Cmd+Z + a refresh after an undo). Only the newest
+            // may assign, or a slow older read would overwrite a fresher list.
+            const seq = (this._undoLoadSeq = (this._undoLoadSeq || 0) + 1);
+            const calendarId = this.calendar.id;
+            if (!this.isExisting || !calendarId) {
+                this.undoEntries = [];
+                return this.undoEntries;
+            }
+            try {
+                let rows = [];
+                if (typeof CalendarDataService.loadUndoEntries === 'function') {
+                    const cloudRows = await CalendarDataService.loadUndoEntries(calendarId);
+                    if (Array.isArray(cloudRows) && cloudRows.length) {
+                        rows = cloudRows;
+                    }
+                }
+                if (!rows.length && typeof firebase !== 'undefined' && firebase.database) {
+                    // Only the newest 20 entries are ever shown, so only they are downloaded:
+                    // a calendar's history is 10-20x the calendar itself.
+                    const snap = await firebase.database()
+                        .ref('/history/' + calendarId).orderByKey().limitToLast(20).once('value');
+                    snap.forEach(c => { rows.push({ key: c.key, ...c.val() }); });
+                }
+                if (seq !== this._undoLoadSeq || calendarId !== this.calendar.id) return this.undoEntries;
+
+                rows.sort((a, b) => b.savedAt - a.savedAt);
+
+                const keyOf = this.eventKey;
+                // Full events, not just ids: detecting an EDIT means comparing values.
+                const live = this.calendar.events.map(e => JSON.parse(JSON.stringify(e)));
+                const label = (e) => ({ title: this.eventName(e), when: this.describeEventTime(e) });
+                // 'added' entries carry no snapshot, so the chain steps over them.
+                const snapshotNear = (from, step) => {
+                    for (let j = from; j >= 0 && j < rows.length; j += step) {
+                        if (rows[j].events) return rows[j].events;
+                    }
+                    return null;
+                };
+
+                const detailed = rows.slice(0, 20).map((r, i) => {
+                    // Current entries say exactly what they did. Firebase drops empty
+                    // arrays, so an 'added' entry (which also has no snapshot) is
+                    // recognized by the missing snapshot rather than by its delta fields.
+                    const isDelta = !!(r.removedEvents || r.changedEvents || (r.kind === 'added' && !r.events));
+                    let lostEvents, editedPairs, addedEvents, delta;
+
+                    if (isDelta) {
+                        lostEvents = r.removedEvents || [];
+                        editedPairs = (r.changedEvents || []).filter(p => p && p.from && p.to);
+                        addedEvents = r.addedEvents || [];
+                        delta = { removed: lostEvents, changed: editedPairs, added: addedEvents };
+                    } else {
+                        // Legacy entry: only the calendar as it was BEFORE the change. What
+                        // it cost is the difference from whatever came next -- the next
+                        // newer snapshot (rows are newest-first), or the live calendar.
+                        const before = r.events || [];
+                        const after = snapshotNear(i - 1, -1) || live;
+                        const stillThere = new Set(after.map(keyOf));
+                        lostEvents = before.filter(e => !stillThere.has(keyOf(e)));
+                        // Only what the chain itself proves this change removed is safe to
+                        // put back. A legacy entry is never used to remove or revert.
+                        delta = { removed: lostEvents.slice(), changed: [], added: [] };
+
+                        // The server counted a removal but the comparison found none: a
+                        // later change put the events back (e.g. an undo). Name them from
+                        // the next OLDER snapshot so the row is not a nameless "1 event
+                        // deleted" -- display only; they are already on the calendar.
+                        if (!lostEvents.length && (r.removed || 0) > 0) {
+                            const reference = snapshotNear(i + 1, 1) || live;
+                            const refKeys = new Set(reference.map(keyOf));
+                            const candidates = before.filter(e => !refKeys.has(keyOf(e)));
+                            lostEvents = candidates.length ? candidates : before.slice(-(r.removed || 1));
+                        }
+
+                        const afterByKey = new Map(after.map(e => [keyOf(e), e]));
+                        editedPairs = before
+                            .filter(e => afterByKey.has(keyOf(e)))
+                            .map(e => ({ from: e, to: afterByKey.get(keyOf(e)) }));
+                        const beforeKeys = new Set(before.map(keyOf));
+                        addedEvents = (r.addedEvents && r.addedEvents.length)
+                            ? r.addedEvents
+                            : after.filter(e => !beforeKeys.has(keyOf(e)));
+                    }
+
+                    // An edit row names the event and says what changed; a pair whose
+                    // difference no person would notice is not listed.
+                    const visibleEdits = editedPairs.filter(pair => this.describeEventDiff(pair.from, pair.to));
+                    const edited = visibleEdits.map(pair => ({
+                        title: this.eventName(pair.from),
+                        change: this.describeEventDiff(pair.from, pair.to),
+                    }));
+                    const lost = lostEvents.map(label);
+                    const added = addedEvents.map(label);
+
+                    // The events this entry touched -- what collapsing and the "already
+                    // undone" check compare, since titles are neither unique nor stable.
+                    const keys = [...new Set([
+                        ...lostEvents.map(keyOf),
+                        ...visibleEdits.map(p => keyOf(p.from)),
+                        ...addedEvents.map(keyOf),
+                    ])].sort();
+                    const n = lost.length;
+
+                    return {
+                        key: r.key,
+                        savedAt: r.savedAt,
+                        // Which browser wrote it (null on entries from before writers
+                        // were recorded). Collapsing and Cmd+Z both go by it.
+                        writer: r.writer || null,
+                        keys,
+                        lost,
+                        edited,
+                        added,
+                        // One per history entry, newest first. A collapsed row undoes every
+                        // part in turn rather than jumping back to the oldest snapshot.
+                        parts: [{ key: r.key, savedAt: r.savedAt, writer: r.writer || null, keys, delta }],
+                        // An addition has nothing to put back -- the event is already
+                        // there. Listing it without a button is honest; a no-op Restore is
+                        // not. (Cmd+Z can still take an addition back: undoLastChange.)
+                        canRestore: delta.removed.length > 0 || delta.changed.length > 0,
+                        what: this.describeChange(r, lost, edited, added),
+                        when: this.describeWhen(r.savedAt),
+                        // Terse for the row's right-hand column; the full timestamp rides
+                        // along for the tooltip, so nothing is lost by keeping it short.
+                        ago: this.describeAgo(r.savedAt),
+                        // Clock time, for use under a day heading where "1d ago" on every
+                        // row is both redundant and unscannable. The heading carries the
+                        // date; this carries the time within it.
+                        atTime: new Date(r.savedAt).toLocaleTimeString(undefined, {
+                            hour: 'numeric', minute: '2-digit',
+                        }),
+                        whenExact: this.describeExact(r.savedAt),
+                        // "Restore" is the word people expect for this, and naming the
+                        // unit keeps a count from reading as a bare number ("Put back 2").
+                        restoreLabel: n === 1 ? 'Restore event'
+                            : n > 1 ? `Restore ${n} events`
+                                : edited.length === 1 ? 'Undo this edit'
+                                    : edited.length > 1 ? `Undo ${edited.length} edits`
+                                        : 'Undo this change',
+                    };
+                });
+
+                this.undoEntries = this.collapseSessions(detailed).slice(0, 10);
+                // An old calendar may predate the lastEditedAt stamp; the log still knows.
+                const newest = this.undoEntries[0];
+                if (newest && newest.savedAt > (this.lastEditedAt || 0)) {
+                    this.lastEditedAt = newest.savedAt;
+                    this.refreshRelativeTimes();
+                }
+            } catch (err) {
+                // Never let a failed read break the settings panel.
+                console.warn('[app] could not load undo history', err);
+            }
+            return this.undoEntries;
+        },
+
+        /**
+         * Keep "Edited N ago" current from /history_meta/<id>/lastEditedAt, which the
+         * server stamps on every real edit. A live listener updates the label when
+         * somebody else changes a link-shared calendar while it is open -- the question it
+         * exists to answer -- without downloading the history log on every echo.
+         */
+        watchLastEdited(calendarId) {
+            if (!calendarId || typeof firebase === 'undefined') return;
+            if (this._lastEditedRef && this._lastEditedId === calendarId) return;
+            this.unwatchLastEdited();   // a different calendar: drop the old listener
+
+            const db = firebase.database();
+            this._lastEditedId = calendarId;
+            this._lastEditedRef = db.ref('/history_meta/' + calendarId + '/lastEditedAt');
+            this._lastEditedCb = this._lastEditedRef.on('value', (snap) => {
+                const at = snap.val();
+                if (typeof at === 'number') this.lastEditedAt = Math.max(at, this.lastEditedAt || 0);
+                this.refreshRelativeTimes();
+                // The list is only worth refreshing while someone is looking at it.
+                // Deferred, since the history entry may land just after the stamp.
+                if (this.showRecentChanges || this.showSettings) {
+                    clearTimeout(this._undoRefreshTimer);
+                    this._undoRefreshTimer = setTimeout(() => this.loadUndoEntries(), 1200);
+                }
+            }, (err) => console.warn('[app] could not watch lastEditedAt', err));
+
+            // Our clock may be minutes off; "Edited 5m ago" for an edit made just now
+            // reads as somebody else's change.
+            this._serverOffsetRef = db.ref('.info/serverTimeOffset');
+            this._serverOffsetCb = this._serverOffsetRef.on('value', (snap) => {
+                this.serverTimeOffset = Number(snap.val()) || 0;
+                this.refreshRelativeTimes();
+            });
+
+            // Relative labels go stale while the tab sits open ("just now" for an hour).
+            clearInterval(this._relativeTimeTimer);
+            this._relativeTimeTimer = setInterval(() => this.refreshRelativeTimes(), 60 * 1000);
+        },
+
+        unwatchLastEdited() {
+            if (this._lastEditedRef) this._lastEditedRef.off('value', this._lastEditedCb);
+            if (this._serverOffsetRef) this._serverOffsetRef.off('value', this._serverOffsetCb);
+            clearInterval(this._relativeTimeTimer);
+            clearTimeout(this._undoRefreshTimer);
+            this._lastEditedRef = this._serverOffsetRef = null;
+            this._lastEditedCb = this._serverOffsetCb = null;
+            this._lastEditedId = null;
+            this._relativeTimeTimer = null;
+        },
+
+        /**
+         * Seed "Edited N ago" from the stamp that travels with the calendar (written by
+         * CalendarDataService on every save) when the live /history_meta listener has not
+         * answered yet, or the calendar has no server stamp. No network read: the server's
+         * stamp, on the server's clock, always wins once it arrives.
+         */
+        loadLastEdit() {
+            if (this.lastEditedAt == null && this.calendar && this.calendar.lastEditedAt) {
+                this.lastEditedAt = this.calendar.lastEditedAt;
+            }
+            this.refreshRelativeTimes();
+        },
+
+        /** Re-render every relative time from its stored timestamp. */
+        refreshRelativeTimes() {
+            // Always relative and always short -- "Edited 2d ago" is scannable at a glance
+            // where an absolute date is not; the exact time is one hover away.
+            const at = this.lastEditedAt;
+            this.lastEditLabel = at ? `Edited ${this.describeAgo(at)}` : '';
+            this.lastEditExact = at ? this.describeExact(at) : '';
+            for (const entry of this.undoEntries) {
+                entry.ago = this.describeAgo(entry.savedAt);
+                entry.when = this.describeWhen(entry.savedAt);
+            }
+        },
+
+        /** Now, on the server's clock -- the clock history timestamps are written in. */
+        serverNow() {
+            return Date.now() + (this.serverTimeOffset || 0);
+        },
+
+        /** An event's identity: an occurrence exception shares its series' id. */
+        eventKey(e) {
+            return `${e.id}|${e.recurrenceID ?? ''}`;
+        },
+
+        eventName(e) {
+            return e && e.title && e.title.trim() ? e.title.trim() : 'Untitled event';
+        },
+
+        /**
+         * Two versions of an event are the same if nothing a person would see differs.
+         * Firebase drops empty values and dates can round-trip as different strings, so
+         * compare normalized rather than with JSON equality.
+         */
+        sameEvent(a, b) {
+            if (!a || !b) return false;
+            const norm = (v) => (v === undefined || v === null || v === '') ? null : v;
+            const when = (v) => Event.toISOStringOrNull(v);
+            return norm(a.title) === norm(b.title)
+                && when(a.start) === when(b.start) && when(a.end) === when(b.end)
+                && norm(a.description) === norm(b.description)
+                && String(a.type ?? 1) === String(b.type ?? 1)
+                && !!a.isAllDay === !!b.isAllDay
+                && norm(a.recurrencerule) === norm(b.recurrencerule)
+                && norm(a.recurrenceException) === norm(b.recurrenceException);
+        },
+
+        /** What turned `before` into `after`, in the same shape the server records. */
+        deltaBetween(before, after) {
+            const keyOf = this.eventKey;
+            const plain = (e) => JSON.parse(JSON.stringify(e));
+            const afterByKey = new Map(after.map(e => [keyOf(e), e]));
+            const beforeKeys = new Set(before.map(keyOf));
+            const delta = { removed: [], changed: [], added: [] };
+            for (const e of before) {
+                const now = afterByKey.get(keyOf(e));
+                if (!now) delta.removed.push(plain(e));
+                else if (!this.sameEvent(e, now)) delta.changed.push({ from: plain(e), to: plain(now) });
+            }
+            for (const e of after) {
+                if (!beforeKeys.has(keyOf(e))) delta.added.push(plain(e));
+            }
+            return delta;
+        },
+
+        /**
+         * Work out what undoing these changes would do to the calendar AS IT IS NOW,
+         * without doing it. Deltas are applied in the order given (newest first).
+         *
+         * A targeted patch, never a snapshot restore: putting back an old snapshot also
+         * wiped every later add and edit, by anyone. So each part is reversed only where
+         * the calendar still shows it -- a deleted event comes back only if it is missing,
+         * an edit is reverted only if the event still holds the edited version, and an
+         * addition is removed only if it is still there untouched. Anything changed since
+         * is left alone and reported.
+         */
+        planUndo(deltas) {
+            const keyOf = this.eventKey;
+            const next = this.calendar.events.map(e => new Event(e));
+            const at = (k) => next.findIndex(e => keyOf(e) === k);
+            const plan = { next, restored: [], reverted: [], removed: [], skipped: [] };
+
+            // Each reversal checks the calendar as it is now: 'done' (already as it was),
+            // 'skip' (changed since) or 'apply'.
+            const restoreOp = (e) => ({
+                subject: e, list: plan.restored,
+                check: () => (at(keyOf(e)) !== -1 ? 'done' : 'apply'),
+                apply: () => next.push(new Event(e)),
+            });
+            const removeOp = (e) => ({
+                subject: e, list: plan.removed,
+                check: () => {
+                    const i = at(keyOf(e));
+                    if (i === -1) return 'done';
+                    return this.sameEvent(next[i], e) ? 'apply' : 'skip';
+                },
+                apply: () => next.splice(at(keyOf(e)), 1),
+            });
+            const revertOp = ({ from, to }) => {
+                // The edit touched nothing but the series' exception dates -- what editing
+                // or deleting ONE occurrence does to the master. Reverting the whole master
+                // would also wipe exception dates added since (another occurrence edited),
+                // so only this edit's own dates are taken back out, or put back.
+                const exOnly = !from.recurrenceID && this.sameEvent(
+                    { ...from, recurrenceException: null }, { ...to, recurrenceException: null });
+                const target = (cur) => (exOnly
+                    ? new Event({ ...cur, recurrenceException: this.revertExdates(cur.recurrenceException, from, to) })
+                    : new Event(from));
+                return {
+                    subject: from, list: plan.reverted,
+                    check: () => {
+                        const i = at(keyOf(from));
+                        if (i === -1) return 'skip';
+                        if (this.sameEvent(next[i], from)) return 'done';
+                        if (this.sameEvent(next[i], to)) return 'apply';
+                        if (!exOnly) return 'skip';
+                        return this.sameEvent(next[i], target(next[i])) ? 'done' : 'apply';
+                    },
+                    apply: () => { const i = at(keyOf(from)); next[i] = target(next[i]); },
+                };
+            };
+
+            for (const d of deltas) {
+                // A series master and its occurrence exceptions are one unit: undoing an
+                // occurrence edit both hides the exception row and un-hides the date on the
+                // master. Done piecemeal, the exception could go while the master revert
+                // was skipped (its exception dates changed since), and the occurrence
+                // vanished; the reverse would show it twice. So all of a unit, or none.
+                const all = [
+                    ...(d.removed || []).map(e => ({ row: e, op: restoreOp(e) })),
+                    ...(d.changed || []).map(p => ({ row: p.from, op: revertOp(p) })),
+                    ...(d.added || []).map(e => ({ row: e, op: removeOp(e) })),
+                ];
+                const series = new Set(all.filter(x => !x.row.recurrenceID && x.row.recurrencerule)
+                    .map(x => String(x.row.id)));
+                const unitOf = (row) => {
+                    if (row.recurrenceID && series.has(String(row.recurrenceID))) return 's:' + row.recurrenceID;
+                    if (!row.recurrenceID && series.has(String(row.id))) return 's:' + row.id;
+                    return 'k:' + keyOf(row);
+                };
+                const units = new Map();
+                for (const x of all) {
+                    const u = unitOf(x.row);
+                    if (!units.has(u)) units.set(u, []);
+                    units.get(u).push(x.op);
+                }
+                for (const ops of units.values()) {
+                    const states = ops.map(op => op.check());
+                    if (states.includes('skip')) {
+                        ops.forEach((op, i) => { if (states[i] !== 'done') plan.skipped.push(op.subject); });
+                        continue;
+                    }
+                    ops.forEach((op, i) => {
+                        if (states[i] !== 'apply') return;
+                        op.apply();
+                        op.list.push(op.subject);
+                    });
+                }
+            }
+
+            const nextKeys = new Set(next.map(keyOf));
+            // What actually leaves the calendar -- the only number the write gate is told.
+            plan.removingKeys = this.calendar.events.map(keyOf).filter(k => !nextKeys.has(k));
+            plan.removing = plan.removingKeys.length;
+            plan.touched = new Set([...plan.restored, ...plan.reverted, ...plan.removed].map(keyOf));
+            plan.noop = plan.touched.size === 0;
+            return plan;
+        },
+
+        /**
+         * A series' exception dates (comma-separated EXDATEs) as they are now, with ONE
+         * edit's change (from -> to) taken back: dates it added are removed, dates it
+         * removed are put back, and anything else added since is kept.
+         */
+        revertExdates(current, from, to) {
+            const list = (v) => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+            const was = new Set(list(from.recurrenceException));
+            const became = new Set(list(to.recurrenceException));
+            const out = list(current).filter(x => !(became.has(x) && !was.has(x)));
+            for (const x of was) if (!became.has(x) && !out.includes(x)) out.push(x);
+            return out.length ? out.join(',') : null;
+        },
+
+        /** Write a plan from planUndo, and remember the write as this session's own. */
+        commitUndo(plan) {
+            if (plan.noop) return;
+            const before = this.calendar.events.map(e => new Event(e));
+            // Through the store: it counts what leaves for the write gate (declared by key
+            // in its commit hook), and the undo can itself be undone.
+            const r = this.store().dispatch(
+                { type: 'batch', commands: EventStore.changesBetween(this.calendar.events, plan.next) },
+                { label: 'Undo from history' });
+            if (!r.ok) { plan.noop = true; return; }
+            // The server logs this undo as a change of its own; the /history fallback
+            // must not then offer to undo the undo. Matched on exactly what we wrote, at
+            // the time we wrote it (see isHandledHistory).
+            this._handledUndo.push({ at: this.serverNow(), delta: this.deltaBetween(before, this.calendar.events) });
+            if (this.showRecentChanges || this.showSettings) {
+                clearTimeout(this._undoRefreshTimer);
+                this._undoRefreshTimer = setTimeout(() => this.loadUndoEntries(), 1500);
+            }
+        },
+
+        /** Say what an undo actually did -- never "Restored 12 events" when it removed one. */
+        describeUndo(plan) {
+            // A collapsed drag reverts one event several times over; it is still one event,
+            // named as it ends up (the last version written for its key).
+            const phrase = (all, verb) => {
+                const list = [...new Map(all.map(e => [this.eventKey(e), e])).values()];
+                return list.length === 1
+                    ? `${verb} "${this.eventName(list[0])}"`
+                    : `${verb} ${list.length} events`;
+            };
+            const parts = [];
+            if (plan.restored.length) parts.push(phrase(plan.restored, 'Restored'));
+            if (plan.reverted.length) parts.push(phrase(plan.reverted, 'Reverted'));
+            if (plan.removed.length) parts.push(phrase(plan.removed, 'Removed'));
+            const skippedList = [...new Map(plan.skipped.map(e => [this.eventKey(e), e])).values()];
+            const skipped = skippedList.length;
+            const since = skipped === 1
+                ? `"${this.eventName(skippedList[0])}" was changed since, so it was left as is`
+                : `${skipped} events were changed since, so they were left as is`;
+            if (!parts.length) return skipped ? `Nothing undone: ${since}` : 'Nothing to undo: already as it was';
+            const text = parts.map((p, i) => i ? p.charAt(0).toLowerCase() + p.slice(1) : p).join(', ');
+            return skipped ? `${text}; ${since}` : text;
+        },
+
+        /**
+         * True if this session already undid this history entry, or its own undo wrote it.
+         *
+         * Matched on what the entry DID, not just which events it touched: the writer id
+         * names a browser, not a tab or session, so another tab's edit to the same event
+         * inside the window would otherwise be taken for this session's undo and skipped
+         * (before writers were recorded, a colleague's was too), and Cmd+Z undid
+         * something older. A near miss is the safe failure -- an unmatched entry of ours plans as a
+         * no-op or names what it would change; skipping someone else's change does not.
+         */
+        isHandledHistory(part) {
+            if (this._undoneHistoryKeys.has(part.key)) return true;
+            // savedAt is stamped after the debounced write and the Cloud Function have
+            // both run, so it trails the moment we wrote by up to a cold start.
+            return this._handledUndo.some(h => part.savedAt >= h.at - 2000
+                && part.savedAt <= h.at + 60 * 1000
+                && this.sameDelta(part.delta, h.delta));
+        },
+
+        /** Two deltas make the same change, compared on meaning (see sameEvent). */
+        sameDelta(a, b) {
+            if (!a || !b) return false;
+            const keyOf = this.eventKey;
+            const sameSet = (x, y) => {
+                x = x || []; y = y || [];
+                if (x.length !== y.length) return false;
+                const byKey = new Map(y.map(e => [keyOf(e), e]));
+                return x.every(e => this.sameEvent(e, byKey.get(keyOf(e))));
+            };
+            const tos = (d) => (d.changed || []).filter(p => p && p.from && p.to)
+                .map(p => ({ ...p.to, id: p.from.id, recurrenceID: p.from.recurrenceID }));
+            const any = (d) => (d.removed || []).length + (d.changed || []).length + (d.added || []).length;
+            return any(a) > 0
+                && sameSet(a.removed, b.removed)
+                && sameSet(a.added, b.added)
+                && sameSet(tos(a), tos(b));
+        },
+
+        /**
+         * Plain language for what a change cost. Names the event wherever we know it: a row
+         * reading "1 event deleted" with nothing named tells the user nothing they can act
+         * on, which is the whole point of the list.
+         */
+        describeChange(entry, lost, edited, added) {
+            const name = (list, verb) => {
+                if (list.length === 1) return `${verb} "${list[0].title}"`;
+                if (list.length === 2) return `${verb} "${list[0].title}" and "${list[1].title}"`;
+                return `${verb} "${list[0].title}" and ${list.length - 1} more`;
+            };
+
+            const gone = (lost || []).map(e => ({
+                title: (e.title && e.title.trim()) ? e.title : 'Untitled event',
+            }));
+            if (entry.kind === 'wiped' || entry.kind === 'deleted') {
+                return gone.length ? `All events deleted (${gone.length})` : 'All events deleted';
+            }
+            if (gone.length) return name(gone, 'Deleted');
+
+            const e = edited || [];
+            if (e.length) return name(e, 'Edited');
+
+            const a = added || [];
+            if (a.length) return name(a, 'Added');
+
+            const n = entry.removed || 0;
+            if (n > 0) return n === 1 ? '1 event deleted' : `${n} events deleted`;
+            const c = entry.changed || 0;
+            if (c > 0) return c === 1 ? '1 event edited' : `${c} events edited`;
+            const ad = entry.added || 0;
+            return ad === 1 ? '1 event added' : `${ad} events added`;
+        },
+
+        /**
+         * What actually changed between two versions of the same event, in the words a
+         * person would use -- "renamed", "moved to Thu, Sep 17" -- or null if nothing
+         * meaningful differs. Firebase drops empty values, so compare normalized.
+         */
+        describeEventDiff(from, to) {
+            const norm = (v) => (v === undefined || v === null || v === '') ? null : v;
+            const parts = [];
+            if (norm(from.title) !== norm(to.title)) {
+                parts.push(to.title && to.title.trim() ? `renamed to "${to.title}"` : 'title cleared');
+            }
+            if (norm(from.start) !== norm(to.start) || norm(from.end) !== norm(to.end)) {
+                parts.push(`moved to ${this.describeEventTime(to)}`);
+            }
+            if (norm(from.description) !== norm(to.description)) parts.push('notes changed');
+            if (String(from.type ?? 1) !== String(to.type ?? 1)) parts.push('color changed');
+            if (!!from.isAllDay !== !!to.isAllDay) parts.push(to.isAllDay ? 'made all-day' : 'given a time');
+            if (norm(from.recurrencerule) !== norm(to.recurrencerule)) parts.push('repeat changed');
+            return parts.length ? parts.join(', ') : null;
+        },
+
+        /**
+         * Fold a burst of writes into one row per thing the user actually did.
+         *
+         * The 500ms debounce writes repeatedly while somebody drags an event, so one
+         * gesture lands as several history entries -- measured on /kalid: 14 entries from
+         * about 4 real actions, with gaps of 1, 3, 5, 6 and 8 seconds. Listing them raw
+         * gives five near-identical "Edited 'test' -- moved to..." rows for a single drag,
+         * which buries the changes that matter. Google Docs collapses the same way, and
+         * hides the individual versions behind a toggle.
+         *
+         * Two entries merge when they touch exactly the same events (by identity, not by
+         * title: two events called "Standup" are not one event, and a rename changes the
+         * title mid-run) AND each is within the gap of the one before it, so distinct edits
+         * made back to back stay separate -- and only when one browser wrote them all: two
+         * people nudging the same event are two changes, and undoing the row must not take
+         * back a collaborator's along with yours. Entries with no recorded writer (older
+         * than the field) count as one writer of their own, so they still collapse with
+         * each other but never with a known writer's. Every entry in a run is kept: undoing the row
+         * reverses each one in turn, newest first, which lands where the gesture began
+         * without discarding unrelated changes the way restoring the oldest snapshot did.
+         */
+        collapseSessions(entries) {
+            const SESSION_GAP_MS = 2 * 60 * 1000;
+            const keysOf = (e) => (e.keys || []).join(',');
+            // Only merge writes of the same KIND. A deletion and the restore that follows
+            // it touch the same event within seconds, but they are opposite actions --
+            // merging them made the deletion disappear from the list entirely, so there
+            // was nothing left to undo.
+            const kindOf = (e) => e.lost.length ? 'del'
+                : (e.edited || []).length ? 'edit'
+                    : (e.added || []).length ? 'add' : 'other';
+
+            const out = [];
+            for (const entry of entries) {           // newest first
+                const prev = out[out.length - 1];
+                // Measured from the OLDEST entry already in the run, so a long drag keeps
+                // chaining while two edits minutes apart do not.
+                const sameThing = prev
+                    && prev.oldestAt - entry.savedAt < SESSION_GAP_MS
+                    && kindOf(prev) === kindOf(entry)
+                    && (prev.writer || null) === (entry.writer || null)
+                    && keysOf(prev) === keysOf(entry)
+                    && keysOf(entry) !== '';
+                if (!sameThing) {
+                    out.push({ ...entry, parts: [...entry.parts], oldestAt: entry.savedAt, mergedCount: 1 });
+                    continue;
+                }
+                // Same burst: keep the newest row's wording, and every part to undo.
+                prev.mergedCount += 1;
+                prev.parts.push(...entry.parts);
+                prev.oldestAt = entry.savedAt;
+            }
+
+            return out.map(e => e.mergedCount > 1
+                ? { ...e, what: this.describeSession(e) }
+                : e);
+        },
+
+        /**
+         * Wording for a collapsed run, which describes the gesture rather than one write.
+         *
+         * The verb comes from what the run ENDED in -- a drag that finishes in a deletion
+         * reads as a deletion, not as "Deleted X (4 changes)", which invites the reader to
+         * wonder what the other three were.
+         */
+        describeSession(entry) {
+            const n = entry.mergedCount;
+            const lost = entry.lost || [];
+            const edited = entry.edited || [];
+
+            // A run that ends in a deletion is a deletion; the edits before it are noise.
+            if (lost.length) return entry.what;
+            if (edited.length === 1) return `Edited "${edited[0].title}" ${n} times`;
+            if (edited.length > 1) return `${entry.what}, ${n} changes`;
+            return entry.what;
+        },
+
+        /** Terse relative age: "just now", "5m ago", "3h ago", "2d ago", "6w ago". */
+        describeAgo(ts) {
+            if (!ts) return '';
+            const s = Math.max(0, Math.round((this.serverNow() - ts) / 1000));
+            if (s < 60) return 'just now';
+            const m = Math.round(s / 60);
+            if (m < 60) return `${m}m ago`;
+            const h = Math.round(m / 60);
+            if (h < 24) return `${h}h ago`;
+            const d = Math.round(h / 24);
+            if (d < 7) return `${d}d ago`;
+            const w = Math.round(d / 7);
+            if (w < 5) return `${w}w ago`;
+            const mo = Math.round(d / 30);
+            return mo < 12 ? `${mo}mo ago` : `${Math.round(d / 365)}y ago`;
+        },
+
+        /** The precise moment, for the tooltip. The year only when it is not this one. */
+        describeExact(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            return d.toLocaleString([], {
+                weekday: 'short', month: 'short', day: 'numeric',
+                year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+                hour: 'numeric', minute: '2-digit',
+            });
+        },
+
+        /** When an event was scheduled, for the expanded detail list. */
+        describeEventTime(e) {
+            const d = new Date(e.start);
+            if (isNaN(d.getTime())) return '';
+            const date = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+            if (e.isAllDay) return `${date}, all day`;
+            return `${date}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+        },
+
+        describeWhen(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            const mins = Math.round((this.serverNow() - ts) / 60000);
+            if (mins < 1) return 'just now';
+            if (mins < 60) return `${mins} min ago`;
+            const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            const today = new Date();
+            if (d.toDateString() === today.toDateString()) return `today ${time}`;
+            return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
+        },
+
+        /**
+         * Undo one Recent changes row: every history entry folded into it, newest first,
+         * patched onto the calendar as it is now (see planUndo).
+         */
+        undoChange(entry) {
+            const plan = this.planUndo(entry.parts.map(p => p.delta));
+            this.commitUndo(plan);
+            if (!plan.noop) entry.parts.forEach(p => this._undoneHistoryKeys.add(p.key));
+            this.showToast(this.describeUndo(plan), plan.noop ? 'info' : 'success');
+        },
+
+        /** Open the change history, refreshing it first so the list is never stale. */
+        async openRecentChanges() {
+            await this.loadUndoEntries();
+            this.showRecentChanges = true;
+        },
+
+        /**
+         * Offer to undo a deletion at the moment it happens -- the pattern Drive, Gmail and
+         * Notion all use, and the one place a person is guaranteed to be looking. The undo is
+         * the store's inverse command: it puts back exactly the rows that went, with their
+         * ids, and leaves every other event as it is now (the old snapshot restore could
+         * revert someone else's edit made in between).
+         */
+        offerUndo(message) {
+            this.showToast(message, 'info', {
+                actionLabel: 'Undo',
+                action: () => this.undoLastLocal(),
+            });
+        },
+
+        /**
+         * Undo this tab's own last action through the store (exactly the rows it touched).
+         * The server logs the undo as a change of its own, so it is remembered here too:
+         * otherwise the /history fallback of the next Cmd+Z would offer to undo the undo.
+         */
+        undoLastLocal() {
+            const before = this.calendar.events.map(e => new Event(e));
+            const undone = this.store().undo();
+            if (!undone) return null;
+            this._handledUndo.push({ at: this.serverNow(), delta: this.deltaBetween(before, this.calendar.events) });
+            this.showToast(`Undid: ${undone}`, 'success');
+            return undone;
+        },
+
+        /**
+         * Undo the most recent change, for Cmd/Ctrl+Z.
+         *
+         * (The keydown handler tries this tab's own EventStore stack first -- the server's
+         * /history entry for something done a moment ago may not exist yet, and reading it
+         * then undid an OLDER change.) This is the fallback, reached only when there is
+         * nothing local left; it reads /history -- which still works after a
+         * reload -- skipping what this session already undid, the entries its own undos
+         * produced (otherwise a second Cmd+Z re-deletes what the first restored), and
+         * entries with nothing left to undo.
+         *
+         * The fallback only takes entries THIS browser wrote. Cmd+Z reverting a
+         * collaborator's change is a surprise nobody asked for, and two browsers pressing
+         * it at once would race over the same entry. Entries with no recorded writer
+         * predate the field and cannot be claimed; Recent changes still restores them.
+         */
+        async undoLastChange() {
+            if (this._undoBusy) return;
+            this._undoBusy = true;
+            try {
+                if (!this.isExisting) {
+                    this.showToast('Nothing to undo', 'info');
+                    return;
+                }
+                const rows = await this.loadUndoEntries();
+                const me = CalendarDataService.writerId;
+                for (const row of rows) {
+                    const parts = row.parts.filter(p => p.writer && p.writer === me
+                        && !this.isHandledHistory(p));
+                    if (!parts.length) continue;
+                    const plan = this.planUndo(parts.map(p => p.delta));
+                    if (plan.noop) continue;
+                    this.commitUndo(plan);
+                    parts.forEach(p => this._undoneHistoryKeys.add(p.key));
+                    this.showToast(this.describeUndo(plan), 'success');
+                    return;
+                }
+                this.showToast('Nothing to undo', 'info');
+            } finally {
+                this._undoBusy = false;
+            }
+        },
+
     }
 };
 
