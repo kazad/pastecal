@@ -12,6 +12,8 @@ const H = require('./parity-helpers');
 const { test, expect } = base;
 test.use({ locale: 'en-US', timezoneId: 'America/Los_Angeles', viewport: { width: 1280, height: 800 } });
 const phone = (page) => (page.viewportSize()?.width || 1280) < 768;
+// The viewport override above keeps a phone project's touch emulation, which changes both editors: desktop flows only.
+test.beforeEach(({ isMobile }) => { test.skip(isMobile, 'desktop flows'); });
 
 /** Drive Syncfusion's recurrence editor through its widget API (its own DOM is a thicket of ej2 controls). */
 const sfSet = (page, sel, props) => page.evaluate(([s, p]) => { const i = document.querySelector('.e-schedule-dialog ' + s).ej2_instances[0]; Object.assign(i, p); i.dataBind(); }, [sel, props]);

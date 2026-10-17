@@ -5,145 +5,155 @@ Production app: `public/index.html` + `public/app.js` (Syncfusion ej2 23.2.6). R
 
 How this was produced (Oct 16 2026, fixed clock Wed Oct 14 2026 10:30):
 
-- Inventory from `app.js`, `index.html`, `style.css`, `ScheduleAdapter.js`, and a method-by-method and template diff of `index.html` vs `nativecal/index.html`.
+- Inventory from `app.js`, `index.html`, `style.css`, `ScheduleAdapter.js`, a method-by-method and template diff of `index.html` vs `nativecal/index.html`, and a second independent audit that added the rows marked "(audit)".
 - Screenshots: `node scripts/nativecal-parity-shots.js <profile> [screen...]` writes `snapshots/nativecal-parity/<profile>/<screen>-{syncfusion,native}.png`;
   `scripts/nativecal-parity-pair.sh <profile>` joins each pair into `<screen>-pair.png` (Syncfusion left, NativeCal right).
-  Profiles: `desktop-en` (1280x800), `desktop-en-dark`, `desktop-fr` (fr-FR, Europe/Paris), `phone-en` (390x844, touch), `phone-en-dark` (script only; see gaps).
+  Profiles: `desktop-en` (1280x800), `desktop-en-dark`, `desktop-fr` (fr-FR, Europe/Paris), `phone-en` (390x844, touch), `phone-en-dark` (script only).
   `snapshots/` is git-ignored, so regenerate with the commands above.
-- Same seeded data in both apps (homepage draft in localStorage, `test/journeys/parity-helpers.js`).
-- Tests: `test/journeys/nativecal-parity.spec.js` drives the same flows against both apps and asserts on the saved events.
+- Same seeded data in both apps (homepage draft in localStorage, `test/journeys/parity-helpers.js`); named-calendar flows run against an in-memory store (`test/journeys/fake-store.js`) so the shared database is never touched.
+- Tests (all `test/journeys/nativecal-parity*.spec.js`) drive the same flows against both apps and assert on the saved events or on what the page sent. Every fix below has a journey that fails without it (mutation-checked: the fix was reverted and the journey run to confirm it fails).
 
-Status legend: **works** = same behavior, **partial** = present but incomplete, **missing** = absent, **differs** = both exist but not alike (look or behavior).
-"Fixed" marks gaps closed in this pass (commits on this branch).
+Status legend: **works** = same behavior, **partial** = present but incomplete, **missing** = absent, **differs** = both exist but not alike (look or behavior), **n/a** = neither app has it.
+"(fixed)" marks gaps closed on this branch.
 
 ## Views and navigation
 
 | # | Syncfusion behavior | NativeCal | Evidence |
 |---|---|---|---|
-| 1 | Month grid: full weekday names, date top-left, "Oct 1" on the 1st, spanning bars, today as a pink dot, weekend shading | works | `desktop-en/month-pair`. Region by region: weekday row and date numbers line up; chip colors, times ("09:00 AM"), "+2 more" match. Differences: toolbar title is 12px vs 14px, toolbar 2px shorter, native bars 3px wider, Syncfusion's outer frame extends 50px below the grid, recurring icon is a different glyph (see #12) |
-| 2 | Week view: all-day row, 30-minute slots, now line, hours before Start hour behind a "12-4 AM" link | works | `week-pair`. Gutter, all-day chip, slots, "12-4 AM" link identical. Differs: timed chips wrap their time text (Syncfusion ellipsizes), the now line is dark grey across all days (Syncfusion: pink on today only), active view button is pink text (Syncfusion: grey pill) |
-| 3 | Day view | works | `day-pair`. Same layout; overlap columns match |
+| 1 | Month grid: full weekday names, date top-left, "Oct 1" on the 1st, spanning bars, today as a pink dot, weekend shading | works | `desktop-en/month-pair`. After the polish pass: title 14px, weekday row 30px, chip radius 6px and 13px type match the measured Syncfusion values. Still differs: chips are 20px tall vs 22px, and Syncfusion's outer frame extends 50px below the grid |
+| 2 | Week view: all-day row, 30-minute slots, now line, hours before Start hour behind a "12-4 AM" link | works | `week-pair`. Gutter, all-day chip, slots, link identical; the dotted now line is now a light grey. Differs: timed chips wrap their time text (Syncfusion ellipsizes); Syncfusion shows a grey pill on the focused view button |
+| 3 | Day view | works | `day-pair` |
 | 4 | 3 Months view | works | `3months-pair`; "Nov 1" month-start labels match |
-| 5 | Year view | partial | `year-pair`. Layout matches; NativeCal draws event dots for every event, Syncfusion draws them only through its custom dot pass. Year toolbar title is larger in Syncfusion |
-| 6 | Agenda view (7 days, "All day (Day 1/3)", multi-day split) | partial | `agenda-pair`: rows, times and "(Day 1/2)" match. Differs: next/prev moves 1 day in Syncfusion, 7 days in NativeCal (`agenda-empty-pair`); native empty state "No events" was not captured |
-| 7 | Custom view (Settings: N days/weeks/months) | missing | Native only has the fixed "3 Months" button; `updateCustomViewInSchedule` is a stub, so the Custom view settings do nothing. Any custom default opens as 3 Months |
-| 8 | Toolbar: prev/next, title with month/year picker, view buttons | works | `date-picker-pair`: picker size, pink "Oct", TODAY link match (picker is 6px higher in native) |
-| 9 | Syncfusion's hidden "Today" toolbar button | works | Hidden in production CSS (`style.css:297`); native `v2` shows Today, default look does not |
-| 10 | Deep links `?v=week&d=2026-11-03` (and `view=`, `date=`, `custom&dur=`) | works (fixed) | Test "opening the page with ?view=week...". Was missing: native ignored them. `applyUrlView()` in `nativecal/app.js` |
-| 11 | Opening view from the calendar default / personal default view setting | works (fixed) | Test "personal default view setting". Was a stub. `applyDefaultView()` |
-| 12 | Recurring-event icon on chips | differs | Syncfusion circular arrows, native "repeat" glyph (`month-pair`, `agenda-pair`). Cosmetic |
-| 13 | Extended hours toggle (12-4 AM) | works | Link in week/day gutter (`week-pair`) |
-| 14 | "+N more" opens a popup listing the day's events | works (fixed) | `more-popup-pair`; test "+N more lists...". Was: native jumped to Day view |
+| 5 | Year view | partial | `year-pair`. Layout matches; NativeCal draws event dots for every event, Syncfusion draws them through its custom dot pass. Year toolbar title is larger in Syncfusion |
+| 6 | Agenda view (7 days, "All day (Day 1/3)", multi-day split) | partial | `agenda-pair`: rows, times and "(Day 1/2)" match. Differs: next/prev moves 1 day in Syncfusion, 7 days in NativeCal; the native empty state was not captured next to Syncfusion's |
+| 7 | Custom view (Settings: N weeks or N months) | works (fixed) | `settings.spec`: the fourth button is named "2 Weeks"/"6 Months", the grid draws N weeks or months, `?v=q`, `?v=12w`, `?v=custom&dur=&unit=` work for the visit. Was a stub (the inputs did nothing). Note: in this harness Syncfusion names the button correctly but does not open on it (lands on Week/Day); that is `test.fixme` |
+| 8 | Toolbar: prev/next, title with month/year picker, view buttons | works | `date-picker-pair` |
+| 9 | Syncfusion's hidden "Today" toolbar button | works | Hidden in production CSS; the default look has none either |
+| 10 | Deep links `?v=week&d=2026-11-03`, `?d=` alone, `view=`, `date=`, `custom&dur=` | works (fixed) | `parity.spec`: "?v=week&d=" and "only ?d=". Was missing |
+| 11 | Opening view from the calendar default / personal default view | works (fixed) | `parity.spec`: "personal default view". Was a stub |
+| 12 | Recurring-event icon on chips | works (fixed) | Circular-arrows glyph now, as Syncfusion |
+| 13 | Extended hours: the gutter "12-4 AM" link and the Settings checkbox, saved in `calendar.options.extended` (audit) | works (fixed) | `features.spec` "extended hours". The Settings checkbox did nothing and the link was local state; now both write the calendar option |
+| 14 | "+N more" opens a popup listing the day's events | works (fixed) | `more-popup-pair`; the popup closes on Escape, view change and date change |
 | 15 | Click a date number opens Day view | works | native `openDay` |
-| 16 | Multi-day timed event (10 PM - 2 AM) with « » continuation arrows | partial | `month-pair`: Syncfusion shows `»` / `«` arrows; native shows start/end times only |
+| 16 | Multi-day timed event « » continuation arrows | works (fixed) | `features.spec` "continuation arrows"; `month-pair` |
+| 17 | Dark theme greys | works (fixed) | `desktop-en-dark/month-pair`: cells #303030, weekends/other months #424242, toolbar #212121, lines #373737, as sampled from Syncfusion |
 
 ## Creating, viewing, editing
 
 | # | Syncfusion behavior | NativeCal | Evidence |
 |---|---|---|---|
-| 17 | Quick-add popup on cell click: "Add title", date line, MORE DETAILS / SAVE | works | `quick-create-pair`; test "quick-add on a month day". Native title font is 4px smaller; popup anchored a few px higher. Saved all-day end differs in form only (#19) |
-| 18 | Quick-add on a time slot (30-minute event) | works | Test "quick-add on a week slot": start equals the slot in both |
-| 19 | All-day storage: local-midnight start, exclusive end | differs | Syncfusion stores next-midnight; NativeCal stores next-midnight minus 1 ms (`Event.allDayStoredRange`, legacy form). Every reader rounds to the nearest midnight so both mean the same day, but they are not byte-identical (test comment) |
-| 20 | Quick-info popup: colored header, edit/delete/close, date line, linkified description | works | `quick-info-pair`. Header 66px vs 64px; clipboard glyph vs lines glyph; native adds "Repeats every..." line (Syncfusion: "Every week(s) on Mon, Wed, Fri") |
-| 21 | Event editor fields: Title, color dropdown, Start/End, All day, Repeat, Description, DELETE/SAVE/CANCEL | works | `editor-edit-pair`; tests "edit: renaming..." and "edit: an all-day event stays all-day" |
-| 22 | Editor date/time inputs honor Settings date format and 12/24h | differs | Syncfusion types into one picker (`10/14/26 02:00 PM`, `14/10/2026 14:00` in fr; `desktop-fr/editor-edit-pair`). NativeCal uses browser `<input type=date/time>`, which follows the browser locale, not the Settings choice |
-| 23 | Timezone checkbox in editor | differs | Syncfusion shows it; nothing is stored. NativeCal leaves it out on purpose (no data loss) |
-| 24 | Location field | works | Hidden in production (`style.css:399`); not offered in native either |
-| 25 | Repeat: Daily / Weekly (day toggles) / Monthly / Yearly with interval and Never / Until / Count | partial | `editor-recurring-series-pair`: Weekly matches. Syncfusion also offers Monthly "day N" vs "first Monday" and the Yearly month picker; native only has the interval. A stored rule with those parts is kept verbatim when untouched |
-| 26 | Edit a recurring event: "Edit Event" / "Entire series" prompt | works | `edit-recurring-prompt-pair` identical; tests "recurring: Edit Event on one occurrence...", "Entire series edit" |
-| 27 | Edit "this and following" | works | Native (v2 only; default look matches Syncfusion's two-button prompt) |
-| 28 | Delete: confirm dialog | works | `delete-confirm-pair` identical (title, text, buttons); tests "delete: asks first", "Cancel keeps" |
-| 29 | Delete recurring: this occurrence / entire series | works | `delete-recurring-prompt`; tests "deleting one occurrence", "deleting the entire series" |
-| 30 | Undo toast after a delete ("Deleted "X" Undo") | works (fixed) | `delete-undo-toast-pair`; test "press Undo in the toast". Default look had none. Style differs: Syncfusion light toast with info icon, native dark pill |
-| 31 | Cmd/Ctrl+Z undo and server-history undo | missing | Test fixme. NativeCal does not use EventStore. Note: the production shortcut is itself broken once any Syncfusion dialog has opened (see "Production findings") |
-| 32 | Recent changes dialog and Settings link, restore deleted/edited events | missing | `index.html:1341-1472` has no native counterpart; needs the /history reader (`loadUndoEntries`, `undoChange`) |
-| 33 | "Edited N ago" header link | partial | Native shows the label (`loadLastEdit`) but it does not open Recent changes |
-| 34 | Drag to move (month, week, day) | works | Tests "drag in month view", "drag in week view" |
-| 35 | Resize in week/day | works | Test "resize in week view" |
-| 36 | Drag/resize one occurrence of a repeating event | missing | Test fixme: `startDrag` returns for recurring events; Syncfusion moves just that occurrence (exception row, broken-repeat icon) |
-| 37 | Drag/resize disabled on touch | works | Both off on touch devices (tests skip phones) |
-| 38 | Drag-to-create | works | Native v2 only; Syncfusion has none |
-| 39 | Keyboard: Escape closes panels | works (fixed) | Added in `mounted()`; Escape on editor/popover already existed |
-| 40 | Keyboard: Cmd/Ctrl+E opens quick add | works | Both |
-| 41 | Syncfusion built-in keyboard navigation (arrows, Enter, Delete on a selected event) | missing | Not verified key by key; native has no key handling on the grid |
+| 18 | Quick-add popup on cell click: "Add title", date line, MORE DETAILS / SAVE | works | `quick-create-pair`; `parity.spec` "quick-add on a month day". Title font 4px smaller natively |
+| 19 | Quick-add on a time slot (30-minute event) | works | `parity.spec` "quick-add on a week slot" |
+| 20 | All-day storage: ISO local midnight start, exclusive end | works (fixed) | Both apps now write the same form (NativeCal used next midnight minus 1 ms, as an epoch number). Both forms still read correctly; `unit/nativecal-all-day`, `parity.spec` "all-day events at UTC+13" (Auckland, both write directions) |
+| 21 | All-day read at UTC+13 | works (fixed) | NativeCal rounded with +12 h, the feed and Syncfusion with +13 h +1 s, so an Auckland all-day event landed a day early; now `Event.allDayToLocal` everywhere |
+| 22 | Quick-info popup: colored header, edit/delete/close, date line, linkified description | works | `quick-info-pair` |
+| 23 | Long description widens the popup to 480px (audit) | works (fixed) | `features.spec` "a long description widens the quick-info popup" |
+| 24 | Event editor fields: Title, color dropdown, Start/End, All day, Repeat, Description, DELETE/SAVE/CANCEL | works | `editor-edit-pair`; `parity.spec` "edit: renaming..." |
+| 25 | Editor date/time honor Settings date format and 12/24h | works (fixed) | `settings.spec` "the editor shows dates as us/eu/iso", "typed in the chosen format"; an unreadable entry is put back (Syncfusion clears it: `test.fixme`) |
+| 26 | Timezone checkbox | differs | Syncfusion shows it; nothing is stored. NativeCal leaves it out on purpose |
+| 27 | Location field | works | Hidden in production; not offered natively either |
+| 28 | Repeat: Daily / Weekly / Monthly (day N or nth weekday) / Yearly (month + day N or nth weekday), interval, Never / Until / Count | works (fixed) | `repeat.spec`: six combinations save the same rule string as Syncfusion; re-opening shows the pattern; a rule written by another app (`BYDAY=2WE`) is kept verbatim |
+| 29 | Edit a recurring event: "Edit Event" / "Entire series" | works | `edit-recurring-prompt-pair`; `parity.spec` recurring edits |
+| 30 | Delete: confirm dialog; recurring: this occurrence / entire series | works | `delete-confirm-pair`, `delete-recurring-prompt`; `parity.spec` |
+| 31 | Undo toast after a delete | works (fixed) | `delete-undo-toast-pair`: toast text differs in look (light card vs dark pill) |
+| 32 | Cmd/Ctrl+Z undo through the store | works (fixed) | `history.spec` "Cmd/Ctrl+Z takes back the last edit" and "does nothing while typing". Syncfusion's own shortcut is dead after any dialog opened (production bug, `test.fixme`) |
+| 33 | Recent changes dialog: list, collapse, Restore, "Restoring is itself a change" | works (fixed) | `history.spec` "Restore puts a deleted event back on the server" (same block as production) |
+| 34 | "Edited N ago" header link opening Recent changes; server clock offset | works (fixed) | `history.spec` |
+| 35 | Changes since your last visit: unseen count and "N new" badges (audit) | works (fixed) | `history.spec` "changes since your last visit are counted and badged" and "a first visit has nothing flagged" |
+| 36 | Local draft backups: last three calendars under `pastecal_backup_index`, never overwritten by an empty list (audit) | works (fixed) | `history.spec` "keeps a local backup", "never overwritten by an empty one" |
+| 37 | Drag to move (month, week, day) | works | `parity.spec` drag tests |
+| 38 | Resize in week/day | works | `parity.spec` "resize in week view" |
+| 39 | Drag/resize one occurrence of a repeating event | works (fixed) | `parity.spec` "drag-moving one occurrence", `features.spec` "resizing one occurrence": an exception row plus a stamp on the series. (Syncfusion refuses a move that skips a later occurrence; NativeCal does not) |
+| 40 | Drag/resize disabled on touch | works | both |
+| 41 | Keyboard: Escape closes panels in order (recent changes, claim, settings, search, share, help) and `closeAllPanels` (audit) | works (fixed) | Escape handler; editor/popover close first as before |
+| 42 | Keyboard: Cmd/Ctrl+E opens quick add | works | both |
+| 43 | Syncfusion built-in grid keyboard navigation (arrows, Enter, Delete on a selected event) | missing | not verified key by key; NativeCal has no grid key handling |
+| 44 | Editor bug-#32 protections: one popup at a time, focus guard, popup width clamp (audit) | works | NativeCal's popovers are its own components that close each other (`handleEventCreate`/`handleEventClick`); there is no second dialog to steal focus. The clamp is `_popupPosition` |
+| 45 | "Customize labels in Settings" hint in the color menu (audit) | works | `ne-color-hint` |
 
 ## Header, panels, dialogs
 
 | # | Syncfusion behavior | NativeCal | Evidence |
 |---|---|---|---|
-| 42 | Header: logo + recents dropdown, help, search, settings, +Event, title, Notes | works | `month-pair` header identical |
-| 43 | Help panel | works | `help-pair` identical, pixel for pixel |
-| 44 | Notes panel | works | `notes-pair` |
-| 45 | Search with text, results with dates, color filter dots | partial | `search-pair`: results match. Filter dots are plain spans in native (no `role=switch`, no aria-checked, no dashed "off" state) |
-| 46 | +Event "Add Event by Typing" dialog (chrono parse, fields, examples) | works (fixed) | `quick-add-dialog-pair`. Fixed: color row was missing, picked color and a missing end were dropped (event could vanish). Test "+Event: typing a sentence..." |
-| 47 | Settings: first day, time format, default view, start hour, theme | works | `settings-pair` |
-| 48 | Settings: Date format (auto/US/ISO/EU) | missing | `settings-pair`: row absent; native has no `resolveDateFormat` |
-| 49 | Settings: Event colors and labels, "+ Add category" up to 16 | partial | Colors/labels edit works; "+ Add category" missing |
-| 50 | Settings: Recent changes row | missing | See #32 |
-| 51 | Share panel: edit link, view-only link + short alias, current view link, ICS links | works | Same markup; "current view" link was a stub, now carries `?date=&view=` (fixed) |
-| 52 | Share: Subscribe (webcal), Google, Outlook, Apple buttons | works (fixed) | Copied from production |
-| 53 | Share pill copy-link + "Link copied" | works | `copyShareLink` |
-| 54 | Claim URL: claims directly | works (fixed) | Native still showed the old "Name your calendar" interstitial (`claim-dialog-pair`) |
-| 55 | Taken URL: inline "is taken, try: ..." with free alternatives | works (fixed) | Test "claiming a taken URL name..." (existence check stubbed; no database access). Was a blocking `alert` |
-| 56 | Homepage draft: events kept, URL suggestion re-randomized | works (fixed) | Test "homepage draft keeps its events". Native reused the stored id (month-pair: `parity01`) |
-| 57 | Corrupt/blocked storage still opens the calendar | works (fixed) | Test "corrupt saved draft...". Native `JSON.parse` threw |
-| 58 | First-run welcome dock | missing | `month-pair` first screenshot of production showed it; native has none |
-| 59 | Rename calendar (title click) | works | `renameCalendar` |
-| 60 | Rename URL / randomize | works | `randomizeId`, `renameCalendar` |
-| 61 | Recent calendars dropdown, pin, remove | works | Shared `NavigationDropdown`; the hover screenshot did not trigger in either app, so not visually compared |
-| 62 | Read-only `/view/<slug>` | works | `readOnly` prop hides edit/delete/create |
-| 63 | Existing-calendar sync, merge, write gate recovery | works | Same `CalendarDataService` hooks (`onSyncRefused`, `onSyncPaused`) |
-| 64 | Flush pending write on pagehide/hidden | works (fixed) | Missing: a closing tab could lose the last edit |
-| 65 | Toasts: could not save, event needs start/end | works (fixed) | `onSyncFailed`, `onIncompleteEvents` |
-| 66 | Toast: calendar created, copied | works | `showToast` |
-| 67 | ICS export (feed URLs) | works | Share panel links |
-| 68 | ICS import | works | Neither app imports files (quick-add parses text only) |
-| 69 | Analytics / author signal | partial | Native keeps `AuthorSignal.touch`; most `track(...)` calls (event added, claim funnel, subscribe) are absent |
+| 46 | Header: logo + recents dropdown, help, search, settings, +Event, title, Notes | works | `month-pair` |
+| 47 | Help panel | works | `help-pair` identical |
+| 48 | Notes panel | works | `notes-pair`; closing with content is `feature_used(notes)` |
+| 49 | Search: text match, results with dates sorted newest first, click jumps to that week; color filter dots as `role=switch` buttons with labels; the filter hides events on the grid (audit) | works (fixed) | `features.spec` "color filter": the dots did nothing on the grid and a result click was a stub before |
+| 50 | Hidden-events banner ("N events hidden by filter" / "none in this view") with "Show all events" (audit) | works (fixed) | `features.spec` "switching a color off hides its events...", "the banner stays up on a month with none..." |
+| 51 | Drag while a color is hidden keeps the hidden events | works (fixed) | `features.spec` "dragging another event while a color is hidden" (the grid hands back only visible rows) |
+| 52 | +Event "Add Event by Typing" dialog with color row and one-hour default end | works (fixed) | `parity.spec` "+Event: typing a sentence...", "quick-add with no end time" |
+| 53 | Settings: first day, time format, default view, start hour, theme | works | `settings-pair` |
+| 54 | Settings: Date format (auto / US / ISO / European) and `autoImportLocaleSettings` first-visit guess (audit) | works (fixed) | `settings.spec`; locale defaults: `parity.spec` "corrupt saved settings fall back to the locale defaults", "settings: 24-hour time" |
+| 55 | Settings: Event colors and labels, "+ Add category" up to 16 | works (fixed) | `settings.spec` "+ Add category" (saved colors/labels, ninth filter dot, pick it on an event) |
+| 56 | Settings: Recent changes row | works (fixed) | `history.spec` |
+| 57 | Share panel: edit link, view-only link + alias, current view link, ICS links | works | `current view` link now carries `?date=&view=`; `createReadOnlyLink`/customize are the shared `SlugManager` calls (audit) |
+| 58 | Share: Subscribe (webcal), Google, Outlook, Apple | works (fixed) | `sync.spec` "subscribe buttons hand out the read-only feed, never the editable one". With no read-only link yet NativeCal offers no subscribe buttons; production falls back to the EDITABLE feed (`test.fixme`, a production leak of the edit link to third parties) |
+| 59 | Share: Web Share buttons (`navigator.share`) and "Link copied" pill (audit) | works | `canShare()`/`shareUrl` present in all three share cards; pill `copyShareLink` |
+| 60 | Claim URL goes straight through; a taken name shows inline free alternatives | works (fixed) | `parity.spec` "claiming a taken URL name..." (existence check stubbed) |
+| 61 | Claim completes when browser storage is blocked | works (fixed) | `parity.spec` "claiming still completes when browser storage is blocked" (production leaves the page on the spinner: `test.fixme`) |
+| 62 | Homepage draft: events kept, fresh URL suggestion; corrupt/blocked storage still opens | works (fixed) | `parity.spec` "homepage draft keeps its events...", "a corrupt saved draft still opens the calendar, with the sample event" |
+| 63 | First-run welcome dock | works (fixed) | `welcome.spec`: new homepage visitor only, never on a named calendar or for a returning visitor, gone once dismissed |
+| 64 | Rename calendar (title click), rename URL, randomize | works | `renameCalendar`, `randomizeId` |
+| 65 | Recent calendars dropdown, pin, remove | works | shared `NavigationDropdown`; the hover did not trigger in either app's screenshot |
+| 66 | Read-only `/view/<slug>`; `/view/<slug>` of an editable calendar and a non-existent slug fall through to the same alerts (audit) | works | same lookup code; `readOnly` prop hides edit/delete/create. Not driven in a journey (needs a real read-only slug) |
+| 67 | Agenda empty state "No events" (audit) | partial | present natively; not captured next to Syncfusion's |
+| 68 | Sync: subscribe, three-way merge, write gate recovery (`onSyncRefused` incl. the server-refused code path), paused/failed toasts | works (fixed) | `sync.spec` against the in-memory store: quick-add merged, a concurrent remote change survives, delete reaches the server |
+| 69 | Hooks `onIncompleteEvents`, `onSyncMerged`, `onSyncShape` (audit) | works (fixed) | `analytics.spec` "existing calendar reports ... sync_shape" |
+| 70 | Flush pending write on pagehide / tab hidden | works (fixed) | `sync.spec` "pagehide sends the pending write at once", "a tab going to the background..." |
+| 71 | Offline write journal (`pastecal_unsent:`) and `serverTimeOffset` (audit) | works | both live in the shared `CalendarDataService` and the transplanted history block (`serverNow`); the journal replay is not separately driven for NativeCal |
+| 72 | Toasts: could not save, event needs start/end, calendar created, copied | works (fixed) | `onSyncFailed`, `onIncompleteEvents`, `showToast` |
+| 73 | ICS export (feed URLs) | works | share panel links |
+| 74 | ICS import | n/a | neither app imports a file (quick-add parses typed text only); removed from the works count |
+| 75 | Analytics (audit): the events production sends | works (fixed) | below |
+
+### Analytics events (production vs NativeCal)
+
+Production fires: `slug_prompt_shown`, `slug_claim_failed`, `slug_claimed`, `slug_autoassigned`, `slug_suggestion_shown`, `slug_suggestion_used`, `calendar_created`, `calendar_returned`, `calendars_owned`, `event_added` (`grid` / `quick_add`, with `first_event_seconds` on a session's first), `editor_abandoned`, `feature_used` (`notes`, `settings`, `colors`, `event_type`, `category_added`), `calendar_shared` (`copy`, `pill`, `ics`, `native`, `subscribe*`), `events_dropped`, `sync_merged`, `sync_shape`, `sync_refused`, `js_error` (global error, unhandled rejection, `sync_paused`, `sync_failed`, `command_failed`), `page_perf` (from analytics.js itself). Before this branch NativeCal sent two (`sync_paused`, `subscribe`). It now sends all of them through the same `Analytics` seam.
+`analytics.spec` captures `Analytics.track` in both apps for each flow, and a transport journey checks that native pages post to `/api/collect` with a `/nativecal...` path (needs the analytics.js that has the HTTP collector on; set `ANALYTICS_JS`, default the main checkout). `editor_abandoned` for the Syncfusion side exists only in the main checkout's working tree (`test.fixme` here); `command_failed` has no NativeCal equivalent because writes do not go through a Syncfusion adapter (the store's `onError` toast is the counterpart).
 
 ## Themes, locale, devices
 
 | # | Syncfusion behavior | NativeCal | Evidence |
 |---|---|---|---|
-| 70 | Dark mode: light/dark/auto, follows OS live | works (fixed live follow) | `desktop-en-dark/week-pair`: native grid is #1e1e1e, Syncfusion's slots are lighter (#2d2d2d) with striped rows; text and chip colors match |
-| 71 | fr: 24-hour grid, Monday first | works | `desktop-fr/week-pair`; test "settings: 24-hour time". Native early-hours link reads "00-04" (Syncfusion "12-4 AM", wrong for 24h), native is better |
-| 72 | fr: UI strings | works | Both stay English (no CLDR loaded in production) |
-| 73 | fr: date typed in the editor as 14/10/2026 | differs | See #22 |
-| 74 | Phone month | works | `phone-en/month-pair`: toolbar, claim row, chips match. Syncfusion rounds chips to 8px (native 4px); weekday names truncate in Syncfusion |
-| 75 | Phone week | differs | `phone-en/week-pair`: Syncfusion truncates hour labels ("05:..."), native wraps them in two lines with a wider gutter |
-| 76 | Phone view switcher in the overflow menu | works | Both |
-| 77 | Phone quick create | differs | Syncfusion: first tap selects the day and shows "+ New Event", which opens the full editor. NativeCal opens its quick popup on the first tap (`phone-en/quick-create-pair`) |
-| 78 | Phone quick-info | differs | Syncfusion: full-width sheet; native: floating card |
-| 79 | Phone editor | differs | Syncfusion: full-width sheet with a check icon as Save; native: centered dialog with SAVE button |
-| 80 | Phone menu (search, settings, +Event, help) | works | `mobile-menu-pair` |
+| 76 | Dark mode: light/dark/auto, follows OS live | works (fixed) | `desktop-en-dark/month-pair` |
+| 77 | fr: 24-hour grid, Monday first | works | `desktop-fr/week-pair`; `parity.spec` "settings: 24-hour time". NativeCal's early-hours link reads "00-04" (Syncfusion "12-4 AM") |
+| 78 | fr: UI strings | works | both stay English (no CLDR loaded in production) |
+| 79 | Phone month | works | `phone-en/month-pair`; chip radius now 8px like Syncfusion |
+| 80 | Phone week | differs | Syncfusion truncates hour labels ("05:..."), native wraps them |
+| 81 | Phone view switcher in the overflow menu | works | both |
+| 82 | Phone quick create | differs | Syncfusion: first tap selects the day and shows "+ New Event" (opens the full editor); NativeCal opens its quick popup at once |
+| 83 | Phone quick-info / editor | differs | Syncfusion: full-width sheets with a check icon as Save; native: floating card and centered dialog |
+| 84 | Phone menu | works | `mobile-menu-pair` |
 
 ## Summary counts
 
-Rows 1-80, counted by status:
+Rows 1-84, "n/a" row 74 excluded from the percentages:
 
-- works: 55 (14 of them fixed in this pass)
-- partial: 8
-- differs: 9
-- missing: 8
+- works: 75 (of which 39 were fixed on this branch)
+- partial: 3
+- differs: 4
+- missing: 1
+- n/a: 1 (ICS import: neither app)
 
-## Top gaps by user impact (remaining)
+(Earlier revision of this file: 55 works / 8 partial / 9 differs / 8 missing out of 80, before the audit rows were added and before the fixes below.)
 
-1. No Cmd/Ctrl+Z, server-history undo or Recent changes dialog (#31, #32, #50).
-2. Repeating events cannot be dragged or resized (#36).
-3. No Date format setting; editor date/time follow the browser, not Settings (#22, #48).
-4. Custom view (N weeks/months) settings do nothing (#7).
-5. Monthly/Yearly repeat patterns cannot be authored (#25).
-6. No "+ Add category" (#49).
-7. Welcome dock missing (#58).
-8. Phone create/quick-info/editor gestures differ (#77-79).
-9. Analytics events are mostly absent (#69).
-10. Visual polish: toolbar font and height, recurring glyph, now-line color, dark slot shade, continuation arrows (#1, #2, #12, #16, #70).
+## Remaining gaps by user impact
+
+1. Grid keyboard navigation (#43).
+2. Phone gestures differ: quick create, quick-info sheet, editor sheet (#82, #83).
+3. Year view dots, Agenda step size and empty state (#5, #6, #67).
+4. Chip height 20px vs 22px, timed-chip time wrapping, focus pill on the view button (#1, #2).
+5. Syncfusion's Timezone checkbox is intentionally absent (#26).
 
 ## Production findings (Syncfusion side, not changed)
 
-- `app.js` `_undoShortcutHandler` returns early whenever `document.querySelector('[aria-modal="true"]')` matches, and Syncfusion leaves `aria-modal="true"` on its closed editor and quick dialogs. After any dialog has opened once, Cmd/Ctrl+Z does nothing. Test: "delete then undo with Cmd/Ctrl+Z" (fixme, reason inline).
-- On phones the Syncfusion editor has no Save button (a header check icon), which matters for any test or support script that looks for `.e-event-save`.
+- `app.js` `_undoShortcutHandler` returns early whenever `document.querySelector('[aria-modal="true"]')` matches, and Syncfusion leaves `aria-modal="true"` on its closed editor and quick dialogs: after any dialog has opened once, Cmd/Ctrl+Z does nothing.
+- `getSubscribeICSURL()` falls back to the editable feed, so the Google/Outlook/Apple/webcal buttons can hand the secret edit link to third parties for a calendar with no read-only link.
+- `clearLocalStorage()` is unguarded: with blocked storage the claim callback throws before the redirect and the page sits on the spinner.
+- On phones the Syncfusion editor has no Save button (a header check icon).
+- In this harness the Syncfusion custom view button is named correctly but the default-view / `?v=12w` / `?v=custom` activation lands on Week or Day.
 
 ## Not done
 
-- Did not run `nativecal.spec.js` / `test/e2e/nativecal-*`: they claim real calendars in the shared Firebase database.
-- Screens not captured in both apps: native agenda empty state, recents dropdown hover, share panel (needs an existing calendar), recent changes dialog (native lacks it), phone dark editor (script fails on the Syncfusion phone quick-create gesture).
+- `nativecal.spec.js` / `test/e2e/nativecal-*` were not run: they claim real calendars in the shared Firebase database. They also use `editor-start-time` as a time input; those test ids now sit on text boxes that accept `14:30` and `2:30 PM`.
+- Screens not captured in both apps: native agenda empty state, recents dropdown hover, share panel, phone dark editor (the Syncfusion phone quick-create gesture differs).

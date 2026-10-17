@@ -1225,7 +1225,8 @@ const CalendarVueApp = {
             this.popoverEvent = event;
             this.popoverEventId = event.id;
             this.popoverOccurrence = occurrence || null;
-            this.popoverPosition = this._popupPosition(jsEvent, 364, 220);
+            // A long description widens the popup (480px), as in the main app: narrow columns make a multi-paragraph note cramped.
+            this.popoverPosition = this._popupPosition(jsEvent, (event.description || '').length > 140 ? 480 : 364, 220);
             this.showPopover = true;
         },
 
@@ -1359,6 +1360,12 @@ const CalendarVueApp = {
                 id: Utils.uuidv4(), recurrenceID: stored.id, recurrencerule: stored.recurrencerule, recurrenceException: stamp,
             }));
             this._applyEvents(events, `Moved "${stored.title || '(No title)'}"`);
+        },
+
+        /** The "12-4 AM" link in the gutter: it is the calendar's own option, so it is saved and shared like any setting. */
+        setExtendedHours(on) {
+            if (!this.calendar.options) this.calendar.options = {};
+            this.calendar.options.extended = !!on;
         },
 
         /** Drag / resize from the calendar. */

@@ -568,3 +568,6 @@ html:not([data-ux="2"]) .nc-now-dotted { border-top-color: rgba(0,0,0,.3); }
 html:not([data-ux="2"])[data-theme="dark"] { --nc-weekend: #424242; --nc-toolbar: #212121; --nc-line: #373737; }
 html:not([data-ux="2"])[data-theme="dark"] .nc { background: #303030; }
 html:not([data-ux="2"])[data-theme="dark"] .nc-now-dotted { border-top-color: #666; }
+
+/* A long description widens the quick-info popup (the main app's pc-wide: 480px, never wider than the window) */
+.np.np-wide { width: 480px; }

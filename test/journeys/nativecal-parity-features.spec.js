@@ -10,8 +10,67 @@ const base = require('@playwright/test');
 const H = require('./parity-helpers');
 
 const { test, expect } = base;
+// Sunday-first, 12-hour, Los Angeles: the week rows and titles these journeys read are those of en-US.
+test.use({ locale: 'en-US', timezoneId: 'America/Los_Angeles' });
 const phone = (page) => (page.viewportSize()?.width || 1280) < 768;
 const rangeTitle = (page, app) => page.locator(app === 'sf' ? '.e-toolbar-item.e-date-range' : '[data-testid="current-date-range"]');
+
+// ---------------------------------------------------------------------------------------
+// Extended hours (the hours before the start hour): a calendar option, saved with the calendar.
+// ---------------------------------------------------------------------------------------
+for (const app of ['sf', 'nc']) {
+  test.describe(`extended hours: ${H.APPS[app].label}`, () => {
+    test.beforeEach(({ page }) => { test.skip(phone(page), 'desktop week grid'); });
+    const link = (page) => page.locator(app === 'sf' ? '.e-header-cells.e-disable-dates' : '[data-testid="early-hours"]');
+    const midnightLabel = (page) => page.getByText('12:00 AM', { exact: true });
+    const saved = (page) => page.evaluate(() => !!JSON.parse(localStorage.getItem('calendar')).options.extended);
+
+    test('the "12-4 AM" link in the gutter shows the early hours and is saved on the calendar', async ({ page }) => {
+      await H.openApp(page, app, {});
+      await H.setView(page, app, 'Week');
+      await expect(midnightLabel(page)).toHaveCount(0);
+      await link(page).click();
+      await expect(midnightLabel(page).first()).toBeVisible();
+      await expect.poll(() => saved(page)).toBe(true);
+      await link(page).click();
+      await expect(midnightLabel(page)).toHaveCount(0);
+      await expect.poll(() => saved(page)).toBe(false);
+    });
+
+    test('the Settings checkbox does the same', async ({ page }) => {
+      await H.openApp(page, app, {});
+      await H.setView(page, app, 'Week');
+      await page.locator('[data-testid="settings-button-desktop"]').click();
+      await page.locator('#extendedHours').check();
+      await expect.poll(() => saved(page)).toBe(true);
+      // (in the DOM; the open Settings panel pushes the grid down, so it may be scrolled out of view)
+      await expect.poll(async () => await midnightLabel(page).count()).toBeGreaterThan(0);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------------------
+// A long description widens the quick-info popup to 480px (a short one stays ~365px).
+// ---------------------------------------------------------------------------------------
+for (const app of ['sf', 'nc']) {
+  test(`${H.APPS[app].label}: a long description widens the quick-info popup`, async ({ page }) => {
+    test.skip(phone(page), 'desktop popup');
+    const long = 'Bring the insurance card, the referral letter and the X-rays from last spring. '.repeat(3);
+    await H.openApp(page, app, { events: [
+      { title: 'Short note', start: '2026-10-14T21:00:00.000Z', end: '2026-10-14T22:00:00.000Z', description: 'Bring the card.' },
+      { title: 'Long note', start: '2026-10-15T21:00:00.000Z', end: '2026-10-15T22:00:00.000Z', description: long },
+    ] });
+    await H.setView(page, app, 'Week');
+    await H.event(page, app, 'Short note').click();
+    await expect(H.quickPopup(page, app)).toBeVisible();
+    const narrow = (await H.quickPopup(page, app).boundingBox()).width;
+    await page.keyboard.press('Escape');
+    await page.mouse.click(5, 700);
+    await H.event(page, app, 'Long note').click();
+    await expect.poll(async () => (await H.quickPopup(page, app).boundingBox()).width).toBeGreaterThan(440);
+    expect(narrow).toBeLessThan(400);
+  });
+}
 
 // ---------------------------------------------------------------------------------------
 // A multi-day timed event that wraps onto the next week row shows « and » at the clipped ends,

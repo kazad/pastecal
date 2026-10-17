@@ -142,18 +142,19 @@ const NativeCalendar = (() => {
             firstDayOfWeek: { type: [Number, String], default: 0 },
             startHour: { type: String, default: '05:00' },
             readOnly: { type: Boolean, default: false },
+            // Show the hours before the start hour too (the calendar's `extended` option, shared by everyone).
+            extended: { type: Boolean, default: false },
             initialView: { type: String, default: 'Month' },
             // The configurable fourth view (Settings: "N Weeks" or "N Months"), 3 Months by default.
             customView: { type: Object, default: () => ({ duration: 3, unit: 'Months' }) },
         },
-        emits: ['update:events', 'event-click', 'event-create', 'view-change', 'range-change', 'occurrence-edit'],
+        emits: ['update:extended', 'update:events', 'event-click', 'event-create', 'view-change', 'range-change', 'occurrence-edit'],
         data() {
             return {
                 view: this.initialView || 'Month',
                 date: startOfDay(new Date()),
                 now: new Date(),
                 pickerOpen: false, pickerYear: new Date().getFullYear(),
-                showEarlyHours: false,
                 viewMenu: false,
                 selectedCell: null,
                 morePop: null,   // { day, items, x, y } -- the "+N more" popup of a month cell
@@ -235,7 +236,7 @@ const NativeCalendar = (() => {
                 if (this.view === 'Week') { const s = startOfWeek(this.date, this.first); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(s, i)); }
                 return [];
             },
-            firstHour() { const h = parseInt(this.startHour, 10); return this.showEarlyHours || isNaN(h) ? 0 : Math.max(0, Math.min(h, 12)); },
+            firstHour() { const h = parseInt(this.startHour, 10); return this.extended || isNaN(h) ? 0 : Math.max(0, Math.min(h, 12)); },
             hours() { const r = []; for (let h = this.firstHour; h < 24; h++) r.push(h); return r; },
             gridLayout() {
                 const days = this.gridDays; if (!days.length) return { allDay: [], timed: [], allDayLanes: 0 };
@@ -598,7 +599,7 @@ const NativeCalendar = (() => {
   <div v-else-if="view === 'Week' || view === 'Day'" class="nc-grid" data-testid="time-grid" :style="{ '--cols': gridDays.length }">
     <div class="nc-grid-head">
       <div class="nc-gutter-head">
-        <button v-if="parseInt(startHour, 10) > 0" class="nc-early" data-testid="early-hours" @click="showEarlyHours = !showEarlyHours">{{ showEarlyHours ? 'Hide early' : earlyLabel() }}</button>
+        <button v-if="parseInt(startHour, 10) > 0" class="nc-early" data-testid="early-hours" @click="$emit('update:extended', !extended)">{{ extended ? 'Hide early' : earlyLabel() }}</button>
       </div>
       <div class="nc-grid-days">
         <div class="nc-grid-dayheads">

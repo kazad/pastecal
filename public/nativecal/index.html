@@ -1179,6 +1179,8 @@ Copyright (c) 2025 Kalid Azad
                 :start-hour="globalSettings.startHour"
                 :read-only="!canEdit"
                 :custom-view="customViewSpec"
+                :extended="!!(calendar.options && calendar.options.extended)"
+                @update:extended="setExtendedHours"
                 @update:events="onCalendarEdit"
                 @occurrence-edit="onOccurrenceEdit"
                 @event-create="handleEventCreate"

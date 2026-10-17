@@ -59,6 +59,7 @@ const EventPopover = {
             }
             return s;
         },
+        wide() { return (this.event?.description || '').length > 140; },
         linkified() {
             const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             return esc(this.event?.description || '').replace(/(https?:\/\/[^\s<]+?)([).,!?;:]*(?=\s|$))/g,
@@ -66,7 +67,7 @@ const EventPopover = {
         },
     },
     template: /* html */ `
-<div v-if="visible && event" class="np" data-testid="event-popover" :style="{ top: top + 'px', left: left + 'px' }">
+<div v-if="visible && event" class="np" :class="{ 'np-wide': wide }" data-testid="event-popover" :style="{ top: top + 'px', left: left + 'px' }">
   <!-- v2: a plain card with a color square beside the title (Google), so a light
        event color never puts white text on a pale header. -->
   <template v-if="v2">

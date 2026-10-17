@@ -13,6 +13,8 @@ const H = require('./parity-helpers');
 const { test, expect } = base;
 test.use({ locale: 'en-US', timezoneId: 'America/Los_Angeles', viewport: { width: 1280, height: 800 } });
 const phone = (page) => (page.viewportSize()?.width || 1280) < 768;
+// The viewport override above keeps a phone project's touch emulation, which changes both editors: desktop flows only.
+test.beforeEach(({ isMobile }) => { test.skip(isMobile, 'desktop flows'); });
 
 const row = (id, title, start, end, extra = {}) => ({
   id, title, description: '', repeat: '', recurrencerule: '', start, end, type: 1,

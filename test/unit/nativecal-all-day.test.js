@@ -30,6 +30,7 @@ function loadEvent() {
 }
 
 const Event = loadEvent();
+const EventStore = require(path.join(PUBLIC, 'services/EventStore.js'));
 
 // nativecal/app.js is a browser script that mounts a Vue app at the bottom. Evaluate
 // everything above the mount with its component globals stubbed and take the options
@@ -41,9 +42,9 @@ function loadNativeApp() {
     'QuickAddButton', 'QuickAddDialog', 'NativeCalendar', 'EventEditor', 'EventPopover',
     'QuickCreatePopover', 'Icon', 'CopyIcon', 'SettingsIcon', 'HelpIcon', 'SearchIcon',
     'ShareIcon', 'NotesIcon', 'ChevronDownIcon', 'CloseIcon', 'clickOutside'];
-  const factory = new Function(...stubs, 'Event', 'window',
+  const factory = new Function(...stubs, 'Event', 'window', 'EventStore', 'CalendarDataService',
     `${src}; return CalendarVueApp;`);
-  return factory(...stubs.map(() => ({})), Event, {});
+  return factory(...stubs.map(() => ({})), Event, { addEventListener() {} }, EventStore, { declareIntent() {} });
 }
 
 const NativeApp = loadNativeApp();
@@ -56,10 +57,12 @@ function nativeVm(events) {
       setEvents(list) { this.events = list.map(e => new Event(e)); },
     },
     closeEditor() {},
+    editorSaved: false,
+    $refs: { toast: { display() {} } },
     colorFilters: Array(8).fill(true),
     COLORS: Array(8).fill('#000000'),
   };
-  for (const name of ['toStoredEvent', 'handleEventsUpdate', 'handleSaveEvent', 'isEventVisible', 'filterSlotFor']) {
+  for (const name of ['toStoredEvent', 'handleEventsUpdate', 'handleSaveEvent', 'isEventVisible', 'filterSlotFor', 'store', '_commitList', 'showToast']) {
     vm[name] = NativeApp.methods[name].bind(vm);
   }
   Object.defineProperty(vm, 'displayEvents', {
