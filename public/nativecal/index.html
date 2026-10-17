@@ -122,6 +122,7 @@ Copyright (c) 2025 Kalid Azad
     <script src="/components/QuickAddButton.js?v=1763769217"></script>
     <script src="/components/Tooltip.js?v=1763769217"></script>
     <script src="/components/QuickAddDialog.js?v=1763769217"></script>
+    <script src="/components/WelcomeDock.js"></script>
     <script src="/components/CalendarTitle.js?v=1763769217"></script>
     <script src="/components/NavigationDropdown.js?v=1763769217"></script>
 
@@ -1399,6 +1400,10 @@ Copyright (c) 2025 Kalid Azad
         <pre v-text="calendar" v-if="debug"></pre>
 
         <toast-notification ref="toast"></toast-notification>
+
+        <!-- First-run explainer; gated by shouldShowWelcome() in app.js -->
+        <welcome-dock v-if="showWelcome" @dismissed="dismissWelcome"
+            @show-help="welcomeShowHelp"></welcome-dock>
 
         <!-- Claim Intervention Modal -->
         <div v-if="showClaimDialog"

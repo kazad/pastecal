@@ -24,6 +24,7 @@ const day = (page, d, h = 0, m = 0) => page.evaluate(([dd, hh, mm]) => new Date(
  * Runs in the browser before any page script: seeds the homepage calendar and settings.
  * `opts.settings` (object) is saved as the global settings; leave it out to let the app
  * detect them from the browser locale (what a first-time visitor gets).
+ * `opts.welcome` leaves the first-run welcome unseen (a brand-new visitor).
  * `opts.events` replaces the seeded events with [{ title, start, end, isAllDay?, type?, ... }].
  */
 function seedInBrowser(opts) {
@@ -46,7 +47,7 @@ function seedInBrowser(opts) {
     ev('e11', 'Call mom', L(21, 20), L(21, 21), { type: 8 }),
   ];
   try {
-    localStorage.setItem('pastecal_welcome_seen', '1');
+    if (!opts.welcome) localStorage.setItem('pastecal_welcome_seen', '1');   // opts.welcome: a first-time visitor
     if (!localStorage.getItem('calendar')) {
       localStorage.setItem('calendar', JSON.stringify({
         id: 'parity01', title: 'Family Calendar', events,
@@ -82,7 +83,7 @@ async function openApp(page, app, opts = {}) {
 async function openFake(page, app, calendar, opts = {}) {
   const { installFakeStore } = require('./fake-store');
   await page.clock.setFixedTime(new Date(NOW));
-  await page.addInitScript(() => { try { localStorage.setItem('pastecal_welcome_seen', '1'); } catch (e) { /* blocked */ } });
+  await page.addInitScript((welcome) => { try { if (!welcome) localStorage.setItem('pastecal_welcome_seen', '1'); } catch (e) { /* blocked */ } }, !!opts.welcome);
   const fake = await installFakeStore(page, calendar, opts);
   await page.goto(APPS[app].path + calendar.id);
   await settled(page, app);

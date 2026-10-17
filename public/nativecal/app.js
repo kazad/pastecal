@@ -235,6 +235,7 @@ const CalendarVueApp = {
             newCalendarId: '',
 
             // Creation flow
+            showWelcome: false,
             showClaimDialog: false,
             slugTaken: null,   // { slug, options: [free alternatives] } after a claim hits a taken name
             userHasEditedSlug: false,
@@ -531,6 +532,10 @@ const CalendarVueApp = {
         // Initialize recents
         this.recentManager = new RecentCalendars();
         this.recentCalendars = this.recentManager.getAll();
+
+        // Decide on the first-run welcome here, before this visit gets recorded into recents --
+        // otherwise every new visitor looks like a returning one.
+        this.maybeShowWelcome();
 
         // Ensure calendar.options has proper defaults
         this.ensureCalendarOptionsDefaults();
@@ -1952,6 +1957,48 @@ const CalendarVueApp = {
             }
         },
 
+        // First-run welcome. Deliberately narrow: it's for someone who has never
+        // been here, landing on the homepage. Anyone who arrived at a shared link
+        // came to read a calendar, not to be pitched the product.
+        shouldShowWelcome() {
+            try {
+                if (localStorage.getItem('pastecal_welcome_seen')) return false;
+            } catch (e) {
+                // Private browsing with storage blocked: skip rather than nag on
+                // every page load, since we'd have no way to remember a dismissal.
+                return false;
+            }
+
+            // Checked from mounted(), before the load callback resolves
+            // isExisting -- so test urlslug directly rather than going through
+            // isHomepageCalendar, which isn't trustworthy this early.
+            if (this.urlslug) return false;
+            if (this.isReadOnly) return false;
+
+            // Been here before, in any capacity: they don't need the pitch.
+            if (this.recentManager && this.recentManager.getAll().length > 0) return false;
+
+            return true;
+        },
+
+        maybeShowWelcome() {
+            this.showWelcome = this.shouldShowWelcome();
+        },
+
+        dismissWelcome() {
+            this.showWelcome = false;
+            try {
+                localStorage.setItem('pastecal_welcome_seen', '1');
+            } catch (e) {
+                console.warn('[welcome] unable to persist dismissal', e);
+            }
+        },
+
+        welcomeShowHelp() {
+            this.dismissWelcome();
+            this.toggleHelp();
+        },
+
         toggleNotes() {
             if (this.showNotes) {
                 // Count notes as USED only when the panel closes with content in it.
@@ -3364,7 +3411,8 @@ const CalendarVueApp = {
 const app = Vue.createApp(CalendarVueApp)
     .component('nc-icon', NcIcon)
     .component('quick-add-button', QuickAddButton)
-    .component('quick-add-dialog', QuickAddDialog);
+    .component('quick-add-dialog', QuickAddDialog)
+    .component('welcome-dock', WelcomeDock);
 
 window.vm = app.mount('#app');
 
