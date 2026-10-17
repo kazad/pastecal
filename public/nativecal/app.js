@@ -1,5 +1,69 @@
 // CopyIcon and SettingsIcon already defined above, no need to redeclare
 
+/**
+ * Null-safe analytics. `track(fn)` runs `fn` against the Analytics module if it
+ * loaded, and does nothing at all if it didn't.
+ *
+ * analytics.js is a separate <script>: a CDN hiccup, an ad blocker, or a corrupt
+ * response leaves the global undefined, and a bare `Analytics.foo()` call site
+ * then throws a ReferenceError that takes the whole calendar down with it. The
+ * module promises internally that "a broken sink must not affect a single
+ * calendar operation" -- this extends that promise to the module not existing.
+ * See test/e2e/analytics-failsafe.spec.js.
+ */
+function track(fn) {
+    try {
+        if (typeof Analytics === 'undefined' || !Analytics) return;
+        fn(Analytics);
+    } catch (err) {
+        /* observational only: never surface, never rethrow */
+    }
+}
+
+// Report uncaught errors and rejected promises.
+//
+// Until now nothing did. A JS error that broke saving, rendering, or the editor was
+// visible only in the user's own devtools, so the app could be failing for a whole
+// class of browser and the first signal would be someone filing an issue -- which is
+// exactly how #41 was found, months after it started.
+//
+// Registered at load rather than in mounted(), so an error thrown while the app is
+// still starting up is caught too. Only the message and origin are sent; never a
+// calendar's contents. Deliberately passive: these listeners do not preventDefault,
+// so the browser still logs everything it would have.
+(function installErrorReporting() {
+    if (typeof window === 'undefined') return;
+
+    const seen = new Set();   // one report per distinct failure, not one per repaint
+    // Firebase errors embed database paths, and a path names the calendar: strip the key
+    // after any of our roots so a slug never rides along to analytics.
+    const scrub = (m) => String(m).replace(
+        /\b(calendars(?:_readonly)?|history(?:_meta)?|slug_mappings|calendar_authors)([./])[^\s.\/'"]+/g, '$1$2<id>');
+    const report = (kind, message, where) => {
+        try {
+            message = scrub(message);
+            const key = kind + '|' + message + '|' + where;
+            if (seen.has(key)) return;
+            if (seen.size > 20) return;   // a storm is one signal, not a thousand hits
+            seen.add(key);
+            track(a => a.jsError(kind, message, where));
+        } catch (err) { /* reporting must never become the failure */ }
+    };
+
+    window.addEventListener('error', (e) => {
+        const where = e.filename
+            ? `${String(e.filename).split('/').pop()}:${e.lineno || 0}`
+            : 'unknown';
+        report('error', (e.error && e.error.message) || e.message, where);
+    });
+
+    window.addEventListener('unhandledrejection', (e) => {
+        const r = e.reason;
+        report('unhandledrejection', (r && (r.message || r.code)) || String(r), 'promise');
+    });
+})();
+
+
 // ============================================================
 // COMPONENT REGISTRY
 // ============================================================
@@ -75,6 +139,24 @@ const CalendarVueApp = {
             "#ff9800", "#03a9f4", "#9e9e9e", "#27282f"
         ];
 
+        // Colors offered for categories 9-16, in order. Picked to stay distinguishable
+        // from the first eight and from each other at event-pill size -- a random color
+        // for a new category would sooner or later land next to one already in use, and
+        // two events the same color is exactly the problem categories exist to solve.
+        // Chosen greedily to maximise the smallest perceptual gap against the first
+        // eight AND each other -- an eyeballed set put #13 crimson 22 units from #2
+        // crimson, close enough that two categories looked like one, which defeats the
+        // point of having them. The worst pair here is 130 apart.
+        // #11 is #00836f, not #00897b: text on #00897b was 4.3:1, under the 4.5:1 minimum.
+        const EXTRA_COLORS = [
+            "#827717", "#c0ca33", "#00836f", "#8e24aa",
+            "#880e4f", "#bf360c", "#455a64", "#00bfa5"
+        ];
+
+        // Past sixteen the swatches stop being tellable apart at the size an event
+        // renders, so the picker becomes the problem the categories were meant to fix.
+        const MAX_COLORS = 16;
+
         // COLORS will be updated based on custom colors if available
         let COLORS = [...DEFAULT_COLORS];
 
@@ -129,7 +211,10 @@ const CalendarVueApp = {
             // Store COLORS as a component property for consistent reference
             COLORS: COLORS,
             DEFAULT_COLORS: DEFAULT_COLORS,
+            EXTRA_COLORS: EXTRA_COLORS,
+            MAX_COLORS: MAX_COLORS,
             colorFilters: COLORS.map(() => true), // allow all color types by default
+            lastSeenAt: null,     // when this browser last opened THIS calendar (before this visit)
             visibleRange: null,   // { start, end } ms of the dates the grid shows, reported by NativeCalendar
 
             // Store browser locale for display
@@ -326,8 +411,12 @@ const CalendarVueApp = {
         // Over the write budget (a save loop): stop and say so, and count it.
         CalendarDataService.onSyncPaused = ({ writes }) => {
             this.showToast('Saving paused — reload the page to continue', 'error');
-            try { if (window.Analytics) Analytics.jsError('sync_paused', `${writes} writes in a minute`, 'sync'); } catch (e) { /* never rethrow */ }
+            track(a => a.jsError('sync_paused', `${writes} writes in a minute`, 'sync'));
         };
+        // How often real editing collides, and every write's shape: the only visibility into
+        // whether the merge is settling or thrashing (same counters as the main app).
+        CalendarDataService.onSyncMerged = (counts) => { track(a => a.syncMerged(counts)); };
+        CalendarDataService.onSyncShape = (shape) => { track(a => a.syncShape(shape)); };
 
         // Same save-safety nets as the main app. An event the write path had to drop, or a
         // write that did not commit, is said out loud instead of left looking saved.
@@ -336,9 +425,11 @@ const CalendarVueApp = {
             const what = named.length === 1 ? `"${named[0]}"`
                 : `${dropped.length} event${dropped.length === 1 ? '' : 's'}`;
             this.showToast(`${what} needs a start and end time — not saved`, 'error');
+            track(a => a.eventsDropped(dropped.length, 'incomplete'));
         };
         CalendarDataService.onSyncFailed = () => {
             this.showToast('Could not save — check your connection', 'error');
+            track(a => a.jsError('sync_failed', 'transaction did not commit', 'sync'));
         };
         // Send any pending debounced write before the page goes away (navigation, close, or a
         // backgrounded mobile tab, where the process is most likely to be killed first).
@@ -457,9 +548,25 @@ const CalendarVueApp = {
                     this.updateCustomViewInSchedule();
                     // Re-initialize local settings to load custom colors and labels
                     this.initializeLocalSettings();
-                    // Add to recents when calendar loads
-                    this.recentManager.add(this.calendar.id, this.calendar.title);
+                    // Add to recents when calendar loads. This callback is a live subscription (it
+                    // re-fires on every remote edit), so a visit is counted once per page load and
+                    // later fires only refresh the title; add() bumps visitCount.
+                    const firstLoad = !this.visitCounted;
+                    this.visitCounted = true;
+                    if (firstLoad) {
+                        // The PREVIOUS visit, read before add() overwrites it: where this reader left off.
+                        const prior = this.recentManager.getAll().find(item => item.id === this.calendar.id);
+                        this.lastSeenAt = prior?.lastVisited ? new Date(prior.lastVisited).getTime() : null;
+                        this.recentManager.add(this.calendar.id, this.calendar.title);
+                    } else {
+                        this.recentManager.touchTitle(this.calendar.id, this.calendar.title);
+                    }
                     this.recentCalendars = this.recentManager.getAll();
+                    if (firstLoad) {
+                        const visited = this.recentManager.getAll().find(item => item.id === this.calendar.id);
+                        if (visited && visited.visitCount > 1) track(a => a.calendarReturned(this.calendar, visited.visitCount));
+                        track(a => a.calendarsOwned(this.recentManager.getMine().length));
+                    }
 
                     if (!this.remoteSettingsApplied) {
                         this.applyGlobalSettingsAfterRemote();
@@ -476,6 +583,9 @@ const CalendarVueApp = {
             this.isExisting = false;
             this.calendar.id = Utils.randomID(8);
             this.isLoading = false;
+            // The claim bar is on screen with a generated name in it: the denominator for the
+            // naming question (everyone who was offered a name to change).
+            track(a => a.slugPromptShown('homepage_bar', this.calendar));
         }
 
         // Syncfusion Schedule initialization removed for NativeCal
@@ -502,7 +612,13 @@ const CalendarVueApp = {
         // write's own additions and edits, minus deletions the user named. Merging it
         // against the baseline would read the dropped rows as deleted-by-us and drop them
         // again. The service re-sends that list itself, so the watcher's echo is a no-op.
-        CalendarDataService.onSyncRefused = ({ removing, recovered, events }) => {
+        CalendarDataService.onSyncRefused = ({ before, removing, recovered, events, code, message }) => {
+            if (code) {
+                // The server's rules refused the update itself (not our removal gate).
+                this.showToast(`Server refused update: ${message || code}`, 'error');
+                track(a => a.syncRefused({ before, removing: 0, code, message }));
+                return;
+            }
             // Restore first: the service swallows a throw from here, and a missing toast
             // ref must not cost the user the recovery itself.
             if (Array.isArray(events)) {
@@ -511,6 +627,7 @@ const CalendarVueApp = {
             // The rows put back, not the net shrink (an addition offsets the count).
             const n = recovered ?? removing;
             this.showToast(`Recovered ${n} event${n === 1 ? '' : 's'} that were about to be lost`, 'error');
+            track(a => a.syncRefused({ before, removing, code: 'undeclared_removal' }));
         };
 
         // extended hours button
@@ -1046,6 +1163,7 @@ const CalendarVueApp = {
         },
 
         _applyEvents(next, undoText) {
+            this.editorSaved = true;
             const before = this.calendar.events;
             this._declareShrink(before, next);
             this.calendar.setEvents(next);
@@ -1135,6 +1253,7 @@ const CalendarVueApp = {
         },
 
         openEditorForEvent(event) {
+            this.editorSaved = false;
             this.editorEvent = { ...event };
             this.showEditor = true;
             this.closePopover();
@@ -1148,6 +1267,9 @@ const CalendarVueApp = {
         },
 
         closeEditor() {
+            // An editor that closes without a save or delete is the "this was confusing or fiddly" signal.
+            if (this.showEditor && !this.editorSaved) track(a => (a.editorAbandoned ? a.editorAbandoned() : a.track('editor_abandoned', {})));
+            this.editorSaved = false;
             this.showEditor = false;
             this.editorEvent = null;
         },
@@ -1173,6 +1295,7 @@ const CalendarVueApp = {
         },
 
         handleSaveEvent(eventData) {
+            this.editorSaved = true;
             const events = [...this.calendar.events];
             const { _occurrenceOf, _occurrenceStart, ...data } = eventData;
 
@@ -1214,6 +1337,7 @@ const CalendarVueApp = {
                 }
             } else {
                 events.push(new Event(this.toStoredEvent(data, null)));
+                track(a => a.eventAdded('grid', this.calendar));
             }
             this.calendar.setEvents(events);
             if (typeof AuthorSignal !== 'undefined') AuthorSignal.touch(this.calendar.id);
@@ -1280,13 +1404,23 @@ const CalendarVueApp = {
             slug = SlugManager.normalizeSlug(slug);
             this.calendar.id = slug;
 
+            // Whether the name was chosen or just accepted is the whole naming question.
+            const chosen = this.userHasEditedSlug;
+
             // check for existing
             CalendarDataService.checkExists(slug, () => {
+                track(a => a.track('slug_claim_failed', { where: 'calendar_url', reason: 'taken' }));
                 this.offerSlugAlternatives(slug);
             }, () => {
                 // does not exist, proceed
                 this.isLoading = true;
                 CalendarDataService.createWithId(slug, this.calendar, () => {
+                    track(a => a.calendarCreated(chosen, this.calendar));
+                    if (chosen) {
+                        track(a => a.track('slug_claimed', { where: 'calendar_url', slug_length: slug ? slug.length : 0, event_count_bucket: a.bucketEvents(this.calendar?.events?.length) }));
+                    } else {
+                        track(a => a.track('slug_autoassigned', { where: 'calendar_url', event_count_bucket: a.bucketEvents(this.calendar?.events?.length) }));
+                    }
                     // success - clear localStorage so homepage starts fresh next time
                     this.clearLocalStorage();
                     // Record in recents here rather than relying on the post-redirect
@@ -1318,6 +1452,7 @@ const CalendarVueApp = {
                 // Only if it is still the same name: the user may have typed on or dismissed it.
                 if (!this.slugTaken || this.slugTaken.slug !== slug) return;
                 this.slugTaken.options = candidates.filter((_, i) => free[i]).slice(0, 3);
+                track(a => a.track('slug_suggestion_shown', { count: this.slugTaken.options.length }));
             };
             if (!pending) return;
             candidates.forEach((c, i) => {
@@ -1326,6 +1461,7 @@ const CalendarVueApp = {
         },
 
         pickSlugAlternative(slug) {
+            track(a => a.track('slug_suggestion_used', {}));
             this.calendar.id = slug;
             this.userHasEditedSlug = true;
             this.slugTaken = null;
@@ -1476,7 +1612,7 @@ const CalendarVueApp = {
 
         /** Records which subscribe path was used. */
         trackSubscribe(method) {
-            try { if (window.Analytics) Analytics.calendarShared(method); } catch (e) { /* observational only */ }
+            track(a => a.calendarShared(method));
         },
 
         createReadOnlyLink() {
@@ -1677,6 +1813,8 @@ const CalendarVueApp = {
 
         toggleNotes() {
             if (this.showNotes) {
+                // Count notes as USED only when the panel closes with content in it.
+                if ((this.calendar?.options?.notes || '').trim()) track(a => a.featureUsed('notes'));
                 this.showNotes = false;
             } else {
                 this.closeAllPanels();
@@ -1766,10 +1904,13 @@ const CalendarVueApp = {
             });
             this.calendar.events.push(newEvent);
             this.calendar.setEvents(this.calendar.events);
+            if (this.isExisting && typeof AuthorSignal !== 'undefined') AuthorSignal.touch(this.calendar.id);
+            track(a => a.eventAdded('quick_add', this.calendar));
         },
 
         shareUrl(url, title) {
             if (navigator.share) {
+                track(a => a.calendarShared('native'));
                 navigator.share({
                     title: 'PasteCal Calendar',
                     text: title,
@@ -1914,6 +2055,7 @@ const CalendarVueApp = {
         saveGlobalSettings() {
             try {
                 localStorage.setItem('pastecal_global_settings', JSON.stringify(this.globalSettings));
+                track(a => a.featureUsed('settings'));
                 console.log('Global settings saved to localStorage');
             } catch (error) {
                 console.warn('Failed to save settings to localStorage:', error);
@@ -1984,8 +2126,49 @@ const CalendarVueApp = {
             }
         },
 
+        defaultColorForIndex(index) {
+            if (index < this.DEFAULT_COLORS.length) return this.DEFAULT_COLORS[index];
+            const extra = index - this.DEFAULT_COLORS.length;
+            return this.EXTRA_COLORS[extra % this.EXTRA_COLORS.length];
+        },
+
+        addCategory() {
+            if (this.COLORS.length >= this.MAX_COLORS) return;
+
+            const index = this.COLORS.length;
+            // Walk the extension palette from where the defaults left off, then wrap.
+            // A color already in use is still better than a random one: it is at least
+            // a color chosen to be legible.
+            const next = this.EXTRA_COLORS[(index - this.DEFAULT_COLORS.length + this.EXTRA_COLORS.length) % this.EXTRA_COLORS.length]
+                || this.EXTRA_COLORS[0];
+
+            this.COLORS.push(next);
+            this.localSettings.colors.push(next);
+            this.localSettings.typeLabels.push(`Type ${index + 1}`);
+
+            // One filter flag per color, or a dot toggles the wrong type.
+            this.syncColorFiltersLength();
+
+            this.storeColorsInCalendarOptions();
+            this.storeTypeLabelsInCalendarOptions();
+            this.updateColorCSS();
+
+            track(a => a.featureUsed('category_added', String(this.COLORS.length)));
+
+            // Focus the new row's label so it can be named without hunting for it.
+            this.$nextTick(() => {
+                const el = document.querySelector(`[data-category-label="${index}"]`);
+                if (el) { el.focus(); el.select?.(); }
+            });
+        },
+
         updateEventColor(index, color) {
             if (index >= 0 && index < this.COLORS.length) {
+                // Custom colors are a candidate paid feature (see pro.md's
+                // whitelabel tier), and nobody currently knows if anyone changes
+                // them from the defaults.
+                track(a => a.featureUsed('colors'));
+
                 // Update local settings
                 this.localSettings.colors[index] = color;
 
@@ -2002,8 +2185,8 @@ const CalendarVueApp = {
 
         resetEventColor(index) {
             if (index >= 0 && index < this.COLORS.length) {
-                this.localSettings.colors[index] = this.DEFAULT_COLORS[index];
-                this.COLORS[index] = this.DEFAULT_COLORS[index];
+                this.localSettings.colors[index] = this.defaultColorForIndex(index);
+                this.COLORS[index] = this.defaultColorForIndex(index);
 
                 this.storeColorsInCalendarOptions();
                 this.updateColorCSS();
@@ -2011,8 +2194,19 @@ const CalendarVueApp = {
         },
 
         resetAllColors() {
-            this.localSettings.colors = [...this.DEFAULT_COLORS];
-            this.COLORS = [...this.DEFAULT_COLORS];
+            // Reset the COLORS, keep the COUNT. Someone with twelve categories who wants
+            // the default palette back is asking for default colors, not to lose four
+            // categories -- and dropping to eight left twelve labels pointing at eight
+            // slots, so types 9-12 rendered in the fallback color while still being
+            // listed and selectable.
+            const count = Math.max(this.localSettings.typeLabels.length, this.DEFAULT_COLORS.length);
+            const palette = [];
+            for (let i = 0; i < count; i++) {
+                palette.push(this.defaultColorForIndex(i));
+            }
+            this.localSettings.colors = palette;
+            this.COLORS = [...palette];
+            this.syncColorFiltersLength();
 
             this.storeColorsInCalendarOptions();
             this.updateColorCSS();
@@ -2064,6 +2258,9 @@ const CalendarVueApp = {
 
                 // Update the component COLORS array
                 this.COLORS = [...this.calendar.options.colors];
+
+                // One filter flag per color (a palette of another size would misalign the dots).
+                this.syncColorFiltersLength();
 
                 // Update CSS to reflect custom colors
                 this.updateColorCSS();
@@ -2180,6 +2377,7 @@ const CalendarVueApp = {
         copyShareLink() {
             const url = this.getReadOnlyURL() || this.getEditableURL();
             if (!url) return;
+            track(a => a.calendarShared('pill'));
             navigator.clipboard.writeText(url).then(() => {
                 this.shareCopied = true;
                 clearTimeout(this._shareCopiedTimer);
@@ -2187,11 +2385,13 @@ const CalendarVueApp = {
             }).catch(() => this.showToast('Could not copy the link', 'error'));
         },
 
-        copyToClipboard(textToCopy, buttonElement) {
+        copyToClipboard(textToCopy, buttonElement, method) {
             if (!textToCopy) {
                 this.showToast('Nothing to copy', 'error');
                 return;
             }
+
+            if (method) track(a => a.calendarShared(method));
 
             navigator.clipboard.writeText(textToCopy).then(() => {
                 const originalContent = buttonElement.innerHTML;

@@ -154,7 +154,11 @@ const EventEditor = {
             });
         },
         close() { this.$emit('update:visible', false); },
-        pickColor(i) { this.type = i + 1; this.colorMenu = false; },
+        pickColor(i) {
+            this.type = i + 1; this.colorMenu = false;
+            // Whether people categorize events at all decides if type labels/colors are worth building on.
+            if (typeof track === 'function') track(a => a.featureUsed('event_type', 'popup'));
+        },
         // v2 says "Category" (the word Settings uses: "+ Add category"); v1 keeps Syncfusion's "Type".
         label(i) {
             const l = this.labels[i];

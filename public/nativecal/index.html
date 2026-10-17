@@ -727,7 +727,7 @@ Copyright (c) 2025 Kalid Azad
                         <div class="flex gap-2">
                             <input type="text" :value="getEditableURL()" readonly
                                 class="flex-1 p-2 border border-color-default rounded bg-disabled text-sm">
-                            <button @click="copyToClipboard(getEditableURL(), $event.currentTarget)"
+                            <button @click="copyToClipboard(getEditableURL(), $event.currentTarget, 'copy')"
                                 class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center">
                                 <icon name="copy" class="h-4 w-4 mr-1"></icon>
                                 <span>Copy</span>
@@ -765,7 +765,7 @@ Copyright (c) 2025 Kalid Azad
                             <div class="flex gap-2">
                                 <input type="text" :value="getReadOnlyURL()" readonly
                                     class="flex-1 p-2 border border-color-default rounded bg-disabled text-sm">
-                                <button @click="copyToClipboard(getReadOnlyURL(), $event.currentTarget)"
+                                <button @click="copyToClipboard(getReadOnlyURL(), $event.currentTarget, 'copy')"
                                     class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center">
                                     <icon name="copy" class="h-4 w-4 mr-1"></icon>
                                     <span>Copy</span>
@@ -827,7 +827,7 @@ Copyright (c) 2025 Kalid Azad
                         <div class="flex gap-2">
                             <input type="text" :value="currentViewURL" readonly
                                 class="flex-1 p-2 border border-color-default rounded bg-disabled text-sm">
-                            <button @click="copyToClipboard(currentViewURL, $event.currentTarget)"
+                            <button @click="copyToClipboard(currentViewURL, $event.currentTarget, 'copy')"
                                 class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center">
                                 <icon name="copy" class="h-4 w-4 mr-1"></icon>
                                 <span>Copy</span>
@@ -899,7 +899,7 @@ Copyright (c) 2025 Kalid Azad
                                 <div class="flex gap-2">
                                     <input type="text" :value="getEditableICSURL()" readonly
                                         class="flex-1 p-2 border border-color-default rounded bg-disabled text-sm">
-                                    <button @click="copyToClipboard(getEditableICSURL(), $event.currentTarget)"
+                                    <button @click="copyToClipboard(getEditableICSURL(), $event.currentTarget, 'ics')"
                                         class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center">
                                         <icon name="copy" class="h-4 w-4 mr-1"></icon>
                                         <span>Copy</span>
@@ -913,7 +913,7 @@ Copyright (c) 2025 Kalid Azad
                                 <div class="flex gap-2">
                                     <input type="text" :value="getReadOnlyICSURL()" readonly
                                         class="flex-1 p-2 border border-color-default rounded bg-disabled text-sm">
-                                    <button @click="copyToClipboard(getReadOnlyICSURL(), $event.currentTarget)"
+                                    <button @click="copyToClipboard(getReadOnlyICSURL(), $event.currentTarget, 'ics')"
                                         class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center">
                                         <icon name="copy" class="h-4 w-4 mr-1"></icon>
                                         <span>Copy</span>
@@ -1051,9 +1051,18 @@ Copyright (c) 2025 Kalid Azad
                                     </div>
                                     <input :value="label" @input="updateTypeLabel(index+1, $event.target.value)"
                                         :aria-label="'Label for type ' + (index + 1)"
+                                        :data-category-label="index"
                                         class="flex-1 p-2 border border-color-default rounded text-sm"
                                         :placeholder="`Type ${index+1}`">
                                 </div>
+                                <!-- Adding is offered, removing is not: deleting a category
+                                     orphans the events on it, and silently reassigning them
+                                     is worse than not having the button. -->
+                                <button v-if="localSettings.colors.length < MAX_COLORS"
+                                    @click="addCategory" data-testid="add-category"
+                                    class="mt-1 text-sm text-link hover:underline">
+                                    + Add category
+                                </button>
                             </div>
 
                             <!-- Default View -->
