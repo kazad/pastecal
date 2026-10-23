@@ -829,6 +829,16 @@ const CalendarVueApp = {
                 args.element.style.backgroundColor = categoryColor;
             }
             ScheduleAdapter.showTitle(args.element, args.data);
+            if (args.data.Secret || args.data.secret) {
+                const subj = args.element.querySelector('.e-subject');
+                if (subj && !subj.querySelector('.pc-secret-icon')) {
+                    const icon = document.createElement('span');
+                    icon.className = 'pc-secret-icon inline-flex items-center ml-1 text-xs opacity-80';
+                    icon.title = 'Secret (only editors see this)';
+                    icon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline" style="vertical-align: -1px;"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+                    subj.appendChild(icon);
+                }
+            }
         }
 
         // custom display for types
@@ -993,6 +1003,63 @@ const CalendarVueApp = {
                 // Make sure the event has a Type property even if not selected
                 if (!args.data.Type) {
                     args.data.Type = 1; // Default to first type if not set
+                }
+
+                // Secret events checkbox (Pro only, editors only)
+                const isPro = !!(app.calendar && (app.calendar.pro || app.calendar.locked));
+                let secretRow = args.element.querySelector('.custom-field-row-secret');
+                if (isPro && app.canEdit) {
+                    if (!secretRow) {
+                        const createElement = ej.base.createElement;
+                        secretRow = createElement('div', { className: 'custom-field-row-secret' });
+                        secretRow.style.padding = '8px 18px';
+                        secretRow.style.display = 'flex';
+                        secretRow.style.alignItems = 'center';
+
+                        const label = createElement('label', { className: 'inline-flex items-center gap-2 cursor-pointer select-none' });
+                        label.style.display = 'inline-flex';
+                        label.style.alignItems = 'center';
+                        label.style.gap = '8px';
+                        label.style.cursor = 'pointer';
+                        label.style.fontSize = '13px';
+
+                        const checkbox = createElement('input', {
+                            className: 'e-field',
+                            attrs: { type: 'checkbox', name: 'Secret' }
+                        });
+                        checkbox.checked = !!(args.data.Secret || args.data.secret);
+
+                        const span = createElement('span', { innerHTML: 'Secret (only editors see this)' });
+                        span.style.color = 'var(--pc-text, inherit)';
+
+                        label.appendChild(checkbox);
+                        label.appendChild(span);
+                        secretRow.appendChild(label);
+
+                        const formElement = args.element.querySelector('.e-schedule-form');
+                        const descRow = args.element.querySelector('.e-description-row');
+                        if (formElement && descRow) {
+                            formElement.firstChild.insertBefore(secretRow, descRow);
+                        }
+                    } else {
+                        const checkbox = secretRow.querySelector('input[name="Secret"]');
+                        if (checkbox) checkbox.checked = !!(args.data.Secret || args.data.secret);
+                    }
+                } else if (!isPro) {
+                    if (!secretRow) {
+                        const createElement = ej.base.createElement;
+                        secretRow = createElement('div', { className: 'custom-field-row-secret' });
+                        secretRow.style.padding = '4px 18px 8px';
+                        secretRow.style.fontSize = '12px';
+                        secretRow.style.color = 'var(--pc-text-muted, #757575)';
+                        secretRow.style.fontStyle = 'italic';
+                        secretRow.textContent = 'Secret events are a Pro feature (all events are public on free calendars).';
+                        const formElement = args.element.querySelector('.e-schedule-form');
+                        const descRow = args.element.querySelector('.e-description-row');
+                        if (formElement && descRow) {
+                            formElement.firstChild.insertBefore(secretRow, descRow);
+                        }
+                    }
                 }
 
                 //setColor(args.data.Type);

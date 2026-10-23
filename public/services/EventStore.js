@@ -32,7 +32,7 @@
     'use strict';
 
     const FIELDS = ['title', 'description', 'start', 'end', 'type', 'isAllDay',
-        'repeat', 'recurrencerule', 'recurrenceID', 'recurrenceException'];
+        'repeat', 'recurrencerule', 'recurrenceID', 'recurrenceException', 'secret'];
 
     const blank = (v) => v === undefined || v === null || v === '';
     const uuid = () => (root.Utils && root.Utils.uuidv4) ? root.Utils.uuidv4()
@@ -73,6 +73,7 @@
             recurrencerule: String(pick('recurrencerule', 'RecurrenceRule') ?? ''),
             recurrenceID: blank(pick('recurrenceID', 'RecurrenceID')) ? null : pick('recurrenceID', 'RecurrenceID'),
             recurrenceException: blank(pick('recurrenceException', 'RecurrenceException')) ? null : String(pick('recurrenceException', 'RecurrenceException')),
+            secret: !!(r.secret ?? r.Secret),
         };
         return out;
     }
@@ -88,7 +89,7 @@
     /** Same meaning, field by field (type as number, empty == null). */
     function sameField(f, a, b) {
         if (f === 'type') return (parseInt(a, 10) || 1) === (parseInt(b, 10) || 1);
-        if (f === 'isAllDay') return !!a === !!b;
+        if (f === 'isAllDay' || f === 'secret') return !!a === !!b;
         if (f === 'start' || f === 'end') return iso(a) === iso(b);
         return (blank(a) ? null : String(a)) === (blank(b) ? null : String(b));
     }

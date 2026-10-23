@@ -29,6 +29,7 @@ class Event {
         this.recurrenceID = options.RecurrenceID || options.recurrenceID || null;
         this.recurrenceException = options.RecurrenceException || options.recurrenceException || null;
         this.isAllDay = options.IsAllDay || options.isAllDay || false;
+        this.secret = !!(options.Secret ?? options.secret);
 
         // for SyncFusion Internal Object. StartTime and EndTime are converted
         // independently: a bad StartTime must not throw away a good EndTime (Syncfusion

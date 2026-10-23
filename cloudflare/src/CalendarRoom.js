@@ -111,15 +111,19 @@ export class CalendarRoom extends DurableObject {
         this.lock = l ? { ownerId: l.owner, plan: l.plan, lockedAt: l.locked_at, keyHash: l.key_hash, keyId: l.key_id } : null;
     }
     setMeta(k, v) { this.sql.exec(`INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)`, k, json(v)); }
-    calendar() {
+    filteredEvents(canEdit = true) {
+        if (!this.lock || canEdit) return this.state.events;
+        return this.state.events.filter((e) => !e.secret);
+    }
+    calendar(canEdit = true) {
         const s = this.state;
-        return { id: s.id, title: s.title, options: s.options, lastEditedAt: s.lastEditedAt, events: s.events };
+        return { id: s.id, title: s.title, options: s.options, lastEditedAt: s.lastEditedAt, events: this.filteredEvents(canEdit) };
     }
     viewCalendar(viewId) {
         const s = this.state;
         const options = { ...s.options };
         delete options.publicViewId;
-        return { id: viewId, title: s.title, options, lastEditedAt: s.lastEditedAt, events: s.events };
+        return { id: viewId, title: s.title, options, lastEditedAt: s.lastEditedAt, events: this.filteredEvents(false) };
     }
 
     // ---- Pro lock -------------------------------------------------------------------------
@@ -133,9 +137,24 @@ export class CalendarRoom extends DurableObject {
         if (!l) return true;
         return (!!att.user && att.user === l.ownerId) || (!!att.keyId && att.keyId === l.keyId);
     }
+    async canWriteRequest(request, isViewOnly = false) {
+        if (isViewOnly) return false;
+        const l = this.lock;
+        if (!l) return true;
+        const user = request.headers.get('X-PC-User');
+        if (user && user === l.ownerId) return true;
+        const auth = request.headers.get('Authorization');
+        const bearer = auth && auth.startsWith('Bearer ') ? auth.slice(7).trim() : null;
+        let urlKey = null;
+        try { urlKey = new URL(request.url).searchParams.get('key'); } catch {}
+        const key = request.headers.get('X-Editor-Key') || bearer || urlKey;
+        if (key && await this.keyMatches(key)) return true;
+        return false;
+    }
     snapshotFor(att) {
-        const cal = att.isViewOnly ? this.viewCalendar(att.viewId) : this.calendar();
-        return { t: 'snapshot', v: this.state.v, calendar: cal, locked: !!this.lock, pro: !!this.lock, canEdit: this.canWrite(att) };
+        const canEdit = this.canWrite(att);
+        const cal = att.isViewOnly ? this.viewCalendar(att.viewId) : this.calendar(canEdit);
+        return { t: 'snapshot', v: this.state.v, calendar: cal, locked: !!this.lock, pro: !!this.lock, canEdit };
     }
     async keyMatches(key) {
         if (!this.lock || typeof key !== 'string' || !key || key.length > 200) return false;
@@ -229,7 +248,10 @@ export class CalendarRoom extends DurableObject {
             const att = ws.deserializeAttachment() || {};
             if (att.keyId !== oldId) continue;
             ws.serializeAttachment({ ...att, keyId: null });
-            try { ws.send(json({ t: 'auth', ok: false, reason: 'key-rotated', locked: true, canEdit: this.canWrite({ ...att, keyId: null }) })); } catch { /* gone */ }
+            try {
+                ws.send(json({ t: 'auth', ok: false, reason: 'key-rotated', locked: true, canEdit: this.canWrite({ ...att, keyId: null }) }));
+                ws.send(json(this.snapshotFor({ ...att, keyId: null })));
+            } catch { /* gone */ }
         }
         return Response.json({ ok: true, editorKey: k.key });
     }
@@ -290,11 +312,11 @@ export class CalendarRoom extends DurableObject {
         if (!a || !b) return false;
         const norm = (v) => (v === undefined || v === null || v === '') ? null : v;
         const FIELDS = ['title', 'description', 'start', 'end', 'type', 'isAllDay',
-            'repeat', 'recurrencerule', 'recurrenceID', 'recurrenceException'];
+            'repeat', 'recurrencerule', 'recurrenceID', 'recurrenceException', 'secret'];
         return FIELDS.every((f) => {
             const x = norm(a[f]), y = norm(b[f]);
             if (f === 'type') return String(x === null ? 1 : x) === String(y === null ? 1 : y);
-            if (f === 'isAllDay') return !!x === !!y;
+            if (f === 'isAllDay' || f === 'secret') return !!x === !!y;
             return x === y;
         });
     }
@@ -418,22 +440,42 @@ export class CalendarRoom extends DurableObject {
         if (request.method === 'POST' && suffix === 'archive') return Response.json(await this.archiveTestCalendar());
         if (request.method === 'HEAD') return new Response(null, { status: this.state.id ? 200 : 404 });
         if (request.method === 'GET') {
+            const canEdit = await this.canWriteRequest(request, isViewOnly);
             if (suffix === 'history') {
                 const rows = this.sql.exec(`SELECT v, at, source, commands, entry FROM history ORDER BY v DESC LIMIT 20`).toArray();
-                const entries = rows.map((r) => {
+                const entries = [];
+                for (const r of rows) {
+                    let item = null;
                     if (r.entry) {
                         try {
-                            const parsed = JSON.parse(r.entry);
-                            return { key: String(r.v), ...parsed };
+                            item = { key: String(r.v), ...JSON.parse(r.entry) };
                         } catch {}
                     }
-                    return {
-                        key: String(r.v),
-                        savedAt: r.at,
-                        kind: r.source || 'edited',
-                        commands: r.commands ? JSON.parse(r.commands) : [],
-                    };
-                });
+                    if (!item) {
+                        item = {
+                            key: String(r.v),
+                            savedAt: r.at,
+                            kind: r.source || 'edited',
+                            commands: r.commands ? JSON.parse(r.commands) : [],
+                        };
+                    }
+                    if (this.lock && !canEdit) {
+                        if (item.addedEvents) item.addedEvents = item.addedEvents.filter((e) => !e.secret);
+                        if (item.removedEvents) item.removedEvents = item.removedEvents.filter((e) => !e.secret);
+                        if (item.changedEvents) item.changedEvents = item.changedEvents.filter((c) => !c.from?.secret && !c.to?.secret);
+                        if (item.events) item.events = item.events.filter((e) => !e.secret);
+                        if (item.commands) {
+                            item.commands = item.commands.filter((c) => !(c.type === 'add' && c.event?.secret));
+                        }
+                        if ('added' in item) item.added = (item.addedEvents || []).length;
+                        if ('removed' in item) item.removed = (item.removedEvents || []).length;
+                        if ('changed' in item) item.changed = (item.changedEvents || []).length;
+                        if (['added', 'edited', 'shrunk', 'save'].includes(item.kind) && item.added === 0 && item.removed === 0 && item.changed === 0) {
+                            continue;
+                        }
+                    }
+                    entries.push(item);
+                }
                 return Response.json(entries);
             }
             if (suffix === 'authors') {
@@ -455,7 +497,7 @@ export class CalendarRoom extends DurableObject {
                 return Response.json(authors);
             }
             if (!this.state.id) return Response.json({ error: 'not found' }, { status: 404 });
-            const cal = isViewOnly ? this.viewCalendar(viewId) : this.calendar();
+            const cal = isViewOnly ? this.viewCalendar(viewId) : this.calendar(canEdit);
             return Response.json({ v: this.state.v, calendar: cal, locked: !!this.lock, pro: !!this.lock });
         }
         if (request.method === 'POST' && suffix === '') {
@@ -492,7 +534,7 @@ export class CalendarRoom extends DurableObject {
         const raw = Array.isArray(cal.events) ? cal.events : Object.values(cal.events || {});
         const seen = new Set(); let renamed = 0;
         const events = raw.filter(Boolean).map((e) => {
-            const n = { ...e };
+            const n = { ...e, secret: !!e.secret };
             for (let i = 2; seen.has(EventStore.keyOf(n)); i++) { n.id = `${e.id}~${i}`; if (i === 2) renamed++; }
             seen.add(EventStore.keyOf(n));
             return n;
@@ -643,7 +685,7 @@ export class CalendarRoom extends DurableObject {
         if (applied.length) this.storeEvents(list, touched);
         this.setMirrored(title, options, incoming);
         this.bump('firebase', applied.length ? applied : [{ type: 'meta' }], { beforeEvents, beforeTitle, beforeOptions });
-        if (applied.length) this.broadcast({ t: 'change', v: s.v, commands: applied });
+        if (applied.length) this.broadcast({ t: 'change', v: s.v, commands: applied }, null, { beforeEvents, afterEvents: s.events });
         if (metaChanged) this.broadcast({ t: 'meta', v: s.v, title: s.title, options: s.options });
         return done({ v: s.v });
     }
@@ -806,7 +848,9 @@ export class CalendarRoom extends DurableObject {
             const ok = !tab.isViewOnly && await this.keyMatches(m.key);
             const next = ok ? { ...tab, keyId: this.lock.keyId } : tab;
             if (ok) ws.serializeAttachment(next);
-            return ws.send(json({ t: 'auth', ok, locked: !!this.lock, canEdit: this.canWrite(next) }));
+            ws.send(json({ t: 'auth', ok, locked: !!this.lock, canEdit: this.canWrite(next) }));
+            if (ok) ws.send(json(this.snapshotFor(next)));
+            return;
         }
 
         const author = m.author || tab.author;
@@ -839,7 +883,7 @@ export class CalendarRoom extends DurableObject {
             this.storeEvents(result.events, touched);
             this.bump('save', m.commands, { beforeEvents, beforeTitle, beforeOptions, writer: m.writer || author });
             ws.send(json({ t: 'ack', id: m.id, v: this.state.v }));
-            this.broadcast({ t: 'change', v: this.state.v, commands: m.commands }, ws);
+            this.broadcast({ t: 'change', v: this.state.v, commands: m.commands }, ws, { beforeEvents, afterEvents: this.state.events });
             await this.scheduleCopyBack();
             return;
         }
@@ -879,20 +923,63 @@ export class CalendarRoom extends DurableObject {
         try { ws.close(ok ? code : 1000, 'bye'); } catch { /* already closed */ }
     }
 
-    broadcast(msg, except) {
+    broadcast(msg, except, meta = {}) {
+        const { beforeEvents, afterEvents } = meta;
+        const beforeByKey = beforeEvents ? new Map(beforeEvents.map((e) => [EventStore.keyOf(e), e])) : null;
+        const afterByKey = afterEvents ? new Map(afterEvents.map((e) => [EventStore.keyOf(e), e])) : null;
+
         for (const s of this.ctx.getWebSockets()) {
             if (s === except) continue;
             try {
                 const att = s.deserializeAttachment() || {};
+                const canEdit = this.canWrite(att);
                 if (msg.t === 'snapshot') {
                     s.send(json(this.snapshotFor(att)));                // per tab: view copy, canEdit
-                } else if (att.isViewOnly) {
-                    if (msg.t === 'meta') {
+                } else if (msg.t === 'meta') {
+                    if (att.isViewOnly) {
                         const options = { ...(msg.options || {}) };
                         delete options.publicViewId;
                         s.send(json({ ...msg, options }));
                     } else {
                         s.send(json(msg));
+                    }
+                } else if (msg.t === 'change') {
+                    if (!this.lock || canEdit) {
+                        s.send(json(msg));
+                    } else {
+                        const cmds = msg.commands || [];
+                        let secretTransition = false;
+                        const filtered = [];
+                        for (const c of cmds) {
+                            if (c.type === 'add') {
+                                if (c.event?.secret) continue;
+                                filtered.push(c);
+                            } else if (c.type === 'remove') {
+                                const k = typeof c.key === 'string' ? c.key : EventStore.keyOf(c.key);
+                                const was = beforeByKey ? beforeByKey.get(k) : null;
+                                if (was?.secret) continue;
+                                filtered.push(c);
+                            } else if (c.type === 'update') {
+                                const k = typeof c.key === 'string' ? c.key : EventStore.keyOf(c.key);
+                                const was = beforeByKey ? beforeByKey.get(k) : null;
+                                const is = afterByKey ? afterByKey.get(k) : null;
+                                const wasSecret = !!was?.secret;
+                                const isSecret = !!is?.secret;
+                                if (wasSecret !== isSecret) {
+                                    secretTransition = true;
+                                    break;
+                                }
+                                if (isSecret) continue;
+                                filtered.push(c);
+                            } else {
+                                filtered.push(c);
+                            }
+                        }
+                        if (secretTransition) {
+                            s.send(json(this.snapshotFor(att)));
+                        } else if (filtered.length > 0) {
+                            s.send(json({ t: 'change', v: msg.v, commands: filtered }));
+                        }
                     }
                 } else {
                     s.send(json(msg));

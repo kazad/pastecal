@@ -253,3 +253,28 @@ test(`edit a whole series after editing one occurrence, "${answer}" to resetting
     }
 });
 }
+
+test('G1 secret events: normalize preserves secret boolean; update toggles secret cleanly; adapter maps Secret', () => {
+    const normSec = EventStore.normalize({ id: 's1', title: 'Private', start: at(1, 9), end: at(1, 10), secret: true });
+    assert.equal(normSec.secret, true);
+    const normNotSec = EventStore.normalize({ id: 's2', title: 'Public', start: at(1, 9), end: at(1, 10) });
+    assert.equal(normNotSec.secret, false);
+
+    const s = storeOf([normSec, normNotSec]);
+    // Toggle secret false -> true
+    const r1 = s.store.dispatch({ type: 'update', key: { id: 's2' }, changes: { secret: true } });
+    assert.ok(r1.ok);
+    assert.equal(s.events.find((e) => e.id === 's2').secret, true);
+
+    // Toggle secret true -> false
+    const r2 = s.store.dispatch({ type: 'update', key: { id: 's1' }, changes: { secret: false } });
+    assert.ok(r2.ok);
+    assert.equal(s.events.find((e) => e.id === 's1').secret, false);
+
+    // Adapter mapping
+    const view = ScheduleAdapter.toView(s.events);
+    assert.equal(view.find((e) => e.Id === 's2').Secret, true);
+    assert.equal(view.find((e) => e.Id === 's1').Secret, false);
+    const from = ScheduleAdapter.fromRecord({ Id: 's3', Secret: true });
+    assert.equal(from.secret, true);
+});

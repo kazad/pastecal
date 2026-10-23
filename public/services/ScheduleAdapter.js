@@ -54,10 +54,13 @@
             opened.delete(recKey(record));
             if (!start) return now;                      // no snapshot: the whole record
             const out = { id: now.id, recurrenceID: now.recurrenceID };
-            const same = (a, b) => (a instanceof Date || b instanceof Date)
-                ? new Date(a).getTime() === new Date(b).getTime()
-                : (blank(a) ? null : String(a)) === (blank(b) ? null : String(b));
-            for (const f of Object.keys(now)) if (f !== 'id' && f !== 'recurrenceID' && !same(now[f], start[f])) out[f] = now[f];
+            const same = (k, a, b) => {
+                if (k === 'secret') return !!a === !!b;
+                return (a instanceof Date || b instanceof Date)
+                    ? new Date(a).getTime() === new Date(b).getTime()
+                    : (blank(a) ? null : String(a)) === (blank(b) ? null : String(b));
+            };
+            for (const f of Object.keys(now)) if (f !== 'id' && f !== 'recurrenceID' && !same(f, now[f], start[f])) out[f] = now[f];
             return out;
         },
 
@@ -128,6 +131,8 @@
                     RecurrenceID: asText(e.recurrenceID),
                     RecurrenceException: allDaySeries
                         ? Event.allDayExceptionsToLocal(e.recurrenceException) : e.recurrenceException,
+                    Secret: !!e.secret,
+                    secret: !!e.secret,
                 };
             });
         },
@@ -138,6 +143,7 @@
                 id: blank(r.Id) ? null : r.Id,
                 recurrenceID: blank(r.RecurrenceID) ? null : r.RecurrenceID,
             };
+            if ('Secret' in r || 'secret' in r) out.secret = !!(r.Secret ?? r.secret);
             if ('Subject' in r) out.title = unescape(r.Subject || '');
             if ('Description' in r) out.description = unescape(r.Description || '');
             if ('StartTime' in r) out.start = r.StartTime;

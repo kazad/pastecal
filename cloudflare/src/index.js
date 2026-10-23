@@ -122,7 +122,15 @@ export default {
             }
 
             const room = env.CALENDARS.get(env.CALENDARS.idFromName(targetId));
-            const roomRes = await room.fetch(new Request(`http://internal/cal/${encodeURIComponent(targetId)}`));
+            const roomUrl = new URL(`http://internal/cal/${encodeURIComponent(targetId)}`);
+            if (icsMatch[1]) {
+                roomUrl.searchParams.set('view', actualSlug);
+            } else {
+                const key = url.searchParams.get('key');
+                if (key) roomUrl.searchParams.set('key', key);
+            }
+            const userId = await sessionUserId(request, env);
+            const roomRes = await room.fetch(forRoom(request, roomUrl.toString(), userId));
             if (!roomRes.ok) return new Response('Calendar not found', { status: 404 });
             const roomData = await roomRes.json();
             const cal = roomData?.calendar;
@@ -335,8 +343,8 @@ export default {
             }
 
             const room = env.CALENDARS.get(env.CALENDARS.idFromName(id));
-            // Never pass on a client's X-PC-User; on the WebSocket, set it from the session.
-            const userId = m[2] === '/ws' ? await sessionUserId(request, env) : null;
+            // Never pass on a client's X-PC-User; set it only from the session.
+            const userId = await sessionUserId(request, env);
             return withCors(await room.fetch(forRoom(request, request.url, userId)));
         }
 

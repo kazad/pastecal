@@ -25,7 +25,7 @@ const EventEditor = {
     emits: ['save', 'delete', 'update:visible'],
     data() {
         return {
-            title: '', type: 1, description: '', isAllDay: false,
+            title: '', type: 1, description: '', isAllDay: false, secret: false,
             startDate: '', startTime: '09:00', endDate: '', endTime: '10:00',
             freq: '', interval: 1, byDay: [], endMode: 'never', until: '', count: 10,
             colorMenu: false, menuStyle: null, error: '',
@@ -73,7 +73,7 @@ const EventEditor = {
         load() {
             const e = this.event || {};
             this.title = e.title || ''; this.type = Number(e.type) || 1; this.description = e.description || '';
-            this.isAllDay = !!e.isAllDay; this.error = ''; this.colorMenu = false;
+            this.isAllDay = !!e.isAllDay; this.secret = !!(e.secret || e.Secret); this.error = ''; this.colorMenu = false;
             let s = e.start ? new Date(e.start) : new Date(); let en = e.end ? new Date(e.end) : new Date(s.getTime() + 3600000);
             if (this.isAllDay) {
                 // Read the stored instant as the day it stands for (nearest midnight), and
@@ -149,7 +149,7 @@ const EventEditor = {
             this.$emit('save', {
                 ...(this.event || {}),
                 title: this.title.trim() || '(No title)', type: this.type, description: this.description,
-                isAllDay: this.isAllDay, start: start.toISOString(), end: end.toISOString(),
+                isAllDay: this.isAllDay, secret: this.secret, start: start.toISOString(), end: end.toISOString(),
                 recurrencerule: this.isOccurrence ? (this.event.recurrencerule || '') : this.buildRule(),
             });
         },
@@ -221,6 +221,7 @@ const EventEditor = {
           <div class="ne-dt"><input type="date" v-model="endDate" data-testid="editor-end-date"><input v-if="!isAllDay" type="time" v-model="endTime" data-testid="editor-end-time"></div></label>
       </div>
       <label class="ne-check"><input type="checkbox" v-model="isAllDay" data-testid="editor-allday"> All day</label>
+      <label class="ne-check"><input type="checkbox" v-model="secret" data-testid="editor-secret"> Secret (only editors see this)</label>
       <!-- v1: Syncfusion's two columns -- Repeat | Repeat every, then Repeat On | End.
            v2: the options stacked in a tinted panel under Repeat. Same fields. -->
       <div v-if="!isOccurrence" class="ne-rep">
