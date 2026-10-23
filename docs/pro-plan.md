@@ -100,7 +100,7 @@ editing this table in your branch's first commit.
 | P3 | Calendar stats + where people are (server) | server | M | in progress (Claude) |
 | P4 | Restore any earlier version (server) | server | M | in progress (Claude) |
 | P5 | Launch runbook + smoke test | docs | S | in progress (Claude) |
-| G1 | **Secret events** (server + client) | both | M | todo: good for Gemini |
+| G1 | **Secret events** (server + client) | both | M | in progress (Gemini) |
 | G2 | **Subcalendars** (layers people can toggle) | client | M | todo: good for Gemini |
 | G3 | **Suggested events** (visitors suggest, owner/editors approve) | both | L | todo: good for Gemini, after G1 |
 | C1 | UI for P2/P3/P4 (editor links list, theme/branding form, stats page, version picker) | client | L | todo, after P1 merges |
