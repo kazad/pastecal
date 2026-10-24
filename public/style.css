@@ -1447,17 +1447,120 @@ button:hover > .pc-add-event {
 .pc-acct-stats { flex: none; min-height: 28px; padding: 0 10px }
 
 /* ---- New event color (app.js showNewEventColor) -------------------------------------------
-   The quick popup's chip naming the color a new event will get, and its palette. */
-.pc-quick-color-row td { padding-top: var(--pc-space-2); position: relative; }
-.pc-quick-color { display: inline-flex; align-items: center; gap: var(--pc-space-2); max-width: 100%;
+   The quick popup's chip naming the color a new event will get, at the end of the date line,
+   and its palette, which floats above it so the popup never changes height. */
+.e-cell-popup .e-date-time:has(.pc-quick-color-wrap) { display: flex; align-items: center; }
+.e-cell-popup .e-date-time:has(.pc-quick-color-wrap) .e-date-time-details { flex: 1; min-width: 0; }
+.pc-quick-color-wrap { position: relative; margin-left: var(--pc-space-2); flex: none; max-width: 45%; display: inline-flex; }
+.pc-quick-color { display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
     padding: 2px var(--pc-space-3) 2px var(--pc-space-2); border: 1px solid var(--pc-line); border-radius: var(--pc-radius-pill);
     background: var(--pc-bg); color: var(--pc-text-2); font: var(--pc-fw-medium) var(--pc-fs-small)/var(--pc-lh-body) var(--pc-font); cursor: pointer; }
 .pc-quick-color:hover { background: var(--pc-hover); }
 .pc-quick-color:focus-visible { outline: none; box-shadow: var(--pc-focus-ring); }
 .pc-quick-color-dot { width: 10px; height: 10px; border-radius: var(--pc-radius-pill); flex: none; }
 .pc-quick-color-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-quick-color-menu { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--pc-space-2); }
+.pc-quick-color-menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; display: grid; grid-template-columns: repeat(8, 22px); gap: 6px;
+    padding: var(--pc-space-2); background: var(--pc-bg); border: 1px solid var(--pc-line); border-radius: var(--pc-radius-lg); box-shadow: var(--pc-shadow-md); }
 .pc-quick-color-menu[hidden] { display: none; }
-.pc-quick-color-menu button { width: 22px; height: 22px; border-radius: var(--pc-radius-pill); border: 0; cursor: pointer; }
+.pc-quick-color-menu button { width: 22px; height: 22px; border-radius: var(--pc-radius-pill); border: 0; padding: 0; cursor: pointer; }
 .pc-quick-color-menu button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--pc-bg), 0 0 0 4px var(--pc-text-muted); }
 .pc-quick-color-menu button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--pc-bg), 0 0 0 4px var(--pc-accent); }
+
+/* ---- Table view (components/EventTable.js) -------------------------------------------------
+   Replaces the grid under the calendar's own toolbar; the date navigation means nothing there. */
+.pc-table-on .e-schedule .e-table-container,
+.pc-table-on .e-schedule .e-toolbar-left { display: none !important; }
+.pc-table-on .e-schedule { height: auto !important; }
+.pc-table-on div#Schedule { min-height: 0 !important; }
+.pc-table { font-family: var(--pc-font); font-size: var(--pc-fs-body); color: var(--pc-text); background: var(--pc-bg);
+    border: 1px solid var(--pc-line); border-top: 0; border-radius: 0 0 var(--pc-radius-lg) var(--pc-radius-lg); }
+.pc-table .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pc-table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pc-space-2); padding: var(--pc-space-2) var(--pc-space-3);
+    border-bottom: 1px solid var(--pc-line); background: var(--pc-surface); position: sticky; top: 0; z-index: 3; min-height: 48px; }
+.pc-table-spacer { flex: 1; }
+.pc-table-count { color: var(--pc-text-muted); font-size: var(--pc-fs-small); }
+strong.pc-table-count { color: var(--pc-text); font-weight: var(--pc-fw-semibold); font-size: var(--pc-fs-body); }
+.pc-table-search, .pc-table-bar select, .pc-table-add input, .pc-table-dialog textarea, .pc-card-form input:not([type="checkbox"]), .pc-card-form select, .pc-card-form textarea {
+    font: inherit; color: var(--pc-text); background: var(--pc-bg); border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md);
+    padding: 6px var(--pc-space-3); min-height: 34px; }
+.pc-table-search { width: 220px; }
+.pc-table-search:focus, .pc-table-bar select:focus, .pc-table-add input:focus, .pc-table-dialog textarea:focus { outline: none; border-color: var(--pc-accent); box-shadow: var(--pc-focus-ring); }
+.pc-table-btn { font: inherit; font-size: var(--pc-fs-small); font-weight: var(--pc-fw-medium); color: var(--pc-text-2); background: var(--pc-bg);
+    border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md); padding: 6px var(--pc-space-3); min-height: 34px; cursor: pointer; white-space: nowrap; }
+.pc-table-btn:hover:not(:disabled) { background: var(--pc-hover); }
+.pc-table-btn:disabled { opacity: .5; cursor: default; }
+.pc-table-btn:focus-visible { outline: none; box-shadow: var(--pc-focus-ring); }
+.pc-table-primary { background: var(--pc-accent); border-color: var(--pc-accent); color: var(--pc-on-accent); }
+.pc-table-primary:hover:not(:disabled) { background: var(--pc-accent-hover); }
+.pc-table-danger { color: var(--pc-danger); }
+.pc-table-quiet { border-color: transparent; background: transparent; }
+.pc-table-shift { display: inline-flex; gap: var(--pc-space-1); }
+.pc-table-note { margin: 0; padding: var(--pc-space-2) var(--pc-space-3); font-size: var(--pc-fs-small); color: var(--pc-text-muted); border-bottom: 1px solid var(--pc-line); }
+
+.pc-table-scroll { overflow: auto; max-height: calc(100vh - 220px); }
+.pc-table-grid { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--pc-fs-body); outline: none; }
+.pc-table-grid th { position: sticky; top: 0; z-index: 2; background: var(--pc-bg); text-align: left; font-size: var(--pc-fs-caption); font-weight: var(--pc-fw-semibold);
+    letter-spacing: var(--pc-tracking-caps); text-transform: uppercase; color: var(--pc-text-muted); border-bottom: 1px solid var(--pc-line); padding: 0; white-space: nowrap; }
+.pc-table-grid th button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: var(--pc-space-2) var(--pc-space-3); cursor: pointer; width: 100%; text-align: left; }
+.pc-table-grid th button:hover { color: var(--pc-text); }
+.pc-table-grid td { border-bottom: 1px solid var(--pc-line); padding: 0 var(--pc-space-3); height: 38px; white-space: nowrap; max-width: 260px;
+    overflow: hidden; text-overflow: ellipsis; cursor: default; position: relative; }
+.pc-table-grid tbody tr:hover td { background: var(--pc-surface); }
+.pc-table-grid tr.pc-row-selected td { background: var(--pc-accent-soft); }
+.pc-table-grid td.pc-cell-active { box-shadow: inset 0 0 0 2px var(--pc-link); }
+.pc-table-grid:not(:focus-within) td.pc-cell-active { box-shadow: inset 0 0 0 1px var(--pc-field); }
+.pc-cell-muted { color: var(--pc-text-muted); }
+.pc-col-check { width: 36px; text-align: center; padding: 0 var(--pc-space-2) !important; }
+.pc-col-title { min-width: 180px; font-weight: var(--pc-fw-medium); }
+.pc-col-description { min-width: 160px; color: var(--pc-text-2); }
+.pc-col-isAllDay { text-align: center; }
+.pc-col-type { width: 1%; }
+.pc-swatch { display: inline-block; width: 10px; height: 10px; border-radius: var(--pc-radius-pill); margin-right: var(--pc-space-2); vertical-align: middle; flex: none; }
+.pc-cell-input { font: inherit; color: var(--pc-text); background: var(--pc-bg); width: 100%; min-width: 90px; height: 32px; border: 0; padding: 0 var(--pc-space-1); outline: none; }
+td:has(> .pc-cell-input) { box-shadow: inset 0 0 0 2px var(--pc-link); background: var(--pc-bg) !important; }
+.pc-cell-link { font: inherit; font-size: var(--pc-fs-small); color: var(--pc-link); background: none; border: 0; padding: 0 0 0 var(--pc-space-2); cursor: pointer; }
+.pc-cell-link:hover { text-decoration: underline; }
+.pc-table-empty { text-align: center; color: var(--pc-text-muted); padding: var(--pc-space-8) !important; height: auto !important; }
+.pc-table-more { display: block; width: 100%; font: inherit; color: var(--pc-link); background: none; border: 0; padding: var(--pc-space-3); cursor: pointer; }
+.pc-table-add { display: flex; align-items: center; gap: var(--pc-space-2); padding: var(--pc-space-2) var(--pc-space-3); border-top: 1px solid var(--pc-line); }
+.pc-table-add .pc-swatch { margin: 0 var(--pc-space-1) 0 var(--pc-space-2); }
+.pc-table-add input { flex: 1; min-width: 0; }
+
+/* Import preview */
+.pc-table-modal { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--pc-text) 45%, transparent); display: flex; align-items: center; justify-content: center; padding: var(--pc-space-4); }
+.pc-table-dialog { background: var(--pc-bg); color: var(--pc-text); border-radius: var(--pc-radius-xl); box-shadow: var(--pc-shadow-xl); width: min(720px, 100%); max-height: 90vh; overflow: auto; padding: var(--pc-space-6); display: flex; flex-direction: column; gap: var(--pc-space-3); }
+.pc-table-dialog h3 { margin: 0; font-size: var(--pc-fs-heading); font-weight: var(--pc-fw-semibold); }
+.pc-table-dialog textarea { width: 100%; font-family: var(--pc-font-mono); font-size: var(--pc-fs-small); resize: vertical; }
+.pc-table-help { margin: 0; font-size: var(--pc-fs-small); color: var(--pc-text-muted); line-height: var(--pc-lh-body); }
+.pc-table-file { font-size: var(--pc-fs-small); color: var(--pc-text-2); }
+.pc-table-file input { font-size: var(--pc-fs-small); margin-left: var(--pc-space-2); }
+.pc-table-preview { border: 1px solid var(--pc-line); border-radius: var(--pc-radius-md); max-height: 240px; overflow: auto; }
+.pc-table-preview table { width: 100%; border-collapse: collapse; font-size: var(--pc-fs-small); }
+.pc-table-preview td { padding: 6px var(--pc-space-3); border-bottom: 1px solid var(--pc-line); }
+.pc-plan-status { width: 1%; white-space: nowrap; font-weight: var(--pc-fw-semibold); }
+.pc-plan-new .pc-plan-status { color: var(--pc-success); }
+.pc-plan-update .pc-plan-status { color: var(--pc-link); }
+.pc-plan-same { color: var(--pc-text-muted); }
+.pc-plan-error .pc-plan-status, .pc-plan-error .pc-plan-msg { color: var(--pc-danger); }
+.pc-plan-msg { color: var(--pc-text-muted); }
+.pc-table-dialog-foot { display: flex; align-items: center; gap: var(--pc-space-2); flex-wrap: wrap; }
+
+/* Phones: a list of cards; tap one to edit it in place. */
+.pc-table-phone .pc-table-search { flex: 1 1 100%; width: auto; min-width: 0; }
+.pc-table-phone .pc-table-bar { padding: var(--pc-space-2); }
+.pc-table-phone .pc-table-shift .pc-table-btn, .pc-table-phone .pc-table-btn { padding: 6px var(--pc-space-2); }
+.pc-table-cards { list-style: none; margin: 0; padding: 0; }
+.pc-card { border-bottom: 1px solid var(--pc-line); }
+.pc-card.pc-row-selected { background: var(--pc-accent-soft); }
+.pc-card-head { display: flex; align-items: center; gap: var(--pc-space-2); padding-left: var(--pc-space-3); }
+.pc-card-head input[type="checkbox"] { width: 18px; height: 18px; flex: none; }
+.pc-card-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--pc-space-1); text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: var(--pc-space-3) var(--pc-space-3) var(--pc-space-3) var(--pc-space-1); cursor: pointer; }
+.pc-card-text { display: flex; flex-direction: column; min-width: 0; }
+.pc-card-title { font-weight: var(--pc-fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-card-when { font-size: var(--pc-fs-small); color: var(--pc-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-card-form { display: flex; flex-direction: column; gap: var(--pc-space-2); padding: 0 var(--pc-space-4) var(--pc-space-4); }
+.pc-card-form label { display: flex; flex-direction: column; gap: 2px; font-size: var(--pc-fs-small); color: var(--pc-text-muted); flex: 1; min-width: 0; }
+.pc-card-form .pc-card-check { flex-direction: row; align-items: center; gap: var(--pc-space-2); color: var(--pc-text-2); }
+.pc-card-pair { display: flex; gap: var(--pc-space-2); }
+.pc-card-form input:not([type="checkbox"]), .pc-card-form select, .pc-card-form textarea { width: 100%; }
+.pc-card-form input[type="checkbox"] { width: 18px; height: 18px; }

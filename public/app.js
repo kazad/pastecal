@@ -78,6 +78,7 @@ const COMPONENT_REGISTRY = {
     'toast-notification': ToastNotification,   // Toast messages
     'quick-add-button': QuickAddButton,        // Quick Add trigger component (button/FAB)
     'quick-add-dialog': QuickAddDialog,        // Quick Add dialog (parsing & create)
+    'event-table': EventTable,                 // Table view: the calendar as a spreadsheet
     'icon': Icon,                              // Generic Icon component
     'copy-icon': CopyIcon,                     // Copy icon SVG
     'settings-icon': SettingsIcon,             // Settings icon SVG
@@ -877,10 +878,23 @@ const CalendarVueApp = {
                 case "a":
                 case "agenda":
                     scheduleObj.currentView = "Agenda"; break;
+                case "t":
+                case "table":
+                    this.tableView = true; break;
                 default:
                     break;
             }
         }
+
+        // Table view button (added in actionBegin, toolbarItemRendering). Delegated, because
+        // Syncfusion re-renders the toolbar, and on phones the views sit in its overflow menu.
+        document.addEventListener('click', (e) => {
+            const item = e.target && e.target.closest && e.target.closest('.e-toolbar-item.e-views, .e-toolbar-pop .e-toolbar-item');
+            if (!item || !item.closest('.e-schedule')) return;
+            if (item.classList.contains('pc-table-view')) this.setTableView(true);
+            else if (this.tableView && item.classList.contains('e-views')) this.setTableView(false);
+        }, true);
+        scheduleObj.addEventListener('dataBound', () => { if (this.tableView) this.markTableButton(); });
 
         // disable drag and drop / resizing for touch devices
         let touchDevice = ('ontouchstart' in document.documentElement);
@@ -896,6 +910,18 @@ const CalendarVueApp = {
         // watcher calls updateCalendarView). Syncfusion never edits our data itself, so its
         // internal records -- their id kinds, escaped text, stale fields -- never become it.
         scheduleObj.actionBegin = (args) => {
+            // The view switcher gets one more button, Table, after Agenda (last, so the
+            // index-based view lookup in applyDefaultView is unchanged). Its cssClass matches
+            // none of Syncfusion's views, so Syncfusion ignores its clicks; ours handle them.
+            if (args.requestType === 'toolbarItemRendering' && Array.isArray(args.items)
+                && !args.items.some(i => i.cssClass && i.cssClass.includes('pc-table-view'))) {
+                const agenda = args.items.findIndex(i => i.cssClass === 'e-views e-agenda');
+                if (agenda !== -1) {
+                    args.items.splice(agenda + 1, 0, { align: 'Right', prefixIcon: 'e-icon-agenda', text: 'Table',
+                        cssClass: 'e-views pc-table-view', htmlAttributes: { 'data-testid': 'view-table', title: 'Every event as a row: edit, sort, import and export' } });
+                }
+                return;
+            }
             if (!['eventCreate', 'eventChange', 'eventRemove'].includes(args.requestType)) return;
             args.cancel = true;
             this.editorSaved = true;
@@ -2280,15 +2306,17 @@ const CalendarVueApp = {
         showNewEventColor(el) {
             this._quickType = null;
             if (!el) return;
-            el.querySelectorAll('.pc-quick-color-row').forEach(n => n.remove());
-            const table = el.querySelector('.e-cell-popup .e-popup-table tbody');
+            el.querySelectorAll('.pc-quick-color-wrap').forEach(n => n.remove());
+            // In the date line, not a row of its own: the popup must not grow, or its buttons
+            // fall below the calendar's edge on the bottom week and on phones.
+            const line = el.querySelector('.e-cell-popup .e-date-time');
             const start = this.newEventType;
-            if (!table || start === 1 || !this.canEdit) return;
-            const row = document.createElement('tr');
-            row.className = 'pc-quick-color-row';
-            row.innerHTML = '<td><button type="button" class="pc-quick-color" data-testid="quick-color" aria-haspopup="true" aria-expanded="false">'
+            if (!line || start === 1 || !this.canEdit) return;
+            const row = document.createElement('span');
+            row.className = 'pc-quick-color-wrap';
+            row.innerHTML = '<button type="button" class="pc-quick-color" data-testid="quick-color" aria-haspopup="true" aria-expanded="false">'
                 + '<span class="pc-quick-color-dot"></span><span class="pc-quick-color-label"></span></button>'
-                + '<div class="pc-quick-color-menu" role="radiogroup" aria-label="Event color" hidden></div></td>';
+                + '<span class="pc-quick-color-menu" role="radiogroup" aria-label="Event color" hidden></span>';
             const chip = row.querySelector('.pc-quick-color');
             const menu = row.querySelector('.pc-quick-color-menu');
             const show = (t) => {
@@ -2322,7 +2350,71 @@ const CalendarVueApp = {
                 chip.setAttribute('aria-expanded', String(!menu.hidden));
             });
             show(start);
-            table.appendChild(row);
+            line.appendChild(row);
+        },
+
+        // ---- Table view (components/EventTable.js) -----------------------------------------
+        /**
+         * Show or leave the Table. It is a VIEW of the same calendar, beside Day..Agenda, so it
+         * keeps everything around the grid -- the title, share, settings, the color filter,
+         * live sync and the undo stack -- instead of being a separate page that would need
+         * its own way to load, save and undo. The grid stays mounted underneath (hidden), so
+         * leaving the Table is instant and lands where the person was.
+         */
+        setTableView(on) {
+            this.tableView = !!on;
+            this.markTableButton();
+            if (on) track(a => a.featureUsed('table_view', 'toolbar'));
+            else this.$nextTick(() => { try { scheduleObj.refreshLayout(); } catch (e) { /* not rendered */ } });
+        },
+
+        // Syncfusion highlights the current view's button; while the Table shows, it is lit instead.
+        markTableButton() {
+            this.$nextTick(() => {
+                document.querySelectorAll('.e-schedule .e-toolbar-item.e-views').forEach(el => {
+                    const isTable = el.classList.contains('pc-table-view');
+                    if (this.tableView) el.classList.toggle('e-active-view', isTable);
+                    else if (isTable) el.classList.remove('e-active-view');
+                });
+                if (!this.tableView && window.scheduleObj) {
+                    const cls = { Day: 'e-day', Week: 'e-week', Month: 'e-month', Year: 'e-year', Agenda: 'e-agenda' }[scheduleObj.currentView];
+                    const btn = cls ? document.querySelector(`.e-schedule .e-toolbar-item.${cls}`) : null;
+                    if (btn) btn.classList.add('e-active-view');
+                }
+            });
+        },
+
+        /**
+         * A change from the Table -> the store, exactly like a grid action (applyScheduleAction):
+         * one command (a batch for bulk changes and imports, so one undo reverses it), the
+         * author signal, an Undo offer for anything that removed or moved many rows.
+         */
+        tableCommand({ command, label, kind }) {
+            if (!this.canEdit) {
+                this.showToast(this.lockedOut ? PRO_MESSAGES.lockedVisitor : 'This is a view-only link. Events cannot be added or edited.', 'info');
+                return;
+            }
+            const r = this.store().dispatch(command, { label });
+            if (!r.ok) return;
+            if (this.isExisting && typeof AuthorSignal !== 'undefined') AuthorSignal.touch(this.calendar.id);
+            if (kind === 'add') {
+                track(a => a.eventAdded('table', this.calendar));
+                this.noteHomepageEvent();
+            } else track(a => a.featureUsed('table_' + kind, 'table'));
+            if (kind === 'delete' || kind === 'bulk' || kind === 'import') this.offerUndo(label);
+        },
+
+        // "Edit" on a repeating row: the calendar's own editor, which knows every repeat option.
+        openTableEvent(key) {
+            const e = this.store().find(key);
+            if (!e) return;
+            this.setTableView(false);
+            this.$nextTick(() => {
+                try {
+                    const rec = (scheduleObj.eventsData || []).find(x => String(x.Id) === String(e.id) && !x.RecurrenceID);
+                    if (rec) scheduleObj.openEditor(rec, rec.RecurrenceRule ? 'EditSeries' : 'Save');
+                } catch (err) { console.warn('[table] could not open the editor', err); }
+            });
         },
 
         lastTypeKey() {

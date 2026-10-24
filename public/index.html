@@ -218,6 +218,7 @@ Copyright (c) 2025 Kalid Azad
     <script src="/services/EditorKeys.js?v=1792797113"></script>
     <script src="/services/CloudCalendarService.js?v=1792797113"></script>
     <script src="/services/ScheduleAdapter.js?v=1792797113"></script>
+    <script src="/services/EventTableModel.js?v=1792797113"></script>
     <script src="/directives/clickOutside.js?v=1792797113"></script>
     <!-- Components -->
     <script src="/components/icons.js?v=1792797113"></script>
@@ -225,6 +226,7 @@ Copyright (c) 2025 Kalid Azad
     <script src="/components/QuickAddButton.js?v=1792797113"></script>
     <script src="/components/Tooltip.js?v=1792797113"></script>
     <script src="/components/QuickAddDialog.js?v=1792797113"></script>
+    <script src="/components/EventTable.js?v=1792797113"></script>
     <script src="/components/CalendarTitle.js?v=1792797113"></script>
     <script src="/components/NavigationDropdown.js?v=1792797113"></script>
     <script src="/components/WelcomeDock.js?v=1792797113"></script>
@@ -244,6 +246,7 @@ Copyright (c) 2025 Kalid Azad
                 ['CalendarDataService', () => typeof CalendarDataService !== 'undefined'],
                 ['QuickAddButton', () => typeof QuickAddButton !== 'undefined'],
                 ['QuickAddDialog', () => typeof QuickAddDialog !== 'undefined'],
+                ['EventTable', () => typeof EventTable !== 'undefined'],
                 ['ToastNotification', () => typeof ToastNotification !== 'undefined'],
                 ['Tooltip', () => typeof Tooltip !== 'undefined'],
                 ['WelcomeDock', () => typeof WelcomeDock !== 'undefined'],
@@ -1373,8 +1376,14 @@ Copyright (c) 2025 Kalid Azad
              (your own calendar, embeds) the aside is absent and the calendar is full width. -->
         <div class="pc-home" :class="{ 'pc-home-split': isHomepageCalendar && !homeAsideHidden }">
             <div class="pc-home-cal">
-            <div id="cal2_wrap" style="width: 100%; height: 100%; position: relative;">
+            <div id="cal2_wrap" style="width: 100%; height: 100%; position: relative;" :class="{ 'pc-table-on': tableView }">
                 <div id="Schedule" data-testid="schedule-container"></div>
+                <!-- Table view: replaces the grid under the same toolbar; every change goes through the store (tableCommand). -->
+                <event-table v-if="tableView" v-cloak :events="calendar.events" :colors="COLORS" :labels="displayTypeLabels"
+                    :hidden="colorFilters" :can-edit="canEdit" :default-type="newEventType"
+                    :day-first="resolveDateFormat().startsWith('dd')" :time-format="globalSettings.timeFormat === '24' ? '24' : '12'"
+                    :title="displayCalendarTitle" @command="tableCommand" @open="openTableEvent"
+                    @notify="(msg, kind) => showToast(msg, kind || 'info')"></event-table>
                 <!-- Homepage: one tip on the grid itself until the first event. Clicks pass through it. -->
                 <div v-if="isHomepageCalendar && !userAddedEvent && !isReadOnly" class="pc-grid-tip" data-testid="grid-tip" v-cloak>
                     Click any day to add your first event
