@@ -89,9 +89,35 @@ test('the Table edits, bulk-changes, deletes, imports and round-trips through th
   await expect.poll(async () => (await byTitle(page, id, 'Game')).start).toBe(before.start);
   expect((await byTitle(page, id, 'Practice')).start).toBe(at(14, 17));
 
-  // Deleting a repeating series takes its edited occurrence with it.
   await page.getByRole('button', { name: 'Clear' }).click();
-  await row(page, 'Standup').locator('.pc-col-check input').click();
+
+  // "Edit" on a repeating row opens the calendar's own editor for the series; its save
+  // reaches the server like any grid edit.
+  await row(page, 'Standup').locator('.pc-cell-link').click();
+  await expect(page.locator('[data-testid="event-table"]')).toHaveCount(0);
+  const dialog = page.locator('.e-schedule-dialog.e-popup-open');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.e-recurrenceeditor')).toBeVisible();
+  await dialog.locator('input[name="Subject"]').fill('Standup (team)');
+  await dialog.locator('.e-event-save').click();
+  // The series has an edited occurrence, so the calendar asks whether to reset it: keep it.
+  await page.getByRole('dialog', { name: 'Alert' }).locator('button', { hasText: /^No$/ }).click();
+  await expect.poll(async () => (await onServer(page, id)).find((e) => e.id === 's1').title).toBe('Standup (team)');
+
+  // Leaving the Table: any view button brings the grid back, even the one it was over (Month).
+  await page.locator('[data-testid="view-table"]').first().click();
+  await expect(page.locator('.e-toolbar-item.pc-table-view')).toHaveClass(/e-active-view/);
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
+  await expect(page.locator('[data-testid="event-table"]')).toHaveCount(0);
+  await expect(page.locator('.e-month-view')).toBeVisible();
+  await expect(page.locator('.e-toolbar-item:has(button[aria-label="Month"])')).toHaveClass(/e-active-view/);
+  await expect(page.locator('.e-toolbar-item.pc-table-view')).not.toHaveClass(/e-active-view/);
+  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  await expect(page.locator('.e-week-view, .e-vertical-view').first()).toBeVisible();
+  await page.locator('[data-testid="view-table"]').first().click();
+
+  // Deleting a repeating series takes its edited occurrence with it.
+  await row(page, 'Standup \\(team\\)').locator('.pc-col-check input').click();
   await page.locator('[data-testid="bulk-delete"]').click();
   await expect.poll(async () => (await onServer(page, id)).map((e) => e.id).filter((x) => x.startsWith('s1'))).toEqual([]);
   await expect(page.locator('.pc-table-grid tbody tr')).toHaveCount(4);

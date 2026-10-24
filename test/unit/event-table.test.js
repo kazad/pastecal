@@ -123,3 +123,46 @@ test('round trip: export, edit in a spreadsheet, paste back -> updates by ID, ad
   assert.equal(next.find((e) => e.id === 's').recurrencerule, 'FREQ=WEEKLY;BYDAY=WE;INTERVAL=1;', 'the rule is untouched');
   assert.equal(next.find((e) => e.title === 'Dinner').type, 2);
 });
+
+// A weekly series with a skipped date and an edited occurrence, as the calendar stores them.
+const seriesSeed = () => [
+  timed('s1', 'Standup', 5, 9, { recurrencerule: 'FREQ=WEEKLY;BYDAY=MO;COUNT=6;', recurrenceException: '20261012T160000Z' }),
+  timed('s1x', 'Standup (moved)', 12, 11, { recurrenceID: 's1', recurrenceException: '20261012T160000Z' }),
+  timed('a', 'Lunch', 8, 12),
+];
+
+test('a new date for a series moves it whole: weekday, skipped dates and its edited occurrence', () => {
+  const events = seriesSeed();
+  const cmds = M.editCommands(events, 's1|', 'startDate', '2026-10-06');
+  const next = apply(events, cmds);
+  const s = next.find((e) => e.id === 's1');
+  assert.match(s.recurrencerule, /BYDAY=TU/);
+  assert.equal(s.recurrenceException, '20261013T160000Z');
+  assert.equal(next.find((e) => e.id === 's1x').recurrenceException, '20261013T160000Z');
+});
+
+test('a new start time for a series with changed dates is refused with a sentence, not half-saved', () => {
+  assert.throws(() => M.editCommands(seriesSeed(), 's1|', 'startTime', '10:00'), /Edit, in the calendar/);
+  assert.throws(() => M.editCommands(seriesSeed(), 's1|', 'isAllDay', true), /Edit, in the calendar/);
+  // ...and is fine for a plain series, or a plain event.
+  const plain = [timed('p', 'Gym', 5, 7, { recurrencerule: 'FREQ=DAILY;INTERVAL=1;' })];
+  assert.equal(M.editCommands(plain, 'p|', 'startTime', '08:00')[0].changes.start, local(2026, 10, 5, 8));
+});
+
+test('a new repeat pattern starts clean: skipped dates and edited occurrences go', () => {
+  const next = apply(seriesSeed(), M.editCommands(seriesSeed(), 's1|', 'preset', 'DAILY'));
+  assert.deepEqual(next.map((e) => e.id).sort(), ['a', 's1']);
+  assert.equal(next.find((e) => e.id === 's1').recurrenceException, null);
+});
+
+test('import: a series with changed dates is not re-timed by a pasted row; a new pattern drops its occurrences', () => {
+  const events = seriesSeed();
+  const csv = M.toDelimited(events.map((e) => M.toRow(e, events)), ',', ['Blue']);
+  const retimed = csv.replace(/^Standup,2026-10-05,09:00,2026-10-05,10:00/m, 'Standup,2026-10-05,10:00,2026-10-05,11:00');
+  assert.notEqual(retimed, csv);
+  const plan = M.planImport(retimed, events, { labels: ['Blue'] });
+  assert.equal(plan.rows[0].status, 'error');
+  const daily = M.planImport('ID,Repeat\ns1,Daily\n', events, { labels: ['Blue'] });
+  assert.equal(daily.rows[0].status, 'update');
+  assert.deepEqual(apply(events, [daily.rows[0].command]).map((e) => e.id).sort(), ['a', 's1']);
+});

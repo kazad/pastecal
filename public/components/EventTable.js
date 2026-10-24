@@ -221,7 +221,9 @@ const EventTable = {
             });
         },
         shownRows() { return this.rows.slice(0, this.limit); },
-        selectedKeys() { return Object.keys(this.selected).filter((k) => this.selected[k]); },
+        // Only rows on screen count: a search or filter must never leave hidden rows selected
+        // for a bulk delete the person cannot see.
+        selectedKeys() { return this.rows.filter((r) => this.selected[r.key]).map((r) => r.key); },
         selectedRows() { return this.rows.filter((r) => this.selected[r.key]); },
         allSelected() { return this.rows.length > 0 && this.rows.every((r) => this.selected[r.key]); },
         someSelected() { return this.selectedKeys.length > 0 && !this.allSelected; },
@@ -327,18 +329,14 @@ const EventTable = {
         send(command, label, kind) { this.$emit('command', { command, label, kind }); },
         commitField(row, field, value) {
             if (!this.canEdit) return false;
-            const e = this.stored(row.key);
-            if (!e) return false;
-            let changes;
-            try { changes = EventTableModel.cellChanges(e, field, value); } catch (err) {
+            let commands;
+            try { commands = EventTableModel.editCommands(this.events, row.key, field, value); } catch (err) {
                 this.$emit('notify', err.message, 'error');
                 return false;
             }
-            if (!Object.keys(changes).length) return true;
-            // Turning repeat off leaves nothing for the series' edited occurrences to belong to.
-            const commands = [{ type: 'update', key: row.key, changes }];
-            if (field === 'preset' && !value) commands.unshift(...EventTableModel.occurrencesOf(this.events, e).map((x) => ({ type: 'remove', key: EventTableModel.keyOf(x) })));
-            const label = `Edited "${(e.title || 'event').trim()}"`;
+            if (!commands.length) return true;
+            const e = this.stored(row.key);
+            const label = `${commands.length > 1 && field === 'startDate' ? 'Moved' : 'Edited'} "${((e && e.title) || 'event').trim()}"`;
             this.send(commands.length > 1 ? { type: 'batch', commands, label } : commands[0], label, 'edit');
             return true;
         },
@@ -351,7 +349,10 @@ const EventTable = {
             if (!start) {   // no date in it: today, all day, so it lands somewhere visible
                 const t = new Date(); t.setHours(0, 0, 0, 0);
                 start = t.toISOString(); end = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1).toISOString(); isAllDay = true;
-            } else if (!end) end = new Date(new Date(start).getTime() + 3600000).toISOString();
+            } else if (!end) {
+                const s0 = new Date(start);
+                end = isAllDay ? new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + 1).toISOString() : new Date(s0.getTime() + 3600000).toISOString();
+            }
             const title = (p.subject || text).trim();
             this.send({ type: 'add', event: { title, start, end, isAllDay, type: this.defaultType } }, `Added "${title}"`, 'add');
             this.addText = '';

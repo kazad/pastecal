@@ -247,6 +247,40 @@
         return out;
     }
 
+    const SERIES_TIME = 'This event repeats and some of its dates were changed or skipped. Change its time with Edit, in the calendar\'s editor, so those dates move with it.';
+    /** A series whose skipped dates or edited occurrences name its current start time. */
+    const hasExceptions = (events, e) => !blank(e.recurrenceException) || occurrencesOf(events, e).length > 0;
+
+    /**
+     * One edited cell -> the commands it means, for any row. A repeating series is more than
+     * its own fields: its skipped dates and edited occurrences are stamped with its start, so
+     *   - a new date moves the whole series (shiftCommands: weekdays, UNTIL, stamps, occurrences);
+     *   - a new start time or all-day switch on a series with such dates is refused with a
+     *     sentence (the editor's "Entire series" handles it), rather than leaving them behind;
+     *   - a new repeat pattern starts clean: skipped dates and edited occurrences go, as the
+     *     calendar's own "Entire series" edit does.
+     */
+    function editCommands(events, key, field, value) {
+        const e = (events || []).find((x) => keyOf(x) === key);
+        if (!e) throw new CellError('That event is no longer in the calendar');
+        const series = blank(e.recurrenceID) && !blank(e.recurrencerule);
+        if (series && field === 'startDate') {
+            const next = localDate(value);
+            if (!next) throw new CellError('That is not a date');
+            const days = Math.round((next - localDate(toRow(e).startDate)) / DAY);
+            return days ? shiftCommands(events, [key], days) : [];
+        }
+        if (series && (field === 'startTime' || field === 'isAllDay') && hasExceptions(events, e)) {
+            if (field === 'startTime' ? value === toRow(e).startTime : !!value === !!e.isAllDay) return [];
+            throw new CellError(SERIES_TIME);
+        }
+        const changes = cellChanges(e, field, value);
+        if (!Object.keys(changes).length) return [];
+        const commands = [{ type: 'update', key, changes }];
+        if (field === 'preset' && series) commands.unshift(...occurrencesOf(events, e).map((x) => ({ type: 'remove', key: keyOf(x) })));
+        return commands;
+    }
+
     /** The edited occurrences stored for a series row. */
     const occurrencesOf = (events, series) => (events || []).filter((x) => !blank(x.recurrenceID) && String(x.recurrenceID) === String(series.id));
 
@@ -514,14 +548,23 @@
                 if (repeatPreset(next) !== repeatPreset(existing.recurrencerule) || (repeatPreset(next) === 'CUSTOM' && next !== existing.recurrencerule)) changes.recurrencerule = next;
             }
             if (!Object.keys(changes).length) return out.push({ line, status: 'same', title: existing.title });
-            out.push({ line, status: 'update', title: existing.title, message: Object.keys(changes).filter((k) => k !== 'end').join(', '),
-                command: { type: 'update', key: keyOf(existing), changes } });
+            // A series' skipped dates and edited occurrences are stamped with its start (see
+            // editCommands): a new date or time for such a series is not guessed at here.
+            const series = blank(existing.recurrenceID) && !blank(existing.recurrencerule);
+            if (series && ('start' in changes || 'isAllDay' in changes) && hasExceptions(events, existing) && !('recurrencerule' in changes)) {
+                return out.push({ line, status: 'error', title: existing.title, message: 'Repeats, with changed or skipped dates: change its date or time in the calendar' });
+            }
+            const update = { type: 'update', key: keyOf(existing), changes };
+            const drop = series && 'recurrencerule' in changes ? occurrencesOf(events, existing).map((x) => ({ type: 'remove', key: keyOf(x) })) : [];
+            if (drop.length || (series && 'recurrencerule' in changes)) changes.recurrenceException = null;
+            out.push({ line, status: 'update', title: existing.title, message: Object.keys(changes).filter((k) => k !== 'end' && k !== 'recurrenceException').join(', '),
+                command: drop.length ? { type: 'batch', commands: [...drop, update] } : update });
         });
         return { rows: out, header: header ? rows[0] : null };
     }
 
     const EventTableModel = {
-        toRow, range, cellChanges, shiftChanges, shiftCommands, removeCommands, occurrencesOf,
+        toRow, range, cellChanges, editCommands, shiftChanges, shiftCommands, removeCommands, occurrencesOf,
         repeatSummary, repeatPreset, presetRule, toDelimited, parseDelimited, planImport,
         parseDateText, parseTimeText, keyOf, COLUMNS, CellError, ymd,
     };

@@ -2368,18 +2368,20 @@ const CalendarVueApp = {
             else this.$nextTick(() => { try { scheduleObj.refreshLayout(); } catch (e) { /* not rendered */ } });
         },
 
-        // Syncfusion highlights the current view's button; while the Table shows, it is lit instead.
+        // Syncfusion highlights the current view's button; while the Table shows, it is lit
+        // instead, and the button it took the highlight from gets it back on the way out (a
+        // view Syncfusion then switches to re-lights its own).
         markTableButton() {
             this.$nextTick(() => {
-                document.querySelectorAll('.e-schedule .e-toolbar-item.e-views').forEach(el => {
-                    const isTable = el.classList.contains('pc-table-view');
-                    if (this.tableView) el.classList.toggle('e-active-view', isTable);
-                    else if (isTable) el.classList.remove('e-active-view');
-                });
-                if (!this.tableView && window.scheduleObj) {
-                    const cls = { Day: 'e-day', Week: 'e-week', Month: 'e-month', Year: 'e-year', Agenda: 'e-agenda' }[scheduleObj.currentView];
-                    const btn = cls ? document.querySelector(`.e-schedule .e-toolbar-item.${cls}`) : null;
-                    if (btn) btn.classList.add('e-active-view');
+                const items = [...document.querySelectorAll('.e-schedule .e-toolbar-item.e-views')];
+                if (this.tableView) {
+                    const lit = items.find(el => el.classList.contains('e-active-view') && !el.classList.contains('pc-table-view'));
+                    if (lit) this._litView = items.indexOf(lit);
+                    items.forEach(el => el.classList.toggle('e-active-view', el.classList.contains('pc-table-view')));
+                } else {
+                    items.forEach(el => { if (el.classList.contains('pc-table-view')) el.classList.remove('e-active-view'); });
+                    const back = items[this._litView];
+                    if (back && !items.some(el => el.classList.contains('e-active-view'))) back.classList.add('e-active-view');
                 }
             });
         },
