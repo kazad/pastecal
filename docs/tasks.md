@@ -7,14 +7,14 @@ else's row. Details and ground rules: `docs/pro-plan.md`. Launch commands: `docs
 Status: `done` · `in progress (<owner>)` · `next` · `later` · `blocked (<on what>)` · `decided`
 Branch column: where the work lives until it merges into `pro` (the Pro integration branch).
 
-Last updated: 2026-10-23 (late evening).
+Last updated: 2026-10-23 (late evening). Box copy: omarchy ~/Projects/pastecal-box (HANDOFF.md).
 
 ## Now: launch track (feature freeze: only these until Pro is live)
 
 | ID | Task | Owner | Branch | Status |
 |---|---|---|---|---|
-| L1 | Merge free-harden into pro, resolve conflicts, run every suite + CF-path browser pass + CSP check | Claude (integrator agent) | pro | in progress |
-| L2 | `scripts/test-all.sh`: one command that boots every server each suite needs and prints a pass/fail table | Claude | pro | next (after L1) |
+| L1 | Merge free-harden into pro, resolve conflicts, run every suite + CF-path browser pass + CSP check | Claude (integrator agent) | pro | in progress (merge committed as dc28f04; verification running) |
+| L2 | `scripts/test-all.sh`: one command that boots every server each suite needs and prints a pass/fail table | Claude (agent) | test-all | in progress |
 | L3 | Pricing consistency: branding removal moves to Teams; Pro shows a small "Made with pastecal" footer (merge with the "Hosted on pastecal · Report" footer); Teams $10/mo or $100/yr everywhere (pricing page, waitlist, FAQ, terms); privacy page covers visit counting, welcome email, self-serve delete; reserved names for /report, /signin, /pro, /pricing, /explore | Claude | — | next |
 | L4 | Final verification red team on the merged branch: regression test for every finding from both reviews + fresh review of the fix diffs | Claude | — | next (after L1, L3) |
 | L5 | Deploy the live-site security hotfix (free-harden) on its own, after a CF-path browser pass | Kalid (deploy) + Claude (checks) | free-harden | blocked (L1 browser pass) |
@@ -30,7 +30,7 @@ Last updated: 2026-10-23 (late evening).
 | ID | Task | Owner | Branch | Status |
 |---|---|---|---|---|
 | F1 | preview.pastecal.com staging: separate Worker, Stripe test mode, test-card banner, noindex | Claude (agent) | pro-staging | in progress |
-| F2 | Rolling sessions (sign-in lasts a year, renewed on use) + test inbox (test@ / test-*@pastecal.com → Worker) | Claude (agent) | pro-inbox | in progress |
+| F2 | Rolling sessions (sign-in lasts a year, renewed on use) + test inbox (test@, test-signin@, test-welcome@, test-weekly@pastecal.com → Worker; tokens redacted) | Claude (agent) | pro-inbox | done, waiting in merge queue (after L1); routing rules are Kalid's commands after deploy |
 | F3 | Marketing video (HyperFrames, real screen recordings, 16:9 + square) | Claude (agent) | ~/pastecal-video | in progress |
 | F4 | Secret events (Gemini): must remove `?key=` / keyed feed URLs before review | Gemini | gemini | blocked (Gemini fixes) |
 
