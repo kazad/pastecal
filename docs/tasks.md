@@ -7,15 +7,15 @@ else's row. Details and ground rules: `docs/pro-plan.md`. Launch commands: `docs
 Status: `done` · `in progress (<owner>)` · `next` · `later` · `blocked (<on what>)` · `decided`
 Branch column: where the work lives until it merges into `pro` (the Pro integration branch).
 
-Last updated: 2026-10-23 (late evening). Box copy: omarchy ~/Projects/pastecal-box (HANDOFF.md).
+Last updated: 2026-10-23 (night). Preview live at https://preview.pastecal.com (Stripe test mode). Box copy: omarchy ~/Projects/pastecal-box (HANDOFF.md).
 
 ## Now: launch track (feature freeze: only these until Pro is live)
 
 | ID | Task | Owner | Branch | Status |
 |---|---|---|---|---|
-| L1 | Merge free-harden into pro, resolve conflicts, run every suite + CF-path browser pass + CSP check | Claude (integrator agent) | pro | in progress (merge committed as dc28f04; verification running) |
-| L2 | `scripts/test-all.sh`: one command that boots every server each suite needs and prints a pass/fail table | Claude (agent) | test-all | in progress |
-| L3 | Pricing consistency: branding removal moves to Teams; Pro shows a small "Made with pastecal" footer (merge with the "Hosted on pastecal · Report" footer); Teams $10/mo or $100/yr everywhere (pricing page, waitlist, FAQ, terms); privacy page covers visit counting, welcome email, self-serve delete; reserved names for /report, /signin, /pro, /pricing, /explore | Claude | — | next |
+| L1 | Merge free-harden into pro, resolve conflicts, run every suite + CF-path browser pass + CSP check | Claude (integrator agent) | pro | done |
+| L2 | `scripts/test-all.sh`: one command that boots every server each suite needs and prints a pass/fail table | Claude (agent) | test-all | done |
+| L3 | Pricing consistency: branding removal moves to Teams; Pro shows a small "Made with pastecal" footer (merge with the "Hosted on pastecal · Report" footer); Teams $10/mo or $100/yr everywhere (pricing page, waitlist, FAQ, terms); privacy page covers visit counting, welcome email, self-serve delete; reserved names for /report, /signin, /pro, /pricing, /explore | Claude | — | done |
 | L4 | Final verification red team on the merged branch: regression test for every finding from both reviews + fresh review of the fix diffs | Claude | — | next (after L1, L3) |
 | L5 | Deploy the live-site security hotfix (free-harden) on its own, after a CF-path browser pass | Kalid (deploy) + Claude (checks) | free-harden | blocked (L1 browser pass) |
 | L6 | Restricted Stripe key: rerun the sandbox e2e with an rk_test key that has exactly the runbook's permissions (incl. Subscriptions write, Refunds write), or launch with a full secret key | Claude + Kalid (key) | — | next |
@@ -29,7 +29,7 @@ Last updated: 2026-10-23 (late evening). Box copy: omarchy ~/Projects/pastecal-b
 
 | ID | Task | Owner | Branch | Status |
 |---|---|---|---|---|
-| F1 | preview.pastecal.com staging: separate Worker, Stripe test mode, test-card banner, noindex | Claude (agent) | pro-staging | in progress |
+| F1 | preview.pastecal.com staging: separate Worker, Stripe test mode, test-card banner, noindex | Claude (agent) | pro-staging | done; deployed (9aaf1a7), waiting on Kalid's sign-in + 4242 walkthrough |
 | F2 | Rolling sessions (sign-in lasts a year, renewed on use) + test inbox (test@, test-signin@, test-welcome@, test-weekly@pastecal.com → Worker; tokens redacted) | Claude (agent) | pro-inbox | done, waiting in merge queue (after L1); routing rules are Kalid's commands after deploy |
 | F3 | Marketing video (HyperFrames, real screen recordings, 16:9 + square) | Claude (agent) | ~/pastecal-video | in progress |
 | F4 | Secret events (Gemini): must remove `?key=` / keyed feed URLs before review | Gemini | gemini | blocked (Gemini fixes) |
@@ -50,6 +50,7 @@ Last updated: 2026-10-23 (late evening). Box copy: omarchy ~/Projects/pastecal-b
 - Paid-plan wording in terms, privacy, pricing FAQ; pricing page header
 - Runbook (`docs/pro-launch.md`) and smoke test (`scripts/pro-smoke.sh`)
 - Email Sending on for pastecal.com (DNS verified); live Stripe product + prices created; Stripe sandbox product + prices
+- Delete account button in the account menu; pricing no longer marks history, restore and stats as Soon
 - Demo calendars: /view/demo and /view/ni191jkhnx
 
 ## Next after launch (ranked by return, low risk first)
