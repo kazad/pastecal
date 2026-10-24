@@ -1445,3 +1445,19 @@ button:hover > .pc-add-event {
 .pc-acct-cal-row { display: flex; align-items: center; gap: var(--pc-space-2) }
 .pc-acct-cal-row .pc-acct-cal { flex: 1; min-width: 0 }
 .pc-acct-stats { flex: none; min-height: 28px; padding: 0 10px }
+
+/* ---- New event color (app.js showNewEventColor) -------------------------------------------
+   The quick popup's chip naming the color a new event will get, and its palette. */
+.pc-quick-color-row td { padding-top: var(--pc-space-2); position: relative; }
+.pc-quick-color { display: inline-flex; align-items: center; gap: var(--pc-space-2); max-width: 100%;
+    padding: 2px var(--pc-space-3) 2px var(--pc-space-2); border: 1px solid var(--pc-line); border-radius: var(--pc-radius-pill);
+    background: var(--pc-bg); color: var(--pc-text-2); font: var(--pc-fw-medium) var(--pc-fs-small)/var(--pc-lh-body) var(--pc-font); cursor: pointer; }
+.pc-quick-color:hover { background: var(--pc-hover); }
+.pc-quick-color:focus-visible { outline: none; box-shadow: var(--pc-focus-ring); }
+.pc-quick-color-dot { width: 10px; height: 10px; border-radius: var(--pc-radius-pill); flex: none; }
+.pc-quick-color-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-quick-color-menu { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--pc-space-2); }
+.pc-quick-color-menu[hidden] { display: none; }
+.pc-quick-color-menu button { width: 22px; height: 22px; border-radius: var(--pc-radius-pill); border: 0; cursor: pointer; }
+.pc-quick-color-menu button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--pc-bg), 0 0 0 4px var(--pc-text-muted); }
+.pc-quick-color-menu button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--pc-bg), 0 0 0 4px var(--pc-accent); }

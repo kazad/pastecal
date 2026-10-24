@@ -133,7 +133,11 @@ const QuickAddDialog = {
         // The calendar's palette and labels, so the swatches match the grid and the
         // categories a calendar has added (up to 16) are all offered.
         colors: { type: Array, default: () => [] },
-        labels: { type: Array, default: () => [] }
+        labels: { type: Array, default: () => [] },
+        // The color a new event starts with: the one last used on this calendar in this
+        // browser (app.js newEventType), so typing "practice thu 5pm" three times in a row
+        // makes three events of the same kind without a pick each time.
+        defaultType: { type: Number, default: 1 }
     },
     data() {
         return {
@@ -201,6 +205,7 @@ const QuickAddDialog = {
     },
     methods: {
         showDialog() {
+            this.type = this.defaultType;
             this.dialogVisible = true;
             this.$nextTick(() => {
                 const ta = this.$el.querySelector('textarea');
@@ -212,7 +217,7 @@ const QuickAddDialog = {
             this.description = '';
             this.fields = { subject: '', startDate: '', startTime: '', endDate: '', endTime: '' };
             this.pinned = { subject: false, start: false, end: false };
-            this.type = 1;
+            this.type = this.defaultType;
         },
         parseDescription() {
             const parsed = Utils.parseHumanWrittenCalendar(this.description) || {};

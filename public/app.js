@@ -157,6 +157,8 @@ const CalendarVueApp = {
             calendar: cal,
             recentCalendars: [],
             syncFusionEvents: [],     // local copy, not synced
+            lastTypeTick: 0,          // bumped by rememberType, so newEventType re-reads it
+            tableView: false,         // the Table view (EventTable.js) is showing instead of the grid
             urlslug: urlslug,
             debug: false,
 
@@ -277,6 +279,25 @@ const CalendarVueApp = {
         // typeLabelFor). Stored labels are never rewritten.
         displayTypeLabels() {
             return this.COLORS.map((_, i) => this.typeLabelFor(i));
+        },
+
+        /**
+         * The color a new event starts with: the one this browser last used on this
+         * calendar, so a run of the same kind of event ("Practice", "Practice", ...) needs
+         * no color pick each time. Per browser and per calendar, never stored in the
+         * calendar: colors mean something different on each calendar (labels are per
+         * calendar), and on a shared calendar each editor has their own run going -- one
+         * person's habit must not repaint another's next event. Falls back to the first
+         * color (today's default) when nothing is remembered, when the palette no longer
+         * has that color, or when that color is filtered out -- a new event must never be
+         * created invisible.
+         */
+        newEventType() {
+            this.lastTypeTick;
+            let t = 1;
+            try { t = parseInt(localStorage.getItem(this.lastTypeKey()), 10) || 1; } catch (e) { /* storage blocked: default */ }
+            if (t < 1 || t > this.COLORS.length || this.colorFilters[t - 1] === false) return 1;
+            return t;
         },
 
         /**
@@ -883,6 +904,7 @@ const CalendarVueApp = {
         // An editor that closes without a save is the "this was confusing or fiddly" signal.
         scheduleObj.popupClose = (args) => {
             if (args.type !== 'Editor') return;
+            this._quickType = null;
             if (!this.editorSaved) track(a => a.editorAbandoned());
             this.editorSaved = false;
         };
@@ -925,6 +947,7 @@ const CalendarVueApp = {
         // custom display for types
         scheduleObj.popupOpen = (args) => {
             if (args.type === 'QuickInfo' && args.data) ScheduleAdapter.showTitle(args.element, args.data);
+            if (args.type === 'QuickInfo') this.showNewEventColor(args.element);
             // The date line opens the editor (click handler by appendTo below); say so on hover.
             if (args.type === 'QuickInfo' && args.data && !scheduleObj.readonly) {
                 const when = args.element.querySelector('.e-event-popup .e-date-time');
@@ -1016,6 +1039,8 @@ const CalendarVueApp = {
                             // Only the form field changes; the record Syncfusion builds from
                             // the form on Save carries it (see setColor).
                             setColor(type);
+                            // Picked by hand: on Save it becomes the color for new events.
+                            app._pickedType = type;
                         },
                         open: () => {
                             app.dropdownOpen = true;
@@ -1087,9 +1112,13 @@ const CalendarVueApp = {
                 app.dropdownOpen = false;
                 updateTooltipVisibility();
 
-                // Initialize with existing type or default to Type 1
-                const initialType = args.data.Type || 1;
+                // An existing event keeps its color. A new one starts with the color chosen on
+                // the quick popup's chip, else the one last used here (newEventType).
+                app._pickedType = null;
+                const isNew = args.data.Id === undefined || args.data.Id === null || args.data.Id === '';
+                const initialType = isNew ? (app._quickType || app.newEventType) : (args.data.Type || 1);
                 setColor(initialType);
+                if (isNew) args.data.Type = initialType;
 
                 // Make sure the event has a Type property even if not selected
                 if (!args.data.Type) {
@@ -2240,9 +2269,93 @@ const CalendarVueApp = {
             return this._eventStore;
         },
 
+        /**
+         * The quick "Add title" popup on an empty slot says which color the new event will
+         * get, once that is not the default: a small chip ("● Practice") under the date,
+         * which opens the palette to pick another for this event. Quiet on purpose -- no
+         * chip on a calendar where nobody has used a color yet (it looks as it always did),
+         * and no toast: the chip is where the person is already looking when they wonder
+         * "why is this one green?". Syncfusion reuses the popup, so the chip is rebuilt.
+         */
+        showNewEventColor(el) {
+            this._quickType = null;
+            if (!el) return;
+            el.querySelectorAll('.pc-quick-color-row').forEach(n => n.remove());
+            const table = el.querySelector('.e-cell-popup .e-popup-table tbody');
+            const start = this.newEventType;
+            if (!table || start === 1 || !this.canEdit) return;
+            const row = document.createElement('tr');
+            row.className = 'pc-quick-color-row';
+            row.innerHTML = '<td><button type="button" class="pc-quick-color" data-testid="quick-color" aria-haspopup="true" aria-expanded="false">'
+                + '<span class="pc-quick-color-dot"></span><span class="pc-quick-color-label"></span></button>'
+                + '<div class="pc-quick-color-menu" role="radiogroup" aria-label="Event color" hidden></div></td>';
+            const chip = row.querySelector('.pc-quick-color');
+            const menu = row.querySelector('.pc-quick-color-menu');
+            const show = (t) => {
+                chip.querySelector('.pc-quick-color-dot').style.background = this.COLORS[t - 1];
+                chip.querySelector('.pc-quick-color-label').textContent = this.typeLabelFor(t - 1);
+                chip.title = `New events use the color you used last (${this.typeLabelFor(t - 1)}). Click to change.`;
+                menu.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-checked', String(i + 1 === t)));
+            };
+            this.COLORS.forEach((color, i) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.setAttribute('role', 'radio');
+                b.setAttribute('aria-label', this.typeLabelFor(i));
+                b.title = this.typeLabelFor(i);
+                b.dataset.testid = `quick-color-${i + 1}`;
+                b.style.background = color;
+                b.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this._quickType = i + 1;
+                    show(i + 1);
+                    menu.hidden = true;
+                    chip.setAttribute('aria-expanded', 'false');
+                    const title = el.querySelector('.e-subject');
+                    if (title) title.focus();
+                });
+                menu.appendChild(b);
+            });
+            chip.addEventListener('click', (e) => {
+                e.stopPropagation();
+                menu.hidden = !menu.hidden;
+                chip.setAttribute('aria-expanded', String(!menu.hidden));
+            });
+            show(start);
+            table.appendChild(row);
+        },
+
+        lastTypeKey() {
+            return 'pc_last_type:' + String(this.calendar && this.calendar.id || '').toLowerCase();
+        },
+
+        /**
+         * Remember a color as "last used" for new events (see newEventType). Called for a
+         * created event and for a color picked by hand in the editor -- not for drags,
+         * undo, imports or other people's edits, which are not this person choosing a color.
+         * The first color is the default, so it is stored as "nothing remembered".
+         */
+        rememberType(type) {
+            const t = parseInt(type, 10);
+            if (!(t >= 1 && t <= this.COLORS.length)) return;
+            try {
+                if (t === 1) localStorage.removeItem(this.lastTypeKey());
+                else localStorage.setItem(this.lastTypeKey(), String(t));
+            } catch (e) { /* this visit only */ }
+            this.lastTypeTick++;
+        },
+
         /** A grid action (Syncfusion's add / change / remove, cancelled in actionBegin) -> the store. */
         applyScheduleAction(args) {
             const active = window.scheduleObj && window.scheduleObj.activeEventData && window.scheduleObj.activeEventData.event;
+            // The quick "Add title" popup has no color field, so its record arrives with no
+            // Type; it gets the color chosen on its chip, else the remembered one. A record
+            // with a Type (the editor's form field) keeps it.
+            if (args.requestType === 'eventCreate') {
+                for (const rec of args.addedRecords || []) {
+                    if (rec.Type === undefined || rec.Type === null || rec.Type === '') rec.Type = this._quickType || this.newEventType;
+                }
+            }
             let command;
             try {
                 const ui = (window.scheduleObj && window.scheduleObj.uiStateValues) || {};
@@ -2273,7 +2386,15 @@ const CalendarVueApp = {
             // A real, user-initiated change to this calendar (sync() also runs for other
             // people's edits echoing back, so it cannot be recorded there).
             if (this.isExisting && typeof AuthorSignal !== 'undefined') AuthorSignal.touch(this.calendar.id);
-            if (args.requestType === 'eventCreate') { track(a => a.eventAdded('grid', this.calendar)); this.noteHomepageEvent(); }
+            if (args.requestType === 'eventCreate') {
+                const made = r.result.added[r.result.added.length - 1];
+                if (made && !made.recurrenceID) this.rememberType(made.type);
+                track(a => a.eventAdded('grid', this.calendar)); this.noteHomepageEvent();
+            } else if (this._pickedType) {
+                this.rememberType(this._pickedType);
+            }
+            this._pickedType = null;
+            this._quickType = null;
             if (deleting) this.offerUndo(label);
         },
 
@@ -3235,6 +3356,7 @@ const CalendarVueApp = {
             const r = this.store().dispatch({ type: 'add', event: { title: event.subject, start, end, type: event.type || 1, isAllDay: !!event.isAllDay } },
                 { label: `Added "${(event.subject || '').trim()}"` });
             if (!r.ok) return;
+            this.rememberType(event.type || 1);
             // Quick-add bypasses the scheduler, so it needs its own signal.
             if (this.isExisting && typeof AuthorSignal !== 'undefined') {
                 AuthorSignal.touch(this.calendar.id);
