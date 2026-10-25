@@ -27,6 +27,9 @@ import { handleInsight, hitHeaders, withoutSourceParams } from './Insight.js';
 export { CalendarRoom } from './CalendarRoom.js';
 export { CalendarDirectory } from './CalendarDirectory.js';
 export { Waitlist } from './Waitlist.js';
+// Rollback build (rollback-prep): migration v4 created Accounts on the Pro deploy, so the class must
+// keep existing; nothing routes to it here. Its data (owners, subscriptions) stays untouched.
+export { Accounts } from './Accounts.js';
 import { PLANS } from './Waitlist.js';
 
 // Any name Firebase allowed: real calendars include "TEAM NUÑEZ", "d&d8", "강아지봉사" and
