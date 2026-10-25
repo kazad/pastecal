@@ -33,7 +33,7 @@ export { CalendarRoom } from './CalendarRoom.js';
 export { CalendarDirectory } from './CalendarDirectory.js';
 export { Waitlist } from './Waitlist.js';
 export { Accounts } from './Accounts.js';
-import { handleAccounts, sessionUserId as accountsSessionUserId } from './Accounts.js';
+import { handleAccounts, serveBrandLogo, sessionUserId as accountsSessionUserId } from './Accounts.js';
 import { PLANS } from './Waitlist.js';
 import { handleInsight, hitHeaders, withoutSourceParams } from './Insight.js';
 import { handleTestInboxEmail, handleTestInboxAdmin } from './TestInbox.js';
@@ -212,6 +212,9 @@ async function route(request, env) {
                 }
             });
         }
+
+        // Brand logos (branded calendars): public, content-addressed images an owner uploaded.
+        if (path.startsWith('/api/brand-logo/')) return serveBrandLogo(request, env, path);
 
         // Pro stats and restore (before the accounts handler, which owns the rest of /api/pro/*).
         const insightRes = await handleInsight(request, env, url, sessionUserId);

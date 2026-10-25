@@ -116,11 +116,17 @@ const LINK_TOUCH_MS = 3600 * 1000;          // last_used_at is written at most o
 
 // ---- Pro display settings (owner-only) ----
 export const DEFAULT_PRO_SETTINGS = Object.freeze({
-    theme: Object.freeze({ accent: null, font: null, embedMode: 'auto' }),
+    theme: Object.freeze({ preset: null, accent: null, font: null, embedMode: 'auto' }),
     branding: Object.freeze({ name: null, logoUrl: null }),
     hideBranding: true,
 });
 const FONTS = ['figtree', 'system', 'serif', 'rounded'];
+// The curated Pro themes (public/utils/themes.js PRESETS; test/unit/branded-themes.test.js keeps them equal).
+const THEME_PRESETS = ['classic', 'midnight', 'ember', 'forest', 'pastel', 'contrast'];
+// A logo is uploaded (POST /api/pro/logo) and served by pastecal, content-addressed, never from the
+// owner's server: an outside URL would load in every viewer's browser (a tracking pixel), and the path
+// says nothing about which calendar it belongs to (a view link must not reveal the edit name).
+export const LOGO_PATH = /^\/api\/brand-logo\/[0-9a-f]{64}$/;
 const EMBED_MODES = ['auto', 'light', 'dark'];
 const isPlainObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -132,12 +138,18 @@ export function mergeProSettings(current, patch) {
     const cur = current || DEFAULT_PRO_SETTINGS;
     const out = { theme: { ...DEFAULT_PRO_SETTINGS.theme, ...cur.theme }, branding: { ...DEFAULT_PRO_SETTINGS.branding, ...cur.branding },
         hideBranding: typeof cur.hideBranding === 'boolean' ? cur.hideBranding : true };
+    // A logo URL stored before uploads existed (an outside https URL) is never handed to viewers.
+    if (out.branding.logoUrl && !LOGO_PATH.test(out.branding.logoUrl)) out.branding.logoUrl = null;
     const bad = (error) => ({ ok: false, error });
     for (const k of Object.keys(patch)) if (!['theme', 'branding', 'hideBranding'].includes(k)) return bad(`unknown setting: ${k}`);
     if ('theme' in patch) {
         const t = patch.theme;
         if (!isPlainObject(t)) return bad('theme must be an object');
-        for (const k of Object.keys(t)) if (!['accent', 'font', 'embedMode'].includes(k)) return bad(`unknown setting: theme.${k}`);
+        for (const k of Object.keys(t)) if (!['preset', 'accent', 'font', 'embedMode'].includes(k)) return bad(`unknown setting: theme.${k}`);
+        if ('preset' in t) {
+            if (t.preset !== null && !THEME_PRESETS.includes(t.preset)) return bad(`theme.preset must be one of ${THEME_PRESETS.join(', ')} or null`);
+            out.theme.preset = t.preset === 'classic' ? null : t.preset;
+        }
         if ('accent' in t) {
             if (t.accent !== null && !(typeof t.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(t.accent))) return bad('theme.accent must be #rrggbb or null');
             out.theme.accent = t.accent === null ? null : t.accent.toLowerCase();
@@ -163,15 +175,9 @@ export function mergeProSettings(current, patch) {
             out.branding.name = name || null;
         }
         if ('logoUrl' in b) {
-            // TODO(before the branding UI ships): a logo URL loads from the owner's server in every
-            // viewer's browser, a tracking pixel. Logos must be uploaded or proxied through pastecal first.
             if (b.logoUrl === null || b.logoUrl === '') out.branding.logoUrl = null;
-            else {
-                if (typeof b.logoUrl !== 'string' || b.logoUrl.length > 500) return bad('branding.logoUrl must be an https URL (500 characters at most)');
-                let u; try { u = new URL(b.logoUrl); } catch { return bad('branding.logoUrl must be an https URL'); }
-                if (u.protocol !== 'https:' || !u.hostname || u.username || u.password) return bad('branding.logoUrl must be an https URL');
-                out.branding.logoUrl = u.href;
-            }
+            else if (typeof b.logoUrl === 'string' && LOGO_PATH.test(b.logoUrl)) out.branding.logoUrl = b.logoUrl;
+            else return bad('branding.logoUrl must be an uploaded logo (/api/brand-logo/<sha256>) or null');
         }
     }
     if ('hideBranding' in patch) {

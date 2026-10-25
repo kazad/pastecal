@@ -177,6 +177,9 @@ const bads = [
     { branding: { logoUrl: 'http://example.com/logo.png' } }, { branding: { logoUrl: 'javascript:alert(1)' } },
     { branding: { logoUrl: 'data:image/png;base64,AAAA' } }, { branding: { logoUrl: 'https://user:pw@example.com/x.png' } },
     { branding: { logoUrl: 'https://example.com/' + 'x'.repeat(500) } }, { branding: { logoUrl: 'not a url' } },
+    // Logos are uploaded and served by pastecal (POST /api/pro/logo): an outside URL is a tracking pixel.
+    { branding: { logoUrl: 'https://cdn.example.com/logo.png' } }, { branding: { logoUrl: '/api/brand-logo/abc' } },
+    { branding: { logoUrl: '/api/brand-logo/' + 'a'.repeat(64) + '?x' } }, { theme: { preset: 'evil' } }, { theme: { preset: 5 } },
     { hideBranding: 'yes' }, { pro: true }, { theme: { accent: '#123456' }, locked: false }, [], 'x', null,
 ];
 const before = (await getCal(id)).proSettings;
@@ -186,14 +189,15 @@ for (const settings of bads) {
     assert.equal(r.status, 400, `accepted ${JSON.stringify(settings)}`); assert.equal(b.error, 'bad-settings'); assert.ok(b.message);
 }
 assert.deepEqual((await getCal(id)).proSettings, before);
-assert.deepEqual(before, { theme: { accent: null, font: null, embedMode: 'auto' }, branding: { name: null, logoUrl: null }, hideBranding: true });
-step(`settings validation refuses ${bads.length} bad values (short/odd hex, unknown font/embedMode, unknown keys, long or control-char name, non-https/credentialed/long logo URL, non-boolean hideBranding, non-objects) with 400 bad-settings; defaults stand`);
+assert.deepEqual(before, { theme: { preset: null, accent: null, font: null, embedMode: 'auto' }, branding: { name: null, logoUrl: null }, hideBranding: true });
+step(`settings validation refuses ${bads.length} bad values (short/odd hex, unknown font/embedMode, unknown keys, long or control-char name, outside or malformed logo URL, unknown preset, non-boolean hideBranding, non-objects) with 400 bad-settings; defaults stand`);
 
 // 8. Saving settings: stored, in snapshots and GET, broadcast to every open socket (views too), merged as a patch.
 const everyone = [ownerTab, tB, anon, otherTab, viewTab, tA];
-r = await post('/api/pro/settings', { calendarId: id, settings: { theme: { accent: '#FF6600', font: 'serif', embedMode: 'dark' }, branding: { name: '  Acme Club ', logoUrl: 'https://cdn.example.com/logo.png' } } }, { cookie: owner.cookie });
+const LOGO = '/api/brand-logo/' + 'ab'.repeat(32);
+r = await post('/api/pro/settings', { calendarId: id, settings: { theme: { preset: 'ember', accent: '#FF6600', font: 'serif', embedMode: 'dark' }, branding: { name: '  Acme Club ', logoUrl: LOGO } } }, { cookie: owner.cookie });
 assert.equal(r.status, 200);
-const S1 = { theme: { accent: '#ff6600', font: 'serif', embedMode: 'dark' }, branding: { name: 'Acme Club', logoUrl: 'https://cdn.example.com/logo.png' }, hideBranding: true };
+const S1 = { theme: { preset: 'ember', accent: '#ff6600', font: 'serif', embedMode: 'dark' }, branding: { name: 'Acme Club', logoUrl: LOGO }, hideBranding: true };
 assert.deepEqual(await r.json(), { ok: true, settings: S1 });
 for (const t of everyone) assert.deepEqual((await t.waitFor((m) => m.t === 'pro')).settings, S1);
 r = await post('/api/pro/settings', { calendarId: id, settings: { hideBranding: false, branding: { logoUrl: null } } }, { cookie: owner.cookie });

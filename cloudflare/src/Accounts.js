@@ -734,6 +734,7 @@ async function route(request, env, url, path) {
 
     if (m !== 'POST') return json({ error: 'method' }, 405);
     if (!sameSite(request, env)) return json({ error: 'forbidden-origin' }, 403);
+    if (path === '/api/pro/logo') return uploadLogo(request, env);
     const body = (await readJson(request)) || {};
 
     if (path === '/api/auth/start') {
@@ -840,6 +841,60 @@ async function route(request, env, url, path) {
         return r.ok ? json({ ok: true, settings: r.settings }) : roomError(r);
     }
     return json({ error: 'not-found' }, 404);
+}
+
+// ---- Brand logos (branded calendars spike) ----
+// POST /api/pro/logo {calendarId, image: base64 (or a data: URL)} -> {ok, logoUrl, settings}. Owner only.
+// PNG, JPEG or WebP, sniffed from the bytes (never SVG: it can carry script, and it would be served
+// from this origin), 256 KB at most. Stored content-addressed in R2 (brand-logos/<sha256>) and set as
+// branding.logoUrl through the room, so every open tab gets the new look ({t:'pro'}).
+export const LOGO_MAX_BYTES = 256 * 1024;
+const LOGO_PREFIX = 'brand-logos/';
+export function sniffImage(bytes) {
+    const b = bytes;
+    if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return 'image/png';
+    if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+    if (b.length >= 12 && String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP') return 'image/webp';
+    return null;
+}
+async function uploadLogo(request, env) {
+    const declared = Number(request.headers.get('Content-Length') || 0);
+    if (declared > LOGO_MAX_BYTES * 1.4 + 1024) return json({ error: 'too-large', message: 'Logos can be 256 KB at most.' }, 413);
+    const text = await request.text();
+    if (text.length > LOGO_MAX_BYTES * 1.4 + 1024) return json({ error: 'too-large', message: 'Logos can be 256 KB at most.' }, 413);
+    let body; try { body = JSON.parse(text); } catch { body = null; }
+    if (!body || typeof body !== 'object') return json({ error: 'bad-request' }, 400);
+    const o = await requireOwner(request, env, body.calendarId);
+    if (o.res) return o.res;
+    if (!env.BACKUPS) return json({ error: 'not-available' }, 503);
+    const b64 = typeof body.image === 'string' ? body.image.replace(/^data:[^,]*,/, '') : '';
+    let bytes;
+    try { bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch { return json({ error: 'bad-image', message: 'That file could not be read.' }, 400); }
+    if (bytes.length < 16) return json({ error: 'bad-image', message: 'That file could not be read.' }, 400);
+    if (bytes.length > LOGO_MAX_BYTES) return json({ error: 'too-large', message: 'Logos can be 256 KB at most.' }, 413);
+    const type = sniffImage(bytes);
+    if (!type) return json({ error: 'unsupported-image', message: 'Use a PNG, JPEG or WebP image.' }, 415);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const hash = Array.from(new Uint8Array(digest)).map((x) => x.toString(16).padStart(2, '0')).join('');
+    const key = LOGO_PREFIX + hash;
+    if (!(await env.BACKUPS.head(key))) await env.BACKUPS.put(key, bytes, { httpMetadata: { contentType: type }, customMetadata: { kind: 'brand-logo' } });
+    const logoUrl = '/api/brand-logo/' + hash;
+    const r = await LockClient.setProSettings(env, body.calendarId, o.userId, { branding: { logoUrl } });
+    return r.ok ? json({ ok: true, logoUrl, settings: r.settings }) : roomError(r);
+}
+// GET /api/brand-logo/<sha256>: public (a view link and an embed show it), content-addressed, so it
+// can be cached forever. Served with the type it was sniffed as, never sniffed again by the browser,
+// and with a policy that lets it do nothing but be an image.
+export async function serveBrandLogo(request, env, path) {
+    const m = /^\/api\/brand-logo\/([0-9a-f]{64})$/.exec(path);
+    if (!m || (request.method !== 'GET' && request.method !== 'HEAD')) return new Response('not found', { status: 404 });
+    const obj = env.BACKUPS && await env.BACKUPS.get(LOGO_PREFIX + m[1]);
+    const type = obj && obj.httpMetadata && obj.httpMetadata.contentType;
+    if (!obj || !['image/png', 'image/jpeg', 'image/webp'].includes(type)) return new Response('not found', { status: 404 });
+    return new Response(request.method === 'HEAD' ? null : obj.body, { headers: {
+        'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': 'public, max-age=31536000, immutable', 'Cross-Origin-Resource-Policy': 'cross-origin',
+    } });
 }
 
 // The signed-in owner of a locked calendar: {userId}, or {res} to send back. The room checks the
