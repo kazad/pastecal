@@ -228,6 +228,7 @@
     <script src="/utils/preview.js?v=1792797113"></script>
     <script src="/utils/templates.js?v=1792797113"></script>
     <script src="/utils/utils.js?v=1792797113"></script>
+    <script src="/utils/themes.js?v=1792797113"></script>
     <script src="/models/Event.js?v=1792797113"></script>
     <script src="/services/SlugManager.js?v=1792797113"></script>
     <!-- Before CalendarDataService, which calls into it on every write. -->
@@ -250,6 +251,7 @@
     <script src="/components/NavigationDropdown.js?v=1792797113"></script>
     <script src="/components/WelcomeDock.js?v=1792797113"></script>
     <script src="/components/Pro.js?v=1792797113"></script>
+    <script src="/components/BrandLook.js?v=1792797113"></script>
     <script src="/components/ProInsight.js?v=1792797113"></script>
 
     <script>
@@ -307,7 +309,11 @@
             <!-- Row 1: Logo, Title, Menu -->
             <div class="relative flex items-center justify-between gap-2">
                 <!-- Logo & Recents -->
-                <div class="relative z-40 flex-shrink-0" v-click-outside="closeRecents" :style="hideBranding ? 'visibility:hidden' : ''">
+                <!-- Pro: the business's own logo where pastecal's sits (visitors; branding trimmed). -->
+                <div v-if="hideBranding && brandLogoUrl" class="pc-brand-mark pc-brand-mark--m flex-shrink-0" data-testid="brand-mark-mobile">
+                    <img :src="brandLogoUrl" :alt="brandName || 'Logo'">
+                </div>
+                <div v-else class="relative z-40 flex-shrink-0" v-click-outside="closeRecents" :style="hideBranding ? 'visibility:hidden' : ''">
                     <div @click.stop="toggleRecents" class="cursor-pointer flex items-center gap-1">
                         <div class="flex items-center gap-1.5">
                             <img class="h-8 w-8 dark:brightness-150" src="/img/pastecal.logo.svg" alt="pastecal">
@@ -326,7 +332,7 @@
                 </div>
 
                 <!-- Center: Title (absolutely centered) -->
-                <div class="absolute left-1/2 transform -translate-x-1/2 z-30 flex items-center gap-1">
+                <div class="absolute left-1/2 transform -translate-x-1/2 z-30 flex items-center gap-1" :class="{ 'pc-brand-title-m': hideBranding && brandLogoUrl }">
                     <calendar-title :title="calendar.title" :is-editing="editTitle" :is-read-only="isReadOnly" :heading="isHomepageCalendar ? 'div' : 'h1'"
                         mode="mobile" input-ref="mobileTitleInput" class="pc-m-title overflow-hidden" :class="{ 'pc-title-fit': lock.locked, 'max-w-[120px]': !isReadOnly, 'max-w-[170px]': isReadOnly }"
                         @update:title="calendar.title = $event" @click="editTitle = true" @blur="editTitle = false"
@@ -431,7 +437,7 @@
         <!-- Mobile FAB removed - mobile menu will open the central quick-add dialog directly -->
 
         <!-- Single dialog instance used by button triggers -->
-        <quick-add-dialog ref="quickAddDialog" :colors="COLORS" :labels="displayTypeLabels" :named="namedTypes" @event-created="handleQuickAddEvent"></quick-add-dialog>
+        <quick-add-dialog ref="quickAddDialog" :colors="shownColors" :labels="displayTypeLabels" :named="namedTypes" @event-created="handleQuickAddEvent"></quick-add-dialog>
 
         <topbar class="hidden md:flex justify-between items-center pb-1 md:pb-3 text-sm">
             <!-- Left section -->
@@ -470,6 +476,11 @@
                         </navigation-dropdown>
                     </div>
                 </logo>
+                <!-- Pro: the business's logo and name in pastecal's place, for visitors (view links, embeds). -->
+                <div v-else-if="brandLogoUrl || brandName" class="pc-brand-mark" data-testid="brand-mark">
+                    <img v-if="brandLogoUrl" :src="brandLogoUrl" alt="">
+                    <span v-if="brandName">{{ brandName }}</span>
+                </div>
 
                 <!-- Action buttons -->
                 <buttonarea class="flex items-center space-x-1 mt-0 ml-3">
@@ -486,6 +497,7 @@
                 class="hidden md:flex flex-1 flex-col md:flex-row items-center justify-center mx-1 md:mx-2 min-w-0 min-h-8"
                 data-testid="desktop-title-area"
                 v-cloak v-if="!isLoading">
+                <img v-if="brandLogoUrl && !hideBranding && !editTitle" :src="brandLogoUrl" :alt="brandName || 'Logo'" class="pc-brand-title-logo" data-testid="brand-title-logo">
                 <custom-tooltip width="w-auto" align="center" v-if="!editTitle && !isReadOnly">
                     <template #trigger>
                         <calendar-title :title="calendar.title" :is-editing="editTitle" :is-read-only="isReadOnly" :heading="isHomepageCalendar ? 'div' : 'h1'"
@@ -806,7 +818,7 @@
                                         cannot carry the state -- the palette is user-editable and
                                         two entries can be near-identical.
                                     -->
-                                    <template v-for="(color, idx) in COLORS">
+                                    <template v-for="(color, idx) in shownColors">
                                         <button type="button" role="switch"
                                             @click="toggleColorFilter(idx)"
                                             :aria-checked="colorFilters[idx] ? 'true' : 'false'"
@@ -1047,6 +1059,9 @@
                          as before; only the layout changed. Viewers can't change the calendar, so they
                          get only their own settings. -->
                     <div v-if="showSettings" class="pc-set" data-testid="settings" v-cloak>
+                        <!-- Look (Pro owner): how the calendar looks to everyone, embeds included. -->
+                        <brand-look v-if="isExisting && lock.locked && proOwner" :calendar-id="calendar.id" :settings="lock.proSettings"
+                            @saved="lock = { ...lock, proSettings: $event }"></brand-look>
 
 
                         <!-- This calendar: defaults for everyone viewing it -->

@@ -52,6 +52,8 @@ test('a brand color becomes an accent with 4.5:1 text on it and 3:1 against the 
       const a = Themes.accessibleAccent(b, bg);
       assert.ok(contrast(a.accent, a.on) >= 4.5, `${b} on ${bg}: text ${contrast(a.accent, a.on).toFixed(2)}`);
       assert.ok(contrast(a.accent, bg) >= 3, `${b} on ${bg}: page ${contrast(a.accent, bg).toFixed(2)}`);
+      const link = Themes.textSafe(b, bg);
+      assert.ok(contrast(link, bg) >= 4.5, `${b} as a link on ${bg}: ${contrast(link, bg).toFixed(2)}`);
     }
   }
   // A color that already works is left alone.

@@ -150,7 +150,8 @@ const COMPONENT_REGISTRY = {
     'add-to-calendar': AddToCalendar,          // View link: subscribe menu in the header
     'pro-panel': ProPanel,                     // Share dialog: Lock this calendar / owner panel
     'pro-stats': ProStats,                     // Pro owner: views, visitors, followers, places
-    'pro-history': ProHistory                  // Pro owner: saved versions, preview, restore
+    'pro-history': ProHistory,                 // Pro owner: saved versions, preview, restore
+    'brand-look': BrandLook                    // Pro owner: the calendar's theme, color, font, logo (Settings)
 };
 
 const CAL_BASE = (typeof window !== 'undefined' && window.CAL_BASE) ? window.CAL_BASE : '/';
@@ -210,6 +211,7 @@ const CalendarVueApp = {
             lock: { locked: false, pro: false, paused: false, canEdit: true, proSettings: null },
             // Inside someone else's page (an iframe) or asked to look like it (?embed).
             embedded: (() => { try { return window.self !== window.top || new URLSearchParams(location.search).has('embed'); } catch (e) { return true; } })(),
+            brandPalette: null,         // the Pro theme's event colors (categories 1-8 still on their defaults), or null
             proTrialUsed: false,
             pausedOwner: false,         // this browser owns the paused (Pro ended) calendar it's looking at: offer the way back
             proTrialActive: false,      // this browser owns the calendar and it is on its free trial (trial_feature_used)
@@ -637,6 +639,27 @@ const CalendarVueApp = {
             if (!(this.isReadOnly && this.lock.pro)) return false;
             const p = this.lock.proSettings;
             return !p || p.hideBranding !== false;
+        },
+        // The owner's look for this calendar (Pro): theme, accent, font, light/dark, palette. Only while
+        // locked; the server sends proSettings only then. See public/utils/themes.js.
+        brandLook() {
+            return this.lock.locked && this.lock.proSettings ? Themes.resolve(this.lock.proSettings) : null;
+        },
+        brandLogoUrl() {
+            const b = this.lock.locked && this.lock.proSettings && this.lock.proSettings.branding;
+            const u = b && b.logoUrl;
+            return typeof u === 'string' && /^\/api\/brand-logo\/[0-9a-f]{64}$/.test(u) ? u : '';
+        },
+        brandName() {
+            const b = this.lock.locked && this.lock.proSettings && this.lock.proSettings.branding;
+            return (b && b.name) || '';
+        },
+        // The palette as drawn: a category still on its default color takes the theme's color instead.
+        // Never written back (calendar.options.colors is what editors saved).
+        shownColors() {
+            const p = this.brandPalette;
+            if (!p) return this.COLORS;
+            return this.COLORS.map((c, i) => (i < p.length && String(c).toLowerCase() === this.DEFAULT_COLORS[i] ? p[i] : c));
         },
         // Which line sits under the calendar: 'viewer' (the free view link's one-line invitation),
         // 'pro' (trimmed to "Made with pastecal"), 'embed' (a tiny corner credit inside someone's
@@ -1092,7 +1115,7 @@ const CalendarVueApp = {
 
         scheduleObj.eventRendered = (args) => {
             // change color as needed
-            categoryColor = app.COLORS[args.data.Type - 1] || app.COLORS[0];
+            categoryColor = app.getTypeColor(args.data.Type);
             if (scheduleObj.currentView === 'Agenda') {
                 args.element.firstChild.style.borderLeftColor = categoryColor;
             } else {
@@ -1183,7 +1206,7 @@ const CalendarVueApp = {
                         return;
                     }
 
-                    window.btnObj.element.style.background = app.COLORS[id - 1];
+                    window.btnObj.element.style.background = app.getTypeColor(id);
                     // The color is a form field (name="Type", class e-field): Syncfusion reads
                     // it into the record it hands actionBegin, and the store saves that. Nothing
                     // writes into Syncfusion's own event objects.
@@ -1624,7 +1647,7 @@ const CalendarVueApp = {
 
                         if (types.length === 1) {
                             // Single type: color the dot with that type's color
-                            const color = app.COLORS[types[0] - 1] || app.COLORS[0];
+                            const color = app.getTypeColor(types[0]);
                             appointmentDiv.style.backgroundColor = color;
                         } else {
                             // Multiple types: show multiple dots
@@ -1642,7 +1665,7 @@ const CalendarVueApp = {
                             types.slice(0, 3).forEach(type => {
                                 const dot = document.createElement('div');
                                 dot.className = 'color-dot';
-                                const color = app.COLORS[type - 1] || app.COLORS[0];
+                                const color = app.getTypeColor(type);
                                 dot.style.cssText = `width: 4px; height: 4px; border-radius: 50%; background-color: ${color};`;
                                 dotsContainer.appendChild(dot);
                             });
@@ -1904,6 +1927,11 @@ const CalendarVueApp = {
 
         // Who owns a Pro calendar decides who sees Stats and History. The share dialog's Pro
         // panel reports it too, but Recent changes needs it without that dialog ever opening.
+        // The owner changed the look (or it arrived with the snapshot): every open tab follows.
+        brandLook: {
+            handler() { this.applyTheme(); },
+            deep: true,
+        },
         'lock.locked': {
             handler(locked) {
                 this.proOwnerChecked = false;
@@ -2196,8 +2224,12 @@ const CalendarVueApp = {
         // Apply theme based on user preference and system settings
         applyTheme() {
             let isDark = false;
+            const look = this.brandLook;
 
-            if (this.globalSettings.darkMode === 'auto') {
+            if (look && look.mode) {
+                // The owner chose light or dark for this calendar (Pro): everyone sees it that way.
+                isDark = look.mode === 'dark';
+            } else if (this.globalSettings.darkMode === 'auto') {
                 // Use system preference
                 isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             } else {
@@ -2207,6 +2239,20 @@ const CalendarVueApp = {
 
             document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
             this.swapSyncfusionTheme(isDark);
+            this.applyBrandLook(look, isDark);
+        },
+        // Put the owner's look on the page (tokens on <html>, see Themes.apply) and redraw the events
+        // when the theme's palette changed. null puts pastecal's own look back (another calendar, the homepage).
+        applyBrandLook(look, isDark) {
+            if (typeof Themes === 'undefined') return;
+            Themes.apply(look, isDark);
+            const palette = look && look.palette ? look.palette : null;
+            if (JSON.stringify(palette) === JSON.stringify(this.brandPalette)) return;
+            this.brandPalette = palette;
+            this.$nextTick(() => {
+                this.updateColorCSS();
+                try { if (window.scheduleObj) scheduleObj.refreshEvents(); } catch (e) { /* not rendered yet */ }
+            });
         },
         swapSyncfusionTheme(dark) {
             // One self-hosted stylesheet per theme (scripts/build-vendor.sh), pinned to the
@@ -4992,7 +5038,7 @@ const CalendarVueApp = {
             style.id = 'dynamic-color-styles';
 
             let css = '';
-            this.COLORS.forEach((color, index) => {
+            this.shownColors.forEach((color, index) => {
                 const num = index + 1;
                 css += `.e-color-${num} { background-color: ${color} !important; }\n`;
                 css += `.e-color-${num}:hover { background-color: ${color} !important; }\n`;
@@ -5031,7 +5077,7 @@ const CalendarVueApp = {
 
         getTypeColor(typeId) {
             typeId = parseInt(typeId);
-            return this.COLORS[typeId - 1] || this.COLORS[0];
+            return this.shownColors[typeId - 1] || this.shownColors[0];
         },
 
         storeTypeLabelsInCalendarOptions() {

@@ -105,6 +105,19 @@
         return { accent: a, hover: mix(a, darkPage ? '#ffffff' : '#000000', 0.14), on: o, adjusted: a !== color.toLowerCase() };
     }
 
+    /**
+     * The brand color as text and link color on `bg` (the app's interactive color is --pc-link:
+     * buttons, the selected view, today): moved toward black on a light page, white on a dark one,
+     * until it reaches 4.5:1. -> #rrggbb
+     */
+    function textSafe(color, bg) {
+        if (!hexOk(color) || !hexOk(bg)) return null;
+        const darkPage = luminance(bg) < 0.2;
+        let a = color.toLowerCase();
+        for (let i = 0; i < 40 && contrast(a, bg) < 4.5; i++) a = mix(a, darkPage ? '#ffffff' : '#000000', 0.06);
+        return a;
+    }
+
     /** The CSS for every preset, light and dark. data-theme="dark" is set by app.js applyTheme. */
     function css() {
         const block = (t) => Object.entries(TOKEN).map(([k, v]) => `${v}:${t[k]}`).join(';');
@@ -136,12 +149,14 @@
             const page = look.preset ? PRESETS[look.preset][dark ? 'dark' : 'light'].bg : (dark ? '#1e1e1e' : '#ffffff');
             const a = accessibleAccent(look.accent, page);
             out['--pc-accent'] = a.accent; out['--pc-accent-hover'] = a.hover; out['--pc-on-accent'] = a.on;
+            const link = textSafe(look.accent, page);
+            out['--pc-link'] = link; out['--pc-link-hover'] = mix(link, dark ? '#ffffff' : '#000000', 0.18);
         }
         if (look.font && FONTS[look.font].stack) out['--pc-font'] = FONTS[look.font].stack;
         return out;
     }
 
-    const OWNED = ['--pc-accent', '--pc-accent-hover', '--pc-on-accent', '--pc-font'];
+    const OWNED = ['--pc-accent', '--pc-accent-hover', '--pc-on-accent', '--pc-link', '--pc-link-hover', '--pc-font'];
     /** Put a resolved look (or null: pastecal's own) on <html>. */
     function apply(look, dark, doc) {
         doc = doc || (typeof document !== 'undefined' ? document : null);
@@ -155,7 +170,7 @@
         if (look) for (const [k, v] of Object.entries(vars(look, dark))) html.style.setProperty(k, v);
     }
 
-    const Themes = { PRESETS, PRESET_IDS, FONTS, TOKEN, resolve, vars, css, apply, accessibleAccent, contrast, luminance, mix };
+    const Themes = { PRESETS, PRESET_IDS, FONTS, TOKEN, resolve, vars, css, apply, accessibleAccent, textSafe, contrast, luminance, mix };
     if (typeof module !== 'undefined' && module.exports) module.exports = Themes;
     else root.Themes = Themes;
 })(typeof window !== 'undefined' ? window : globalThis);
