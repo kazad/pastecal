@@ -149,6 +149,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="/tokens.css?v=1792797113">
+    <link rel="stylesheet" href="/components.css?v=1792797113">
     <link rel="stylesheet" href="/style.css?v=1792797113">
     <!-- Tailwind, prebuilt by scripts/build-css.sh (was a 124 KB in-browser compiler). After style.css, as the compiler's output was. -->
     <link rel="stylesheet" href="/tailwind.css?v=1792797113">
@@ -1549,17 +1550,17 @@
                 </div>
 
                 <div class="mb-6">
-                    <div class="pc-input-group">
-                        <span class="pc-input-prefix">pastecal.com/</span>
+                    <div class="pc-field-group">
+                        <span class="pc-field-prefix">pastecal.com/</span>
                         <input ref="claimInput" type="text" v-model="calendar.id" aria-label="Claim custom URL"
-                            class="pc-input" placeholder="my-calendar"
+                            class="pc-field" placeholder="my-calendar"
                             @keyup.enter="confirmClaim">
                     </div>
                     <p class="text-xs text-color-1 mt-2 text-center">
                         For a private calendar, keep the random name: it can't be guessed.
                     </p>
                 </div>
-                <button @click="confirmClaim" class="pc-btn pc-btn-primary w-full shadow-md">
+                <button @click="confirmClaim" class="pc-btn pc-btn--primary w-full">
                     <span>Get my link</span>
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">

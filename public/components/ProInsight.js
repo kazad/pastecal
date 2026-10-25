@@ -423,8 +423,8 @@ const ProHistory = {
                                 <span class="pc-insight-muted">{{ eventCount(v) }}<template v-if="v.savedAt"> · {{ timeOf(v) }}</template></span>
                             </div>
                             <div class="pc-ver-actions">
-                                <button type="button" class="pc-btn pc-btn-sm pc-btn-secondary" @click="openPreview(v)" :disabled="busy">Preview</button>
-                                <button type="button" class="pc-btn pc-btn-sm pc-btn-secondary" @click="askRestore(v)" :disabled="busy">Restore</button>
+                                <button type="button" class="pc-btn pc-btn--sm" @click="openPreview(v)" :disabled="busy">Preview</button>
+                                <button type="button" class="pc-btn pc-btn--sm" @click="askRestore(v)" :disabled="busy">Restore</button>
                             </div>
                             <div v-if="confirming && confirming.date === v.date" class="pc-confirm" role="alertdialog" :aria-label="'Restore the version from ' + label(v)">
                                 <p class="pc-confirm-title">Restore the version from {{ label(v) }}?</p>
