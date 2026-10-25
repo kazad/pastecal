@@ -7,8 +7,8 @@ const QuickAddButton = {
                 <button slot="trigger" @click="$emit('open')"
                     data-testid="desktop-add-event-button"
                     class="text-color-1 hover:text-blue-500 p-1.5 rounded-full transition-colors">
-                    <span class="pc-add-event"><span aria-hidden="true" class="pc-add-event-plus">+</span>Add event<kbd
-                        aria-hidden="true" class="pc-add-event-kbd" data-testid="add-event-shortcut">{{ shortcut }}</kbd></span>
+                    <span class="pc-add-event"><span aria-hidden="true" class="pc-add-event-plus">+</span><span class="pc-add-event-label">Add event</span><kbd
+                        aria-hidden="true" class="pc-kbd pc-add-event-kbd" data-testid="add-event-shortcut">{{ shortcut }}</kbd></span>
                 </button>
         </span>
     `,

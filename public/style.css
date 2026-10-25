@@ -384,30 +384,242 @@ td.e-header-cells.e-disable-dates:hover { background-color: var(--pc-hover) !imp
 .pc-slug-taken-close { padding: 0 4px; font-size: var(--pc-fs-xl); line-height: 1; color: var(--pc-text-muted) }
 @media (max-width: 767px) { .pc-slug-taken { top: 122px } }   /* below the claim row: they need to see the name they typed */
 
-/* ---- Homepage tour: below the calendar, homepage only (index.html .pc-tour) ---- */
+/* =========================================================================================
+   Homepage: the guide beside the calendar (1100px+) or the one line above it, then the tour
+   below (index.html .pc-home, .pc-tour). Homepage only.
+   ========================================================================================= */
+
+/* ---- Split: calendar 2/3, guide 1/3, wide screens only ----------------------------------- */
+.pc-home-line { display: none }
+.pc-home-aside { display: none }
+@media (max-width: 1099px) {
+  .pc-home-line { display: block; margin: 0 0 8px; padding: 0 4px; font-size: var(--pc-fs-md); line-height: 1.4; color: var(--pc-text-muted) }
+  .pc-home-line strong { color: var(--pc-text) }
+  .pc-home-line a { color: var(--pc-link); white-space: nowrap }
+}
+@media (min-width: 1100px) {
+  .pc-home-split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 28vw, 420px); gap: 16px; align-items: stretch }
+  .pc-home-aside { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-soft) }
+  .pc-home-split ~ .pc-tour .pc-intro-full { display: none }   /* the guide carries the headline */
+  .pc-home-split:has(.pc-home-aside) .pc-draft-links a { display: none }   /* the guide links to the tour */
+  .pc-show-guide { display: inline-flex }
+}
+.pc-home-split div#Schedule { min-height: 0 }   /* the month grid is 5-6 fixed rows; 80vh left a dead block */
+.pc-home-split #cal2_wrap { height: auto !important }   /* its inline height:100% pushed the footer line off screen */
+.pc-home-split .e-quick-popup-wrapper { z-index: 20 }   /* the popup may overlap the side column */
+.pc-home-split:has(.pc-home-aside) .pc-grid-tip { display: none }   /* the guide already says "Click a day" */
+
+/* ---- The guide ------------------------------------------------------------------------------ */
+.pc-home-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; border-bottom: 1px solid var(--pc-line); background: var(--pc-surface);
+  font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-semibold); letter-spacing: var(--pc-tracking-caps); text-transform: uppercase; color: var(--pc-text-muted) }
+/* A new visitor's guide has no title in its bar: the hide button floats in the corner instead. */
+.pc-home-bar--bare { position: absolute; top: 6px; right: 6px; padding: 0; border: 0; background: none }
+.pc-home-aside:has(.pc-home-bar--bare) { position: relative }
+.pc-home-aside:has(.pc-home-bar--bare) .pc-home-body { padding-top: 26px }
+.pc-home-aside:has(.pc-home-bar--bare) h1 { padding-right: 28px }
+.pc-home-body { flex: 1; display: flex; flex-direction: column; overflow: auto; padding: 20px 22px 24px }
+.pc-home-aside h1 { margin: 0 0 14px; font-size: var(--pc-fs-4xl); line-height: 1.06; font-weight: 900; letter-spacing: -.02em; color: var(--pc-text); text-wrap: balance }
+/* The highlighter: one phrase only, a marker stroke rather than a box -- tilted, uneven ends, ink
+   lighter where it thins. Yellow in both themes, dark text on it. */
+.pc-hl { position: relative; z-index: 0; background: none; color: inherit; white-space: nowrap }
+.pc-hl::before { content: ""; position: absolute; z-index: -1; left: -.12em; right: -.16em; top: .5em; bottom: .02em;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--pc-highlight) 55%, transparent), color-mix(in srgb, var(--pc-highlight) 90%, transparent) 12%, color-mix(in srgb, var(--pc-highlight) 85%, transparent) 70%, color-mix(in srgb, var(--pc-highlight) 50%, transparent));
+  border-radius: .5em .25em .6em .3em / .4em .6em .35em .55em; transform: rotate(-1.6deg) skewX(-6deg) }
+:root[data-theme="dark"] .pc-hl::before { background: linear-gradient(100deg, color-mix(in srgb, var(--pc-highlight) 30%, transparent), color-mix(in srgb, var(--pc-highlight) 50%, transparent) 12%, color-mix(in srgb, var(--pc-highlight) 45%, transparent) 70%, color-mix(in srgb, var(--pc-highlight) 28%, transparent)) }
+.pc-home-steps { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px }
+.pc-home-steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: center; font-size: var(--pc-fs-lg); color: var(--pc-text) }
+.pc-home-steps b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pc-soft); color: var(--pc-link); font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-bold) }
+.pc-home-aside .pc-home-steps b { background: var(--pc-bg); border: 0 }
+.pc-home-chips { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 18px; color: var(--pc-text-muted); font-size: var(--pc-fs-md); font-weight: var(--pc-fw-semibold) }
+.pc-home-chips span::before { content: "✓ "; color: var(--pc-success) }
+.pc-home-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 }
+.pc-home-aside .pc-home-links { margin-bottom: 18px }
+.pc-home-more { font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-semibold); color: var(--pc-link) }
+.pc-home-hide { display: grid; place-items: center; width: var(--pc-h-sm); height: var(--pc-h-sm); border: 0; border-radius: var(--pc-radius-control); background: none; color: var(--pc-text-muted); cursor: pointer }
+.pc-home-hide:hover, .pc-home-hide:focus-visible { color: var(--pc-text); background: var(--pc-soft) }
+/* Recent calendars are cards, not links: no underline, a border in blue on hover. */
+.pc-home-recents { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px }
+.pc-home-recents a { display: grid; gap: 1px; padding: 9px 12px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-surface) }
+.pc-home-recents a, .pc-home-recents a:hover, .pc-home-recents a * { text-decoration: none }
+.pc-home-recents a:hover, .pc-home-recents a:focus-visible { border-color: var(--pc-link) }
+.pc-recent-title { font-size: var(--pc-fs-md); font-weight: var(--pc-fw-semibold); color: var(--pc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pc-recent-meta { font-size: var(--pc-fs-sm); color: var(--pc-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pc-recent-more { margin: 0 0 16px; font-size: var(--pc-fs-sm); color: var(--pc-text-muted) }
+.pc-home-new { margin: 18px 0 12px; font-size: var(--pc-fs-lg); line-height: 1.5; color: var(--pc-text-muted) }
+.pc-home-new strong { color: var(--pc-text) }
+/* Proof under the links: real numbers and who makes it. */
+.pc-home-proof { display: flex; flex-direction: column; gap: 4px; margin: 28px 0 0; padding-top: 18px; border-top: 1px solid var(--pc-line); font-size: var(--pc-fs-sm); color: var(--pc-text-muted) }
+.pc-home-proof strong { color: var(--pc-text) }
+.pc-home-proof a { color: inherit; text-decoration: underline; text-underline-offset: 2px }
+.pc-demo-code { color: inherit; text-decoration: underline; text-decoration-color: var(--pc-line); text-underline-offset: 3px }
+.pc-demo-code:hover { text-decoration-color: currentColor }
+
+/* ---- Around the calendar: the grid tip, the draft line, the Share pulse, the quiet Pro line --- */
+.pc-grid-tip { position: absolute; z-index: 5; left: 50%; top: 96px; transform: translateX(-50%); pointer-events: none; padding: 5px 12px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-pill);
+  background: color-mix(in srgb, var(--pc-bg) 88%, transparent); color: var(--pc-text-muted); font-size: var(--pc-fs-sm); font-weight: var(--pc-fw-medium); white-space: nowrap; animation: pc-tip-in .4s ease-out .8s both }
+@keyframes pc-tip-in { from { opacity: 0; transform: translate(-50%, 6px) } to { opacity: 1; transform: translate(-50%, 0) } }
+.pc-draft-note { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 8px 4px 0; font-size: var(--pc-fs-sm); color: var(--pc-text-muted) }
+.pc-draft-note > span { color: var(--pc-text-muted) }
+.pc-draft-note > span:first-child { display: none }   /* the Draft tag in the address bar says it */
+.pc-draft-note b { color: var(--pc-text) }
+.pc-draft-note a { margin-left: auto; color: var(--pc-link) }
+.pc-draft-links { display: inline-flex; gap: 14px; margin-left: auto }
+.pc-show-guide { display: none; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--pc-link); font: inherit; cursor: pointer }
+.pc-show-guide svg { width: 15px; height: 15px }
+.pc-share-pulse { animation: pc-share-pulse 1.5s ease-out 2 }
+@keyframes pc-share-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pc-primary) 60%, transparent) } 100% { box-shadow: 0 0 0 12px transparent } }
+@media (prefers-reduced-motion: reduce) { .pc-grid-tip, .pc-share-pulse { animation: none } }
+@media (max-width: 640px) { .pc-grid-tip { top: 150px } .pc-draft-note a { margin-left: 0 } }
+/* The quiet Pro line above the calendar (index.html pro-upsell). */
+.pc-upsell { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 8px; padding: 6px 4px 6px 12px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-control);
+  background: var(--pc-surface); font: var(--pc-fs-md)/1.4 var(--pc-font); color: var(--pc-text-muted) }
+.pc-upsell-go { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--pc-fw-semibold); color: var(--pc-link); cursor: pointer; white-space: nowrap }
+.pc-upsell-go:hover { color: var(--pc-link-hover); text-decoration: underline }
+.pc-upsell-x { margin-left: auto; width: var(--pc-h-xs); height: var(--pc-h-xs); border: 0; border-radius: var(--pc-radius-sm); background: none; font-size: var(--pc-fs-xl); line-height: 1; color: var(--pc-text-muted); cursor: pointer }
+.pc-upsell-x:hover { background: var(--pc-hover); color: var(--pc-text) }
+.pc-upsell-go:focus-visible, .pc-upsell-x:focus-visible { outline: var(--pc-focus-outline); outline-offset: 2px }
+
+/* ---- The tour ------------------------------------------------------------------------------ */
 .pc-tour { margin-top: 28px; border-top: 1px solid var(--pc-line); background: var(--pc-soft) }
 .pc-tour-inner { max-width: 1040px; margin: 0 auto; padding: 48px 16px 56px }
 .pc-tour h2 { margin: 0; font-size: clamp(26px, 3.6vw, 38px); line-height: 1.15; font-weight: 800; color: var(--pc-text); text-wrap: balance }
-.pc-tour-lead { margin: 10px 0 0; max-width: 58ch; font-size: 18px; color: var(--pc-text-muted) }
-.pc-tour h3 { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: var(--pc-text) }
+.pc-tour h3 { margin: 0 0 4px; font-size: var(--pc-fs-xl); font-weight: var(--pc-fw-bold); color: var(--pc-text) }
 .pc-tour p { color: var(--pc-text-muted) }
-.pc-tour-steps { list-style: none; padding: 0; margin: 32px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; counter-reset: pc-step }
+.pc-tour .pc-tour-kicker { margin: 0 0 6px; font-size: var(--pc-fs-xl); font-weight: var(--pc-fw-bold); color: var(--pc-link) }
+.pc-tour-intro h2 { font-size: clamp(32px, 4.6vw, 52px); letter-spacing: -.02em; line-height: 1.05 }
+.pc-tour-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0 }
+.pc-tour-facts span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-pill); background: var(--pc-surface);
+  color: var(--pc-text); font-size: var(--pc-fs-md); font-weight: var(--pc-fw-semibold) }
+.pc-tour-facts span::before { content: "✓"; color: var(--pc-success); font-weight: 800 }
+.pc-tour-steps { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; counter-reset: pc-step }
 .pc-tour-steps li { counter-increment: pc-step }
 .pc-tour-steps h3::before { content: counter(pc-step) ". "; color: var(--pc-link) }
 .pc-tour-steps p { margin: 0 }
-/* Tour illustrations: miniature, product-accurate scenes (month grid, Save & share, two phones).
-   The resting styles are the finished scene; the animations only replay how it got there, so
-   prefers-reduced-motion simply turns them off. One 9s loop shared by all three cards. */
+/* After the three steps: start here, or look at a real one. */
+.pc-tour .pc-tour-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 28px }
+.pc-tour-cta a { font-weight: var(--pc-fw-semibold); color: var(--pc-link) }
+.pc-tour-cta .pc-tour-start { padding: 10px 18px; border-radius: var(--pc-radius-pill); background: var(--pc-primary); color: var(--pc-on-primary); text-decoration: none }
+.pc-tour-cta .pc-tour-start:hover { background: var(--pc-primary-hover); text-decoration: none }
+.pc-tour .pc-tour-label { margin-top: 40px; margin-bottom: 12px; font-size: var(--pc-fs-sm); text-transform: uppercase; letter-spacing: .08em; color: var(--pc-link) }
+.pc-tour .pc-tour-proof { margin: 18px 0 0; font-size: var(--pc-fs-lg); color: var(--pc-text-muted) }
+.pc-tour-proof strong { color: var(--pc-text); font-size: var(--pc-fs-xl) }
+
+/* Before / with pastecal: two panels, one step per row, each ending in the link people get. */
+.pc-vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch }
+.pc-vs > section { display: flex; flex-direction: column; min-width: 0; padding: 18px 20px 20px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-surface) }
+.pc-vs h4 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; font-size: var(--pc-fs-xl); font-weight: 800; color: var(--pc-text) }
+.pc-vs h4 small { padding: 3px 10px; border-radius: var(--pc-radius-pill); background: var(--pc-soft); color: var(--pc-text-muted); font-size: var(--pc-fs-sm); font-weight: var(--pc-fw-bold) }
+.pc-vs-steps { position: relative; list-style: none; margin: 0; padding: 0 }
+.pc-vs-steps::before { content: ""; position: absolute; left: 15px; top: 18px; bottom: 18px; border-left: 2px dashed var(--pc-line) }
+.pc-vs-steps li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-semibold); color: var(--pc-text-2) }
+.pc-vs-ico { flex: none; width: 32px; height: 32px; padding: 7px; box-sizing: border-box; border: 1px solid var(--pc-line); border-radius: 50%; background: var(--pc-bg);
+  fill: none; stroke: var(--pc-text-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.pc-tour .pc-vs-link { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 4px 44px; font-size: var(--pc-fs-sm); font-weight: var(--pc-fw-semibold) }
+.pc-vs-link code { display: block; padding: 8px 10px; border-radius: var(--pc-radius-control); overflow-wrap: anywhere; word-break: break-all }
+.pc-vs-link--bad code { border: 1px dashed var(--pc-field); background: var(--pc-soft); color: var(--pc-text-muted); font-size: var(--pc-fs-sm); line-height: 1.45 }
+.pc-vs-link--bad span { color: var(--pc-text-muted) }
+.pc-vs-link--bad span::before { content: "✕ "; color: var(--pc-danger) }
+/* The pastecal side: the blue panel, and the link people will actually remember. */
+.pc-vs > .pc-vs-new { border: 2px solid var(--pc-link); background: color-mix(in srgb, var(--pc-link) 6%, var(--pc-surface)) }
+.pc-vs-new h4 small { background: var(--pc-primary-soft); color: var(--pc-link) }
+.pc-vs-new .pc-vs-steps li { color: var(--pc-text) }
+.pc-vs-new .pc-vs-steps::before { border-left-color: color-mix(in srgb, var(--pc-link) 40%, transparent) }
+.pc-vs-new .pc-vs-ico { border-color: var(--pc-primary); background: var(--pc-primary); stroke: var(--pc-on-primary) }
+.pc-vs-link--good code { padding: 12px 14px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-bg); box-shadow: var(--pc-shadow-md);
+  font-family: var(--pc-font); font-size: clamp(18px, 2.4vw, 26px); font-weight: var(--pc-fw-bold); letter-spacing: -.01em; color: var(--pc-text-muted); word-break: normal; white-space: nowrap; overflow-wrap: normal }
+.pc-vs-link--good code b { color: var(--pc-link); font-weight: 800 }
+.pc-vs-link--good span { color: var(--pc-text-2) }
+.pc-vs-link--good span::before { content: "✓ "; color: var(--pc-success) }
+/* The payoff under the pastecal steps: the whole group, in. */
+.pc-tour .pc-vs-done { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: auto 0 0; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--pc-link) 25%, transparent) }
+.pc-vs-done b { font-size: var(--pc-fs-3xl); font-weight: 900; letter-spacing: -.02em; color: var(--pc-text) }
+.pc-vs-crowd { display: flex }
+.pc-vs-crowd i { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -8px; border: 2px solid var(--pc-bg); border-radius: 50%; color: var(--pc-on-event); font: var(--pc-fw-bold) var(--pc-fs-sm)/1 var(--pc-font); font-style: normal }
+.pc-vs-crowd i:first-child { margin-left: 0 }
+.pc-vs-crowd i:nth-child(1) { background: var(--pc-event-1) } .pc-vs-crowd i:nth-child(2) { background: var(--pc-event-2) }
+.pc-vs-crowd i:nth-child(3) { background: var(--pc-event-11) } .pc-vs-crowd i:nth-child(4) { background: var(--pc-event-14) }
+.pc-vs-crowd i:nth-child(5) { background: var(--pc-soft); color: var(--pc-text-2); font-size: var(--pc-fs-xs) }
+
+/* How to share it: three equal cards, art on top, text below. */
+.pc-tour-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
+.pc-tour-links > div { display: flex; flex-direction: column; padding: 14px 16px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-surface) }
+.pc-tour-links h4 { margin: 0; font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-bold); color: var(--pc-text) }
+.pc-tour-links h4 span { margin-left: 6px; font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-semibold); color: var(--pc-text-muted) }
+.pc-tour-links code { display: inline-block; margin: 6px 0; padding: 2px 7px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-sm); background: var(--pc-soft); color: var(--pc-text); font-size: var(--pc-fs-sm); overflow-wrap: anywhere }
+.pc-tour-links p { margin: 0; font-size: var(--pc-fs-lg) }
+/* What people use it for: a title and a few words each. */
+.pc-tour-uses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-line) }
+.pc-tour-uses > div { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 10px; align-items: start; align-content: start; padding: 14px 16px; background: var(--pc-surface) }
+.pc-tour-uses > div > p { grid-column: 2 }
+.pc-tour-uses h4 { margin: 0 0 2px; font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-semibold); color: var(--pc-text) }
+.pc-tour-uses p { margin: 0; font-size: var(--pc-fs-md); line-height: 1.45; color: var(--pc-text-muted) }
+.pc-tour-uses .pc-ico { display: block; width: 20px; height: 20px; margin-top: 1px; color: var(--pc-link) }
+/* Pricing: the four plans from /pricing, small. Pro Single is on sale, so it carries the blue. */
+.pc-tour .pc-tour-plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch }
+.pc-tour-plans > div { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 18px 16px 16px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-surface) }
+.pc-tour-plans > .pc-tour-plan-pro { border: 2px solid var(--pc-link); background: color-mix(in srgb, var(--pc-link) 6%, var(--pc-surface)) }
+.pc-tour-plans h4 { margin: 0; font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-bold); color: var(--pc-text) }
+.pc-tour-plans h4 span { margin-left: 6px; font-size: var(--pc-fs-sm); font-weight: var(--pc-fw-semibold); color: var(--pc-text-muted) }
+.pc-tour-plans p { margin: 0; font-size: var(--pc-fs-md); line-height: 1.45 }
+.pc-tour-plans p:not(.pc-plan-price) { color: var(--pc-text-2) }
+.pc-tour-plans .pc-plan-price { margin: 6px 0; color: var(--pc-text-muted); font-size: var(--pc-fs-md) }
+.pc-plan-price b { font-size: var(--pc-fs-3xl); font-weight: 800; letter-spacing: -.02em; color: var(--pc-text); font-variant-numeric: tabular-nums }
+.pc-plan-price small { display: block; font-size: var(--pc-fs-sm) }
+.pc-tour-plans a { display: inline-block; margin-top: 10px; font-weight: var(--pc-fw-semibold); color: var(--pc-link) }
+.pc-tour-plans code { padding: 1px 5px; border-radius: var(--pc-radius-sm); background: var(--pc-soft); color: var(--pc-text); font-size: var(--pc-fs-sm); white-space: nowrap }
+.pc-plan-tag { position: absolute; top: -10px; left: 14px; padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--pc-warning) 25%, transparent); border-radius: var(--pc-radius-pill);
+  background: var(--pc-warning-soft); color: var(--pc-warning); font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-bold) }
+.pc-plan-tag--on { border-color: var(--pc-primary); background: var(--pc-primary); color: var(--pc-on-primary) }
+.pc-tour .pc-tour-plans-more { margin: 14px 0 0 }
+.pc-tour-plans-more a { font-weight: var(--pc-fw-semibold); color: var(--pc-link) }
+/* Quotes: two cards, each said once on this page. */
+.pc-tour-quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px }
+.pc-tour-quotes blockquote { position: relative; margin: 0; padding: 18px 20px 18px 52px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-surface);
+  font-size: var(--pc-fs-lg); line-height: 1.5; color: var(--pc-text) }
+.pc-tour-quotes blockquote::before { content: "\201C"; position: absolute; left: 16px; top: 6px; font: 900 var(--pc-fs-5xl)/1 Georgia, serif; color: var(--pc-link) }
+.pc-tour-quotes cite { display: block; margin-top: 8px; font-style: normal; font-size: var(--pc-fs-sm); color: var(--pc-text-muted) }
+/* Questions, and the way back up. */
+.pc-tour-faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px }
+.pc-tour-faq details { border-bottom: 1px solid var(--pc-line); padding-block: 12px }
+.pc-tour-faq summary { cursor: pointer; font-weight: var(--pc-fw-semibold); color: var(--pc-text) }
+.pc-tour-faq p { margin: 8px 0 0 }
+.pc-tour-faq .pc-tour-snippet { display: block; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-control); background: var(--pc-soft); color: var(--pc-text); font-size: var(--pc-fs-sm); overflow-wrap: anywhere }
+.pc-tour-end { margin: 36px 0 0; font-size: var(--pc-fs-lg) }
+.pc-tour-end a { font-weight: var(--pc-fw-semibold); color: var(--pc-link) }
+.pc-tour-footer { display: flex; gap: 18px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--pc-line); font-size: var(--pc-fs-md) }
+.pc-tour-footer a { color: var(--pc-text-muted) }
+.pc-tour-footer a:hover { color: var(--pc-link) }
+@media (max-width: 980px) { .pc-tour .pc-tour-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 20px } }
+@media (max-width: 760px) {
+  .pc-tour-steps, .pc-tour-links, .pc-tour-faq, .pc-vs { grid-template-columns: minmax(0, 1fr) }
+  .pc-tour-uses { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .pc-tour-inner { padding: 36px 16px 44px }
+  .pc-vs-steps li { min-height: 40px; font-size: var(--pc-fs-lg) }
+}
+@media (max-width: 640px) { .pc-tour-quotes { grid-template-columns: 1fr } }
+@media (max-width: 520px) { .pc-tour .pc-tour-plans { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 480px) {
+  .pc-tour-uses > div { grid-template-columns: minmax(0, 1fr); padding: 12px }
+  .pc-tour-uses > div > p { grid-column: 1 }
+  .pc-tour-uses .pc-ico { margin-bottom: 6px }
+  .pc-vs > section { padding: 16px }
+  .pc-tour-facts { gap: 6px } .pc-tour-facts span { gap: 4px; padding: 5px 10px; font-size: var(--pc-fs-sm) }
+}
+
+/* ---- Tour illustrations: miniature, product-accurate scenes. The resting styles are the finished
+   scene; the animations only replay how it got there, so prefers-reduced-motion turns them off.
+   One 9s loop shared by all three. Miniature type is exempt from the scale (design-system.test.js). */
+/* @illustrations */
 .pc-tour-art { --art-dur: 9s; --art-shadow: 0 1px 2px rgba(0,0,0,.06), 0 10px 26px -8px rgba(30,40,80,.18);
-  position: relative; height: 184px; margin-bottom: 14px; border: 1px solid var(--pc-line); border-radius: 14px;
+  position: relative; height: 184px; margin-bottom: 14px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card);
   background: radial-gradient(110% 80% at 50% 0%, color-mix(in srgb, var(--pc-link) 10%, transparent), transparent 70%), var(--pc-surface);
   display: flex; align-items: center; justify-content: center; gap: 10px; overflow: hidden; contain: layout paint;
   font-family: var(--pc-font); color: var(--pc-text); line-height: 1.2; user-select: none }
 [data-theme="dark"] .pc-tour-art { --art-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 14px 30px -10px rgba(0,0,0,.7) }
 .pc-tour-art :is(s, i, em, b) { font-style: normal; text-decoration: none }
-.pc-tour-art .c1 { background: var(--pc-event-1); color: #fff }
-.pc-tour-art .c2 { background: var(--pc-event-2); color: #fff }
-
+.pc-tour-art .c1 { background: var(--pc-event-1); color: var(--pc-on-event) }
+.pc-tour-art .c2 { background: var(--pc-event-2); color: var(--pc-on-event) }
+.pc-tour-art .c3, .pc-ss-c3 { background: var(--pc-event-11); color: var(--pc-on-event) }
 /* 1. Add events: a month window, a pointer, a quick-add popover, a new chip */
 .pc-art-win { position: relative; width: 292px; padding: 0 6px 6px; border: 1px solid var(--pc-line); border-radius: 10px; background: var(--pc-bg); box-shadow: var(--art-shadow) }
 .pc-art-bar { display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 2px; font-size: 11.5px }
@@ -419,7 +631,7 @@ td.e-header-cells.e-disable-dates:hover { background-color: var(--pc-hover) !imp
 .pc-art-grid i { position: relative; padding: 3px 2px 0; font-size: 9px; font-weight: 600; color: var(--pc-text-2) }
 .pc-art-grid i:nth-child(7n+1), .pc-art-grid i:nth-child(7n) { background: var(--pc-weekend) }
 .pc-art-grid em { display: block; margin-top: 3px; padding: 2px 2px; border-radius: 3px; font-size: 8px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: clip }
-.pc-art-today { color: var(--pc-link) !important }
+.pc-art-grid .pc-art-today { color: var(--pc-link) }
 .pc-art-target { animation: pc-art-cell var(--art-dur) var(--pc-ease) infinite }
 .pc-art-new { animation: pc-art-pop-in var(--art-dur) var(--pc-ease) infinite; transform-origin: left center }
 .pc-art-pop { position: absolute; left: 128px; top: 104px; display: flex; align-items: center; height: 26px; padding: 0 9px; border: 1px solid color-mix(in srgb, var(--pc-link) 55%, var(--pc-line)); border-radius: 8px;
@@ -434,17 +646,16 @@ td.e-header-cells.e-disable-dates:hover { background-color: var(--pc-hover) !imp
 @keyframes pc-art-type { 0%, 21% { clip-path: inset(0 100% 0 0) } 46%, 100% { clip-path: inset(0 0 0 0) } }
 @keyframes pc-art-pop-in { 0%, 58% { opacity: 0; transform: scale(.6) } 63% { opacity: 1; transform: scale(1.08); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc-event-1) 35%, transparent) } 68% { transform: scale(1) } 80%, 93% { opacity: 1; box-shadow: 0 0 0 0 transparent } 100% { opacity: 0 } }
 @keyframes pc-art-blink { 50% { opacity: 0 } }
-
 /* 2. Send the link: the real header pill + Save & share, then the link landing in a group chat */
 .pc-art-send { flex-direction: column; gap: 10px; padding: 0 14px }
 .pc-art-head { position: relative; display: flex; align-items: center; gap: 6px; width: 284px; padding: 5px 5px 5px 10px; border: 1px solid var(--pc-line); border-radius: 999px; background: var(--pc-bg); box-shadow: var(--art-shadow) }
 .pc-art-url { flex: 1; min-width: 0; font-size: 11.5px; color: var(--pc-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .pc-art-url b { color: var(--pc-text); font-weight: 700 }
-.pc-art-btn { flex: none; padding: 5px 10px; border-radius: 999px; background: #2563eb; color: #fff; font-size: 10.5px; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.15); animation: pc-art-press var(--art-dur) var(--pc-ease) infinite }
+.pc-art-btn { flex: none; padding: 5px 10px; border-radius: 999px; background: var(--pc-primary); color: var(--pc-on-primary); font-size: 10.5px; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.15); animation: pc-art-press var(--art-dur) var(--pc-ease) infinite }
 .pc-art-copied { position: absolute; right: 4px; top: calc(100% + 5px); padding: 3px 8px; border-radius: 999px; background: var(--pc-snackbar); color: var(--pc-on-snackbar); font-size: 9.5px; font-weight: 600; opacity: 0; animation: pc-art-toast var(--art-dur) var(--pc-ease) infinite }
 .pc-art-chat { display: flex; flex-direction: column; gap: 5px; width: 284px; padding: 8px 10px 10px; border: 1px solid var(--pc-line); border-radius: 12px; background: var(--pc-bg); box-shadow: var(--art-shadow) }
 .pc-art-room { font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pc-text-muted) }
-.pc-art-out { align-self: flex-end; max-width: 200px; padding: 6px 8px 7px; border-radius: 12px 12px 3px 12px; background: #2563eb; color: #fff; font-size: 11px; font-weight: 600; animation: pc-art-bubble var(--art-dur) var(--pc-ease) infinite; transform-origin: right bottom }
+.pc-art-out { align-self: flex-end; max-width: 200px; padding: 6px 8px 7px; border-radius: 12px 12px 3px 12px; background: var(--pc-primary); color: var(--pc-on-primary); font-size: 11px; font-weight: 600; animation: pc-art-bubble var(--art-dur) var(--pc-ease) infinite; transform-origin: right bottom }
 .pc-art-card { display: flex; align-items: center; gap: 5px; margin-top: 5px; padding: 4px 7px; border-radius: 7px; background: rgba(255,255,255,.18); font-weight: 700; font-size: 10.5px; white-space: nowrap }
 .pc-art-card svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.2 }
 .pc-art-in { position: relative; align-self: flex-start; height: 22px; display: grid }
@@ -452,12 +663,11 @@ td.e-header-cells.e-disable-dates:hover { background-color: var(--pc-hover) !imp
 .pc-art-dots { gap: 3px; opacity: 0; animation: pc-art-dots var(--art-dur) linear infinite }
 .pc-art-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--pc-text-muted) }
 .pc-art-reply { animation: pc-art-reply var(--art-dur) var(--pc-ease) infinite; transform-origin: left bottom }
-@keyframes pc-art-press { 0%, 8% { transform: none; box-shadow: 0 1px 2px rgba(0,0,0,.15) } 10% { transform: scale(.92) } 13% { transform: none; box-shadow: 0 0 0 4px rgba(37,99,235,.3) } 22%, 100% { box-shadow: 0 1px 2px rgba(0,0,0,.15) } }
+@keyframes pc-art-press { 0%, 8% { transform: none; box-shadow: 0 1px 2px rgba(0,0,0,.15) } 10% { transform: scale(.92) } 13% { transform: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc-primary) 30%, transparent) } 22%, 100% { box-shadow: 0 1px 2px rgba(0,0,0,.15) } }
 @keyframes pc-art-toast { 0%, 11% { opacity: 0; transform: translateY(-3px) } 14%, 30% { opacity: 1; transform: none } 34%, 100% { opacity: 0 } }
 @keyframes pc-art-bubble { 0%, 30% { opacity: 0; transform: translateY(8px) scale(.94) } 36%, 93% { opacity: 1; transform: none } 100% { opacity: 0 } }
 @keyframes pc-art-dots { 0%, 44% { opacity: 0 } 46%, 56% { opacity: 1 } 58%, 100% { opacity: 0 } }
 @keyframes pc-art-reply { 0%, 57% { opacity: 0; transform: scale(.9) } 62%, 93% { opacity: 1; transform: none } 100% { opacity: 0 } }
-
 /* 3. Stay in sync: an edit on one phone shows up on the other */
 .pc-art-sync { gap: 4px; padding-bottom: 6px }
 .pc-art-phone { position: relative; display: flex; flex-direction: column; gap: 4px; width: 96px; height: 146px; padding: 18px 7px 7px; border: 1.5px solid var(--pc-field); border-radius: 16px; background: var(--pc-bg); box-shadow: var(--art-shadow) }
@@ -469,9 +679,6 @@ td.e-header-cells.e-disable-dates:hover { background-color: var(--pc-hover) !imp
 .pc-art-t > span { grid-area: 1 / 1 }
 .pc-art-t .o { opacity: 0 }
 .pc-art-day2 { margin-top: 4px }
-.pc-tour-art .c3 { background: var(--pc-event-11); color: #fff }
-.pc-art-line { height: 5px; width: 80%; border-radius: 3px; background: var(--pc-line) }
-.pc-art-line.s { width: 55% }
 .pc-art-who { position: absolute; left: 0; right: 0; bottom: -17px; text-align: center; font-size: 9.5px; font-weight: 600; color: var(--pc-text-muted) }
 .pc-art-tap { position: absolute; left: 42px; top: 70px; width: 18px; height: 18px; border-radius: 50%; background: color-mix(in srgb, var(--pc-text) 35%, transparent); opacity: 0; animation: pc-art-tap var(--art-dur) ease-out infinite }
 .pc-art-badge { position: absolute; right: 6px; top: 16px; padding: 2px 6px; border-radius: 999px; background: var(--pc-success); color: var(--pc-bg); font-size: 8.5px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.2); animation: pc-art-badge var(--art-dur) var(--pc-ease) infinite }
@@ -489,62 +696,45 @@ td.e-header-cells.e-disable-dates:hover { background-color: var(--pc-hover) !imp
 @keyframes pc-art-travel { 0%, 24% { offset-distance: 0%; opacity: 0 } 27% { opacity: 1 } 40% { offset-distance: 100%; opacity: 1 } 43%, 100% { offset-distance: 100%; opacity: 0 } }
 @keyframes pc-art-glow { 0%, 41% { box-shadow: 0 0 0 0 transparent } 44% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc-event-2) 45%, transparent) } 60%, 92% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc-event-2) 30%, transparent) } 100% { box-shadow: 0 0 0 0 transparent } }
 @keyframes pc-art-badge { 0%, 42% { opacity: 0; transform: translateY(3px) } 46%, 92% { opacity: 1; transform: none } 100% { opacity: 0 } }
+/* "How to share it": three still scenes in the same style (no motion: the tour above moves). */
+.pc-share-scene { height: 150px; gap: 0 }
+.pc-ss-win { width: 296px; border: 1px solid var(--pc-line); border-radius: 10px; background: var(--pc-bg); box-shadow: var(--art-shadow); overflow: hidden }
+.pc-ss-bar { padding: 6px 10px; font-size: 10.5px; color: var(--pc-text-muted); border-bottom: 1px solid var(--pc-line) }
+.pc-ss-bar b { color: var(--pc-text) }
+.pc-ss-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) }
+.pc-ss-row i { overflow: visible; height: 62px; padding: 4px 3px; border-right: 1px solid var(--pc-line); font-size: 9px; font-weight: 600; color: var(--pc-text-2); min-width: 0 }
+.pc-ss-row i:last-child { border-right: 0 }
+.pc-ss-row em, .pc-ss-phone em { display: block; margin-top: 4px; padding: 3px 5px; border-radius: 4px; font-size: 9px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: clip }
+.pc-ss-row .pc-ss-adding { position: relative; z-index: 1; width: max-content; overflow: visible; border: 1.5px dashed var(--pc-link); color: var(--pc-link); background: color-mix(in srgb, var(--pc-link) 12%, var(--pc-bg)) }
+.pc-ss-phone { width: 150px; padding: 10px 10px 12px; border: 1px solid var(--pc-line); border-radius: 18px; background: var(--pc-bg); box-shadow: var(--art-shadow); display: flex; flex-direction: column }
+.pc-ss-app { width: 200px; border-radius: 14px }
+.pc-ss-title { font-size: 10.5px; font-weight: 800; margin-bottom: 2px }
+.pc-ss-day { margin-top: 6px; font-size: 8.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--pc-text-muted) }
+.pc-ss-phone em small { font-size: 8px; font-weight: 600; opacity: .85; margin-left: 4px }
+.pc-ss-phone .pc-ss-mine { background: var(--pc-soft); color: var(--pc-text-2); border: 1px solid var(--pc-line) }
+.pc-ss-badge { position: absolute; right: 14px; bottom: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: var(--pc-primary); color: var(--pc-on-primary); font-size: 11px; font-weight: 700; box-shadow: 0 4px 12px -4px rgba(0,0,0,.35) }
+.pc-ss-badge svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
+.pc-ss-badge.pc-ss-ok { background: var(--pc-success) }
+@media (prefers-reduced-motion: reduce) { .pc-tour-art *, .pc-tour-art *::before { animation: none !important } }
+/* @end-illustrations */
 
-@media (prefers-reduced-motion: reduce) {
-  .pc-tour-art *, .pc-tour-art *::before { animation: none !important }
-}
-.pc-tour-label { margin-top: 40px !important; margin-bottom: 12px !important; font-size: 13px !important; text-transform: uppercase; letter-spacing: .08em; color: var(--pc-link) !important }
-.pc-tour-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
-.pc-tour-links > div { border: 1px solid var(--pc-line); border-radius: 12px; background: var(--pc-surface); padding: 14px 16px }
-.pc-tour-links h4 { margin: 0; font-size: 16px; font-weight: 700; color: var(--pc-text) }
-.pc-tour-links code { display: inline-block; margin: 6px 0; font-size: 12.5px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--pc-line); background: var(--pc-soft); color: var(--pc-text); overflow-wrap: anywhere }
-.pc-tour-links p { margin: 0; font-size: 15px }
-.pc-tour-uses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--pc-line); border: 1px solid var(--pc-line); border-radius: 12px; overflow: hidden }
-.pc-tour-uses > div { background: var(--pc-surface); padding: 14px 16px; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 10px; align-items: start; align-content: start }
-.pc-tour-uses > div > p { grid-column: 2 }
-.pc-tour-uses h4 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--pc-text) }
-.pc-tour-uses p { margin: 0; font-size: 14px; color: var(--pc-text-muted); line-height: 1.45 }
-@media (max-width: 760px) { .pc-tour-uses { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-@media (max-width: 480px) { .pc-tour-uses { grid-template-columns: 1fr } }
-.pc-tour-faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px }
-.pc-tour-faq details { border-bottom: 1px solid var(--pc-line); padding-block: 12px }
-.pc-tour-faq summary { cursor: pointer; font-weight: 600; color: var(--pc-text) }
-.pc-tour-faq p { margin: 8px 0 0 }
-.pc-tour-end { margin: 36px 0 0; font-size: 16px }
-.pc-tour-end a { font-weight: 600; color: var(--pc-link) }
-@media (max-width: 760px) {
-  .pc-tour-steps, .pc-tour-links, .pc-tour-faq { grid-template-columns: minmax(0, 1fr) }
-  .pc-tour-inner { padding: 36px 16px 44px }
-}
-/* After the three steps: start here, or look at a real one. */
-.pc-tour-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 28px !important }
-.pc-tour-cta a { font-weight: 600; color: var(--pc-link) }
-.pc-tour-cta .pc-tour-start { background: var(--pc-link); color: var(--pc-on-accent); padding: 10px 18px; border-radius: 999px; text-decoration: none }
-.pc-tour-cta .pc-tour-start:hover { filter: brightness(1.08) }
-/* Why pastecal: what other calendars make you do, and what this one doesn't. */
-.pc-tour-proof { margin: 18px 0 0 !important; font-size: 15px; color: var(--pc-text-muted) }
-.pc-tour-proof strong { color: var(--pc-text); font-size: 17px }
-.pc-tour-maker { margin: 18px 0 0; font-size: 14px }
-.pc-tour-maker a { color: var(--pc-link) }
-
-/* ---- View-only pages: badge beside the title; Add to my calendar + Make your own on the right ---- */
-.pc-view-badge { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: 8px; height: 22px; padding: 0 8px;
+/* =========================================================================================
+   View-only pages and the line under every calendar
+   ========================================================================================= */
+/* The badge beside the title; Add to my calendar + Make your own on the right. */
+.pc-view-badge { display: inline-flex; align-items: center; align-self: center; gap: 4px; flex: none; height: 22px; margin-left: 8px; padding: 0 8px;
   border: 1px solid var(--pc-line); border-radius: var(--pc-radius-pill); background: var(--pc-surface);
-  font-size: var(--pc-fs-caption); font-weight: var(--pc-fw-semibold); color: var(--pc-text-muted); white-space: nowrap; cursor: default; height: 22px !important; align-self: center; line-height: 1 }
+  font-size: var(--pc-fs-caption); font-weight: var(--pc-fw-semibold); line-height: 1; color: var(--pc-text-muted); white-space: nowrap; cursor: default }
 .pc-view-badge svg { width: 12px; height: 12px }
 .pc-viewer-actions { display: flex; align-items: center; gap: 12px; flex: none }
-.pc-make-own { font-size: 13px; font-weight: var(--pc-fw-medium); color: var(--pc-link); white-space: nowrap }
+.pc-make-own { font-size: var(--pc-fs-sm); font-weight: var(--pc-fw-medium); color: var(--pc-link); white-space: nowrap }
 .pc-make-own:hover { color: var(--pc-link-hover); text-decoration: underline }
 .pc-addcal { position: relative }
-.pc-addcal-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 12px; border: 1px solid var(--pc-field);
-  border-radius: var(--pc-radius-pill); background: var(--pc-bg); color: var(--pc-text); font: inherit; font-size: 13px;
-  font-weight: var(--pc-fw-semibold); white-space: nowrap; cursor: pointer; transition: border-color var(--pc-dur-fast), background var(--pc-dur-fast) }
-.pc-addcal-btn:hover, .pc-addcal-btn[aria-expanded="true"] { border-color: var(--pc-link); background: var(--pc-hover) }
-.pc-addcal-btn:focus-visible { outline: none; box-shadow: var(--pc-focus-ring) }
-.pc-addcal-btn svg { width: 16px; height: 16px; flex: none }
+.pc-addcal-btn { padding: 0 10px 0 12px; font-size: var(--pc-fs-sm) }
+.pc-addcal-btn:hover:not(:disabled), .pc-addcal-btn[aria-expanded="true"] { border-color: var(--pc-link); background: var(--pc-hover) }
 .pc-addcal-btn .pc-addcal-caret { width: 14px; height: 14px; color: var(--pc-text-muted) }
 .pc-addcal-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: var(--pc-z-menu); width: 240px; padding: 6px;
-  background: var(--pc-bg); border: 1px solid var(--pc-line); border-radius: var(--pc-radius-lg); box-shadow: var(--pc-shadow-md) }
+  border: 1px solid var(--pc-line); border-radius: var(--pc-radius-lg); background: var(--pc-bg); box-shadow: var(--pc-shadow-md) }
 .pc-addcal-hint { margin: 4px 8px 6px; font-size: var(--pc-fs-small); line-height: var(--pc-lh-tight); color: var(--pc-text-muted) }
 .pc-addcal-menu a { display: block; padding: 8px 10px; border-radius: var(--pc-radius-sm); font-size: var(--pc-fs-body); color: var(--pc-text) }
 .pc-addcal-menu a:hover, .pc-addcal-menu a:focus-visible { background: var(--pc-hover); color: var(--pc-link); outline: none }
@@ -556,334 +746,151 @@ td.e-header-cells.e-disable-dates:hover { background-color: var(--pc-hover) !imp
 .pc-viewer-row .pc-addcal-btn { padding: 0 8px 0 10px }
 @media (max-width: 380px) { .pc-viewer-row .pc-view-badge { display: none } .pc-viewer-row { justify-content: flex-end } }
 
-/* ---- The line under the calendar: view link pitch, Pro credit, embed corner, edit-link links ---- */
-.pc-view-footer { margin: 12px 4px 4px; font-size: 13px; line-height: 1.6; color: var(--pc-text-muted); text-align: center; text-wrap: balance }
+/* Under the calendar: a view link's pitch, Pro's credit, an embed's corner, an edit link's links.
+   The same type, spacing and hover as the site footer. */
+.pc-view-footer { margin: 12px 4px 4px; font-size: var(--pc-fs-sm); line-height: 1.6; color: var(--pc-text-muted); text-align: center; text-wrap: balance }
 .pc-view-footer img { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px }
 .pc-view-footer a { margin-left: 8px; color: var(--pc-link); font-weight: var(--pc-fw-medium); white-space: nowrap }
-.pc-view-footer a:hover { color: var(--pc-link-hover); text-decoration: underline }
-.pc-embed-credit { position: fixed; right: 6px; bottom: 4px; z-index: 5; padding: 1px 6px; border-radius: var(--pc-radius-xs);
-  background: color-mix(in srgb, var(--pc-bg) 85%, transparent); font-size: 11px; color: var(--pc-text-muted) }
-.pc-embed-credit:hover { color: var(--pc-link) }
-.pc-edit-footer { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 0; margin: 12px 4px 4px; font-size: 12px }
-.pc-edit-footer a { color: var(--pc-text-muted) }
-.pc-edit-footer a + a::before { content: "·"; margin: 0 8px; color: var(--pc-text-muted) }
-.pc-edit-footer a:hover { color: var(--pc-link) }
-
-/* ---- Homepage flow: grid tip, draft note, Share pulse ---- */
-.pc-grid-tip { position: absolute; z-index: 5; left: 50%; top: 96px; transform: translateX(-50%); pointer-events: none;
-  background: color-mix(in srgb, var(--pc-bg) 88%, transparent); color: var(--pc-text-muted); font-size: 13px; font-weight: 500; padding: 5px 12px; border-radius: 999px;
-  border: 1px solid var(--pc-line); white-space: nowrap; animation: pc-tip-in .4s ease-out .8s both }
-@keyframes pc-tip-in { from { opacity: 0; transform: translate(-50%, 6px) } to { opacity: 1; transform: translate(-50%, 0) } }
-.pc-draft-note { margin: 8px 4px 0; font-size: 13px; color: var(--pc-text-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center }
-.pc-draft-note > span { color: var(--pc-text-muted) }
-.pc-draft-note b { color: var(--pc-text) }
-.pc-draft-note a { margin-left: auto; color: var(--pc-link) }
-.pc-hosted-note { margin: 12px 4px 4px; font-size: 12px; color: var(--pc-text-muted); text-align: center }
+.pc-edit-footer { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 20px; margin: 12px 4px 4px; font: var(--pc-fw-medium) var(--pc-fs-sm)/1.4 var(--pc-font) }
+.pc-edit-footer a { color: var(--pc-text-muted); text-decoration: none }
+.pc-edit-footer a:hover, .pc-view-footer a:hover { color: var(--pc-text); text-decoration: none }
+.pc-hosted-note { margin: 12px 4px 4px; font-size: var(--pc-fs-xs); color: var(--pc-text-muted); text-align: center }
 .pc-hosted-note a { color: var(--pc-text-muted); text-decoration: underline }
 .pc-hosted-note a:hover { color: var(--pc-link) }
-.pc-share-pulse { animation: pc-share-pulse 1.5s ease-out 2 }
-@keyframes pc-share-pulse { 0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .6) } 100% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0) } }
-@media (prefers-reduced-motion: reduce) { .pc-grid-tip, .pc-share-pulse { animation: none } }
-@media (max-width: 640px) { .pc-grid-tip { top: 150px; font-size: 13px } .pc-draft-note a { margin-left: 0 } }
-.pc-tour-links h4 span { font-size: 12px; font-weight: 600; color: var(--pc-text-muted); margin-left: 6px }
-.pc-tour-footer { display: flex; gap: 18px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--pc-line); font-size: 14px }
-.pc-tour-footer a { color: var(--pc-text-muted) }
-.pc-tour-footer a:hover { color: var(--pc-link) }
-.pc-tour-uses-note { margin: 12px 0 0; font-size: 15px }
+.pc-embed-credit { position: fixed; right: 6px; bottom: 4px; z-index: 5; padding: 1px 6px; border-radius: var(--pc-radius-xs);
+  background: color-mix(in srgb, var(--pc-bg) 85%, transparent); font-size: var(--pc-fs-2xs); color: var(--pc-text-muted) }
+.pc-embed-credit:hover { color: var(--pc-link) }
 
-/* Tour illustrations: line art in the link color, soft fills from the theme tokens. */
-.pc-share-art { --stage: color-mix(in srgb, var(--pc-link) 8%, var(--pc-surface)); display: block; width: 100%; height: 120px; margin: 0 0 14px; padding: 10px 0; box-sizing: border-box; border-radius: 10px; background: var(--stage); fill: none; stroke-linecap: round; stroke-linejoin: round }
-.pc-share-art .c { fill: var(--pc-surface); stroke: var(--pc-line); stroke-width: 1.5 }
-.pc-share-art .h { fill: color-mix(in srgb, var(--pc-link) 16%, var(--pc-surface)) }
-.pc-share-art .k { fill: var(--pc-text-muted) }
-.pc-share-art .d { fill: var(--pc-line) }
-.pc-share-art .st { stroke: var(--pc-text-muted); stroke-width: 2 }
-.pc-share-art .e1 { fill: var(--pc-link) }
-.pc-share-art .e2 { fill: #f59e0b }
-.pc-share-art .e3 { fill: #10b981 }
-.pc-share-art .new { fill: color-mix(in srgb, var(--pc-link) 10%, transparent); stroke: var(--pc-link); stroke-width: 1.5; stroke-dasharray: 3 3 }
-.pc-share-art .b { fill: var(--pc-link); stroke: var(--stage); stroke-width: 4 }
-.pc-share-art .bi { stroke: #fff; stroke-width: 2.25; fill: none; overflow: visible }
-.pc-tour-uses .pc-ico { width: 20px; height: 20px; color: var(--pc-link); display: block; margin-top: 1px }
-.pc-tour-faq .pc-tour-snippet { display: block; margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--pc-line); background: var(--pc-soft); font-size: 12.5px; overflow-wrap: anywhere; color: var(--pc-text) }
-.pc-tour-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
-.pc-tour-plans > div { border: 1px solid var(--pc-line); border-radius: 12px; background: var(--pc-surface); padding: 16px 18px }
-.pc-tour-plans h4 { margin: 0 0 6px; font-size: 17px; font-weight: 700; color: var(--pc-text) }
-.pc-tour-plans h4 span { font-size: 13px; font-weight: 600; color: var(--pc-text-muted); margin-left: 6px }
-.pc-tour-plans a { display: inline-block; margin-top: 10px; font-weight: 600; color: var(--pc-link) }
-.pc-tour-plan-pro { border-color: var(--pc-link) !important }
-@media (max-width: 640px) { .pc-tour-plans { grid-template-columns: minmax(0, 1fr) } }
-
-/* Homepage split: calendar 2/3, pitch 1/3, only on wide screens. Narrower, a one-line pitch sits
-   above the calendar instead and the aside is hidden. */
-/* The quiet Pro line above the calendar (index.html pro-upsell). */
-.pc-upsell { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 8px; padding: 6px 4px 6px 12px; border: 1px solid var(--pc-line); border-radius: 8px; background: var(--pc-surface); font: 14px/1.4 var(--pc-font); color: var(--pc-text-muted) }
-.pc-upsell-go { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--pc-link); cursor: pointer; white-space: nowrap }
-.pc-upsell-go:hover { color: var(--pc-link-hover); text-decoration: underline }
-.pc-upsell-x { margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; font-size: 18px; line-height: 1; color: var(--pc-text-muted); cursor: pointer }
-.pc-upsell-x:hover { background: var(--pc-hover); color: var(--pc-text) }
-.pc-upsell-go:focus-visible, .pc-upsell-x:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
-.pc-pro { scroll-margin-top: 12px }   /* the upsell scrolls Share to the Pro panel */
-.pc-home-line { display: none }
-.pc-home-aside { display: none }
-@media (max-width: 1099px) {
-  .pc-home-line { display: block; margin: 0 0 8px; padding: 0 4px; font-size: 14px; line-height: 1.4; color: var(--pc-text-muted) }
-  .pc-home-line strong { color: var(--pc-text) }
-  .pc-home-line a { color: var(--pc-link); white-space: nowrap }
-}
-@media (min-width: 1100px) {
-  .pc-home-split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 28vw, 420px); gap: 16px; align-items: stretch }
-  .pc-home-aside { display: flex; flex-direction: column; border: 1px solid var(--pc-line); border-radius: 8px; background: var(--pc-soft); overflow: hidden }
-  /* The aside carries the headline on wide screens, so the section below starts at the steps. */
-  .pc-home-split ~ .pc-tour .pc-intro-full { display: none }
-  /* The guide already links to the tour; the draft line under the calendar keeps only its warning. */
-  .pc-home-split:has(.pc-home-aside) .pc-draft-links a { display: none }
-}
-.pc-home-aside h1 { margin: 0 0 14px; font-size: 36px; line-height: 1.06; font-weight: 900; letter-spacing: -.02em; color: var(--pc-text); text-wrap: balance }
-/* The highlighter: one phrase only. Yellow in both themes, dark text on it. */
-.pc-hl { position: relative; z-index: 0; background: none; color: inherit; white-space: nowrap }
-/* A marker stroke, not a box: tilted, uneven ends, ink a little lighter where it thins. */
-.pc-hl::before { content: ""; position: absolute; z-index: -1; left: -.12em; right: -.16em; top: .5em; bottom: .02em;
-  background: linear-gradient(100deg, rgba(255, 214, 10, .55), rgba(255, 214, 10, .9) 12%, rgba(255, 205, 0, .85) 70%, rgba(255, 214, 10, .5));
-  border-radius: .5em .25em .6em .3em / .4em .6em .35em .55em; transform: rotate(-1.6deg) skewX(-6deg) }
-:root[data-theme="dark"] .pc-hl::before { background: linear-gradient(100deg, rgba(255, 204, 0, .3), rgba(255, 204, 0, .5) 12%, rgba(255, 190, 0, .45) 70%, rgba(255, 204, 0, .28)) }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pc-hl::before { background: linear-gradient(100deg, rgba(255, 204, 0, .3), rgba(255, 204, 0, .5) 12%, rgba(255, 190, 0, .45) 70%, rgba(255, 204, 0, .28)) } }
-.pc-home-lead { margin: 0 0 20px; font-size: 17px; line-height: 1.5; color: var(--pc-text-muted) }
-.pc-home-steps { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px }
-.pc-home-steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: center; font-size: 16px; color: var(--pc-text) }
-.pc-home-steps b { width: 28px; height: 28px; border-radius: 50%; background: var(--pc-soft); color: var(--pc-link); display: grid; place-items: center; font-size: 12px; font-weight: 700 }
-.pc-home-nots { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 14px; color: var(--pc-text-muted) }
-.pc-home-nots li::before { content: "✓"; color: var(--pc-success); font-size: 12px; font-weight: 700; margin-right: 7px }
-.pc-home-draft { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--pc-line); border-radius: 10px; background: var(--pc-surface); font-size: 13.5px; line-height: 1.45; color: var(--pc-text-muted) }
-.pc-home-more { font-size: 15px; font-weight: 600; color: var(--pc-link) }
-.pc-home-hide { display: grid; place-items: center; width: 32px; height: 32px; color: var(--pc-text-muted); background: none; border: 0; border-radius: 8px; cursor: pointer }
-.pc-home-hide:hover, .pc-home-hide:focus-visible { color: var(--pc-text); background: var(--pc-soft) }
-.pc-draft-links { display: inline-flex; gap: 14px; margin-left: auto }
-.pc-show-guide { display: none; align-items: center; gap: 5px; background: none; border: 0; padding: 0; color: var(--pc-link); font: inherit; cursor: pointer }
-.pc-show-guide svg { width: 15px; height: 15px }
-@media (min-width: 1100px) { .pc-show-guide { display: inline-flex } }
-/* In the split, the event popup can open past the calendar's right edge (the library only keeps
-   it inside the window), so let it overlap the side column instead of being clipped. */
-.pc-home-split #Schedule.e-schedule { overflow: visible }
-/* The month grid is 5-6 fixed-height rows; 80vh left a dead block under it on tall screens */
-.pc-home-split div#Schedule { min-height: 0 }
-/* The wrapper's height:100% would take the whole stretched row and push the footer line below the window */
-.pc-home-split #cal2_wrap { height: auto !important }
-.pc-home-split .e-quick-popup-wrapper { z-index: 20 }
-.pc-home-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; border-bottom: 1px solid var(--pc-line); background: var(--pc-surface); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--pc-text-muted) }
-.pc-home-body { padding: 20px 22px 24px; overflow: auto; display: flex; flex-direction: column; flex: 1 }
-/* A new visitor's guide has no title in its bar: the hide button floats in the corner instead. */
-.pc-home-bar--bare { position: absolute; top: 6px; right: 6px; padding: 0; border: 0; background: none }
-.pc-home-aside:has(.pc-home-bar--bare) { position: relative }
-.pc-home-aside:has(.pc-home-bar--bare) .pc-home-body { padding-top: 26px }
-.pc-home-aside:has(.pc-home-bar--bare) h1 { padding-right: 28px }
-/* Proof at the foot of the guide: real numbers and who makes it. */
-.pc-home-proof { margin: auto 0 0 !important; padding-top: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--pc-text-muted); border-top: 1px solid var(--pc-line) }
-.pc-home-proof strong { color: var(--pc-text) }
-.pc-home-proof a { color: inherit; text-decoration: underline; text-underline-offset: 2px }
-.pc-home-aside .pc-home-links { margin-bottom: 18px !important }
-.pc-home-aside .pc-home-draft { background: var(--pc-surface) }
-.pc-home-aside .pc-home-steps b { background: var(--pc-bg); border: 0 }
-.pc-home-recents { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px }
-.pc-home-recents a { display: grid; gap: 1px; padding: 9px 12px; border: 1px solid var(--pc-line); border-radius: 10px; background: var(--pc-surface); text-decoration: none }
-.pc-home-recents a:hover, .pc-home-recents a:focus-visible { border-color: var(--pc-link) }
-.pc-recent-title { font-size: 15px; font-weight: 600; color: var(--pc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pc-recent-meta { font-size: 12.5px; color: var(--pc-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pc-recent-more { margin: 0 0 16px; font-size: 13px; color: var(--pc-text-muted) }
-.pc-home-new { margin: 18px 0 12px; font-size: 15px; line-height: 1.5; color: var(--pc-text-muted) }
-.pc-home-new strong { color: var(--pc-text) }
-
-/* Logo menu (NavigationDropdown). Plain CSS: the prebuilt tailwind.css lacks these sizes. */
-.pc-nav { width: min(300px, calc(100vw - 24px)); padding: 6px; border-radius: 12px }
-.pc-nav-row { gap: 12px; padding: 8px 10px; border-radius: 8px; text-decoration: none }
-.pc-nav-plus { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: #2563eb; color: #fff }
+/* =========================================================================================
+   Logo menu (NavigationDropdown): recent calendars, then the Pro account
+   ========================================================================================= */
+.pc-nav { width: min(300px, calc(100vw - 24px)); padding: 6px; border-radius: var(--pc-radius-card) }
+.pc-nav-row { gap: 12px; padding: 8px 10px; border-radius: var(--pc-radius-control); text-decoration: none }
+.pc-nav-plus { display: grid; place-items: center; flex: none; width: var(--pc-h-sm); height: var(--pc-h-sm); border-radius: var(--pc-radius-control); background: var(--pc-primary); color: var(--pc-on-primary) }
 .pc-nav-list { max-height: 32rem; overflow-y: auto }
-.pc-nav-label { margin: 6px 4px 0; padding: 10px 6px 4px }
-.pc-nav-empty { margin: 6px 4px 0; padding: 10px 6px 4px; line-height: 1.45 }
+.pc-nav-label, .pc-nav-empty, .pc-acct { margin: 6px 4px 0; padding: 10px 6px 4px }
+.pc-nav-empty { line-height: 1.45 }
 .pc-nav a, .pc-nav a:hover { text-decoration: none }
-/* A Pro pill after a calendar's title, and the Pro account section at the bottom of the menu */
 .pc-nav-title { display: flex; align-items: center; gap: var(--pc-space-2); min-width: 0 }
-.pc-nav-pro { flex: none; padding: 0 7px; border-radius: var(--pc-radius-pill); background: var(--pc-soft); color: var(--pc-text-2); font-size: var(--pc-fs-caption); font-weight: var(--pc-fw-semibold); line-height: 18px }
-.pc-acct { margin: 6px 4px 0; padding: 10px 6px 4px; font-family: var(--pc-font); color: var(--pc-text) }
+.pc-nav-pro { padding-block: 0; line-height: 18px; color: var(--pc-text-2) }   /* + .pc-tag */
+.pc-acct { font-family: var(--pc-font); color: var(--pc-text) }
 .pc-acct-line, .pc-acct-email, .pc-acct-cal-status, .pc-acct-form label, .pc-acct-err { font-size: var(--pc-fs-small) }
 .pc-acct-muted { color: var(--pc-text-muted) }
 .pc-acct-line { display: block; margin: 0; padding: 2px 0; line-height: var(--pc-lh-body) }
 .pc-acct-head { display: flex; flex-direction: column; gap: 1px; margin-bottom: var(--pc-space-1) }
-.pc-acct-label { font-size: 12px; font-weight: var(--pc-fw-semibold); color: var(--pc-text-muted) }
+.pc-acct-label { font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-semibold); color: var(--pc-text-muted) }
 .pc-acct-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pc-acct-cal { display: flex; flex-direction: column; margin: 0 -6px; padding: 6px; border-radius: var(--pc-radius-sm); color: var(--pc-text) }
+.pc-acct-cal-row { display: flex; align-items: center; gap: var(--pc-space-2) }
+.pc-acct-cal { display: flex; flex-direction: column; flex: 1; min-width: 0; margin: 0 -6px; padding: 6px; border-radius: var(--pc-radius-sm); color: var(--pc-text) }
 .pc-acct-cal:hover { background: var(--pc-hover) }
 .pc-acct-cal:hover .pc-acct-cal-title { color: var(--pc-link) }
 .pc-acct-cal-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--pc-fw-medium) }
 .pc-acct-cal-status { color: var(--pc-text-muted) }
 .pc-acct-cal-status--warn { color: var(--pc-warning); font-weight: var(--pc-fw-medium) }
 .pc-acct-actions { display: flex; align-items: center; gap: var(--pc-space-3); margin-top: var(--pc-space-2) }
-.pc-acct-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md); background: transparent; color: var(--pc-text); font: var(--pc-fw-semibold) var(--pc-fs-small) var(--pc-font); cursor: pointer; white-space: nowrap }
-.pc-acct-btn:hover:not(:disabled) { background: var(--pc-hover) }
-.pc-acct-btn--primary { border-color: var(--pc-link); background: var(--pc-link); color: var(--pc-bg) }
-.pc-acct-btn--primary:hover:not(:disabled) { background: var(--pc-link-hover) }
-.pc-acct-btn:disabled, .pc-acct-link:disabled { opacity: .6; cursor: default }
 .pc-acct-link { padding: 0; border: 0; background: none; color: var(--pc-link); font: inherit; cursor: pointer; text-align: left }
 .pc-acct-link:hover:not(:disabled) { color: var(--pc-link-hover); text-decoration: underline }
+.pc-acct-link:disabled { opacity: .6; cursor: default }
 .pc-acct-line.pc-acct-link { color: var(--pc-text-muted) }
 .pc-acct-line.pc-acct-link:hover { color: var(--pc-link) }
-.pc-acct-btn:focus-visible, .pc-acct-link:focus-visible, .pc-acct-cal:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
+.pc-acct-link:focus-visible, .pc-acct-cal:focus-visible { outline: var(--pc-focus-outline); outline-offset: 2px }
 .pc-acct-form label { display: block; margin-bottom: var(--pc-space-1); line-height: var(--pc-lh-tight) }
 .pc-acct-row { display: flex; gap: var(--pc-space-2) }
-.pc-acct-row input { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md); background: var(--pc-bg); color: var(--pc-text); font: var(--pc-fs-body) var(--pc-font) }
-@media (max-width: 640px) { .pc-acct-row input { font-size: var(--pc-fs-lead) } }   /* 16px: iOS zooms smaller fields */
-.pc-acct-row input:focus { outline: none; border-color: var(--pc-link); box-shadow: 0 0 0 1px var(--pc-link) }
+.pc-acct-row .pc-field { flex: 1 1 auto; width: auto }
+@media (max-width: 640px) { .pc-acct-row .pc-field { font-size: var(--pc-fs-lg) } }   /* iOS zooms into smaller fields */
 .pc-acct-ok { color: var(--pc-success) }
 .pc-acct-delete-link { margin-top: var(--pc-space-2) }
 .pc-acct-delete { margin-top: var(--pc-space-2); padding-top: var(--pc-space-2); border-top: 1px solid var(--pc-field) }
-.pc-acct-btn--danger { border-color: var(--pc-danger); background: var(--pc-danger); color: #fff }
-.pc-acct-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--pc-danger) 85%, #000) }
 .pc-acct-err { margin: var(--pc-space-1) 0 0; color: var(--pc-danger); line-height: var(--pc-lh-tight) }
-.pc-home-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 }
-.pc-demo-code { color: inherit; text-decoration: underline; text-decoration-color: var(--pc-line); text-underline-offset: 3px }
-.pc-demo-code:hover { text-decoration-color: currentColor }
-.pc-home-nots { grid-template-columns: repeat(2, max-content); column-gap: 16px }
-.pc-home-nots li { white-space: nowrap }
-@media (max-width: 1359px) { .pc-home-split .pc-home-nots { grid-template-columns: max-content } }
 
-
-.pc-add-event {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-    padding: 4px 12px 4px 10px;
-    border: 1px solid color-mix(in srgb, var(--pc-link) 45%, transparent);
-    border-radius: var(--pc-radius-pill);
-    color: var(--pc-link);
-    background: transparent;
-    font-size: var(--pc-fs-small);
-    font-weight: var(--pc-fw-semibold);
-    line-height: var(--pc-lh-tight);
-    transition: background var(--pc-dur-fast) var(--pc-ease), border-color var(--pc-dur-fast) var(--pc-ease);
-}
-.pc-add-event-plus { font-size: 15px; font-weight: var(--pc-fw-medium); line-height: 1 }
-button:hover > .pc-add-event {
-    background: color-mix(in srgb, var(--pc-link) 10%, transparent);
-    border-color: var(--pc-link);
-}
-/* Its Cmd/Ctrl+E shortcut, a muted key cap at the right of the button. Wide screens only. */
-.pc-add-event-kbd { margin-left: 6px; padding: 1px 5px; border: 1px solid var(--pc-line); border-radius: 5px;
-    background: var(--pc-bg); color: var(--pc-text-muted); font: 500 11px/1.35 var(--pc-font); letter-spacing: .02em; white-space: nowrap }
-/* Below 1100px the centered title needs the room (the chip would push "+ Add event" into it). */
-@media (max-width: 1099px) { .pc-add-event-kbd { display: none } }
-
-
-/* ---- Pro: lock badge beside a locked calendar's title ---------------------------------- */
+/* =========================================================================================
+   Pro: the lock badge, the Share tab's Pro section, and Stats / History (components/Pro.js,
+   components/ProInsight.js)
+   ========================================================================================= */
 .pc-lock { position: relative; display: inline-flex; align-items: center; flex-shrink: 0 }
-.pc-lock-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--pc-radius-pill, 999px); background: transparent; color: var(--pc-text-muted); cursor: pointer }
+.pc-lock-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--pc-radius-pill); background: transparent; color: var(--pc-text-muted); cursor: pointer }
 .pc-lock-btn svg { width: 15px; height: 15px }
 .pc-lock-btn:hover, .pc-lock--open .pc-lock-btn { color: var(--pc-text); background: var(--pc-soft) }
-.pc-lock-btn:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 1px }
-.pc-lock-pop { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 60; width: max-content; max-width: min(260px, calc(100vw - 32px)); padding: 8px 10px; border-radius: var(--pc-radius-md, 8px); border: 1px solid var(--pc-line); background: var(--pc-bg); color: var(--pc-text); font: 500 12.5px/1.4 var(--pc-font); text-align: left; box-shadow: 0 6px 20px rgba(0,0,0,.12); white-space: normal }
+.pc-lock-btn:focus-visible { outline: var(--pc-focus-outline); outline-offset: 1px }
+.pc-lock-pop { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 60; width: max-content; max-width: min(260px, calc(100vw - 32px)); padding: 8px 10px;
+  border: 1px solid var(--pc-line); border-radius: var(--pc-radius-control); background: var(--pc-bg); color: var(--pc-text); font: var(--pc-fw-medium) var(--pc-fs-sm)/1.4 var(--pc-font); text-align: left; box-shadow: var(--pc-shadow-md); white-space: normal }
+.pc-lock-copy { display: block; margin-top: 6px; color: var(--pc-link); font-weight: var(--pc-fw-semibold); text-decoration: none }
+.pc-lock-copy:hover { text-decoration: underline }
+.pc-title-fit { width: auto !important }   /* a locked title sizes to its text, so the lock sits beside it (beats Tailwind w-full) */
 
-/* ---- Pro: share dialog section ----------------------------------------------------------- */
-.pc-pro { --pro-btn: #2563eb; margin-top: 16px; padding: 16px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-lg, 12px); background: var(--pc-bg); color: var(--pc-text); font-family: var(--pc-font) }
+.pc-pro { margin-top: 16px; padding: 16px; scroll-margin-top: 12px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-bg); color: var(--pc-text); font-family: var(--pc-font) }
+.pc-pro--flash { box-shadow: 0 0 0 2px var(--pc-link); transition: box-shadow var(--pc-dur) var(--pc-ease) }
 .pc-pro-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px }
-.pc-pro-head h4 { margin: 0; font-size: 15px; font-weight: 600 }
+.pc-pro-head h4 { margin: 0; font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-semibold) }
 .pc-pro-icon { display: inline-flex; color: var(--pc-text-muted) }
 .pc-pro-icon svg { width: 18px; height: 18px }
-.pc-pro-lead { margin: 0 0 12px; color: var(--pc-text-muted); font-size: 13.5px; line-height: 1.5 }
+.pc-pro-lead { margin: 0 0 12px; color: var(--pc-text-muted); font-size: var(--pc-fs-sm); line-height: 1.5 }
 .pc-pro-plans { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px }
-.pc-pro-plan { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md, 8px); cursor: pointer; font-size: 14px; background: var(--pc-bg) }
+.pc-pro-plan { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-control); background: var(--pc-bg); font-size: var(--pc-fs-md); cursor: pointer }
 .pc-pro-plan.on { border-color: var(--pc-link); box-shadow: inset 0 0 0 1px var(--pc-link) }
-.pc-pro-plan input { margin: 0; accent-color: var(--pc-link) }
-.pc-pro-plan b { font-weight: 600 }
-.pc-pro-save { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--pc-success); background: var(--pc-success-soft); border-radius: 999px; padding: 1px 7px; margin-left: 2px }
+.pc-pro-plan input, .pc-pro-choice input { margin: 0; accent-color: var(--pc-link) }
+.pc-pro-plan b { font-weight: var(--pc-fw-semibold) }
+.pc-pro-save { margin-left: 2px; padding: 1px 7px; border-radius: var(--pc-radius-pill); background: var(--pc-success-soft); color: var(--pc-success); font-style: normal; font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-semibold) }
 .pc-pro-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px }
-.pc-pro-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--pro-btn); border-radius: var(--pc-radius-md, 8px); background: var(--pro-btn); color: #fff; font: 600 14px var(--pc-font); cursor: pointer; white-space: nowrap }
-.pc-pro-btn:hover:not(:disabled) { filter: brightness(1.08) }
-.pc-pro-btn:disabled { opacity: .6; cursor: default }
-.pc-pro-btn--quiet { background: transparent; color: var(--pc-text); border-color: var(--pc-field) }
-.pc-pro-btn:focus-visible, .pc-pro-link:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
-.pc-pro-email label { display: block; font-size: 13px; color: var(--pc-text); margin-bottom: 2px }
-.pc-pro-email input, .pc-pro-field { flex: 1 1 220px; min-width: 0; max-width: 420px; height: 36px; padding: 0 10px; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md, 8px); background: var(--pc-bg); color: var(--pc-text); font: 14px var(--pc-font) }
-.pc-pro-field { max-width: 560px; background: var(--pc-surface); font-family: var(--pc-font-mono); font-size: 12.5px }
-.pc-pro-email input:focus, .pc-pro-field:focus { outline: 2px solid var(--pc-link); outline-offset: 0; border-color: var(--pc-link) }
-.pc-pro-muted { color: var(--pc-text-muted); font-size: 13px; margin: 0 }
-.pc-pro-muted a, .pc-pro-link { color: var(--pc-link); font-size: 13px; text-decoration: none }
+.pc-pro-email label { display: block; margin-bottom: 2px; font-size: var(--pc-fs-sm); color: var(--pc-text) }
+.pc-pro-row .pc-field { flex: 1 1 220px; width: auto; max-width: 420px }
+.pc-pro-row .pc-pro-field { max-width: 560px; background-color: var(--pc-surface); font-family: var(--pc-font-mono); font-size: var(--pc-fs-sm) }
+.pc-pro-muted { margin: 0; color: var(--pc-text-muted); font-size: var(--pc-fs-sm) }
+.pc-pro-muted a, .pc-pro-link { color: var(--pc-link); font-size: var(--pc-fs-sm); text-decoration: none }
 .pc-pro-muted a:hover, .pc-pro-link:hover { text-decoration: underline }
-.pc-pro-ok { margin: 8px 0 0; color: var(--pc-success); font-size: 14px; font-weight: 500 }
-.pc-pro-err { margin: 10px 0 0; color: var(--pc-danger); font-size: 13.5px }
+.pc-pro-link:focus-visible { outline: var(--pc-focus-outline); outline-offset: 2px }
+.pc-pro-ok { margin: 8px 0 0; color: var(--pc-success); font-size: var(--pc-fs-md); font-weight: var(--pc-fw-medium) }
+.pc-pro-err { margin: 10px 0 0; color: var(--pc-danger); font-size: var(--pc-fs-sm) }
 .pc-pro-sub { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--pc-line) }
-.pc-pro-sub h5 { margin: 0; font-size: 14px; font-weight: 600 }
-/* The 30-day trial: its offer box, the owner's "Pro trial · N days left" line, and the "If Pro ends" choice */
+.pc-pro-sub h5 { margin: 0; font-size: var(--pc-fs-md); font-weight: var(--pc-fw-semibold) }
+/* The 30-day trial: its offer, the owner's "Pro trial · N days left" line, and the "If Pro ends" choice */
 .pc-pro-trial { padding-bottom: 10px; border-bottom: 1px solid var(--pc-line) }
 .pc-pro-or { margin-top: 8px }
-.pc-pro-trial-line { margin: 0; font-size: 14px; font-weight: 600; color: var(--pc-text) }
+.pc-pro-trial-line { margin: 0; font-size: var(--pc-fs-md); font-weight: var(--pc-fw-semibold); color: var(--pc-text) }
 .pc-pro-keep { display: grid; gap: 8px; margin: 2px 0 6px; padding-bottom: 12px; border-bottom: 1px solid var(--pc-line) }
-.pc-pro-choice { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; font-size: 13px; color: var(--pc-text-muted); cursor: pointer }
-.pc-pro-choice input { margin: 2px 0 0; accent-color: var(--pc-link) }
-.pc-pro-choice b { color: var(--pc-text); font-weight: 600 }
-.pc-pro-warn { margin: 8px 0 0; color: var(--pc-text-muted); font-size: 12.5px }
+.pc-pro-choice { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; font-size: var(--pc-fs-sm); color: var(--pc-text-muted); cursor: pointer }
+.pc-pro-choice input { margin-top: 2px }
+.pc-pro-choice b { color: var(--pc-text); font-weight: var(--pc-fw-semibold) }
+.pc-pro-warn { margin: 8px 0 0; color: var(--pc-text-muted); font-size: var(--pc-fs-sm) }
 .pc-pro-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--pc-line) }
-/* A title with the lock beside it: size to the text so the lock sits next to it, not across the bar. */
-.pc-title-fit { width: auto !important }
-.pc-pro-note { margin-top: 6px; font-size: 12.5px }
-.pc-lock-copy { display: block; margin-top: 6px; color: var(--pc-link); font-weight: 600; text-decoration: none }
-.pc-lock-copy:hover { text-decoration: underline }
+.pc-pro-note { margin-top: 6px; font-size: var(--pc-fs-sm) }
 
-/* ---- Pro stats and history (components/ProInsight.js) ------------------------------------ */
+/* ---- Stats and History ---------------------------------------------------------------------- */
 .pc-pro-insight { margin: 0 0 12px }
-.pc-pro--flash { box-shadow: 0 0 0 2px var(--pc-link); transition: box-shadow var(--pc-dur) var(--pc-ease) }
 .pc-share-all { margin-top: var(--pc-space-3); padding: 0; border: 0; background: none; color: var(--pc-link); font: var(--pc-fw-medium) var(--pc-fs-small) var(--pc-font); cursor: pointer }
 .pc-share-all:hover { text-decoration: underline }
-.pc-share-all:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
-.pc-teaser { display: flex; align-items: center; gap: var(--pc-space-2); width: 100%; margin: 0 0 var(--pc-space-4); padding: var(--pc-space-2) var(--pc-space-3); border: 1px solid var(--pc-line); border-radius: var(--pc-radius-md); background: var(--pc-surface); color: var(--pc-text-2); font: var(--pc-fw-medium) var(--pc-fs-small) var(--pc-font); text-align: left; cursor: pointer }
-.pc-teaser:hover { border-color: var(--pc-field); color: var(--pc-text) }
-.pc-teaser:hover .pc-teaser-go { transform: translateX(2px) }
-.pc-teaser:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
-.pc-teaser-icon { flex: none; width: 16px; height: 16px; color: var(--pc-link) }
-.pc-teaser-go { margin-left: auto; color: var(--pc-link); transition: transform var(--pc-dur-fast) var(--pc-ease) }
+.pc-share-all:focus-visible { outline: var(--pc-focus-outline); outline-offset: 2px }
 .pc-changes-foot { margin: var(--pc-space-2) 0 0; color: var(--pc-text-muted); font-size: var(--pc-fs-small); line-height: var(--pc-lh-body) }
-.pc-changes-foot .pc-pro-link, .pc-insight-switch .pc-pro-link, .pc-prev-more { padding: 0; border: 0; background: none; cursor: pointer; font-family: var(--pc-font) }
-
-.pc-modal-panel--wide { max-width: 44rem }
-.pc-insight { --pro-btn: #2563eb; font-family: var(--pc-font); color: var(--pc-text); font-variant-numeric: tabular-nums }
+.pc-changes-foot .pc-pro-link, .pc-prev-more, .pc-insight-back .pc-pro-link { padding: 0; border: 0; background: none; cursor: pointer; font-family: var(--pc-font) }
+.pc-insight { font-family: var(--pc-font); color: var(--pc-text); font-variant-numeric: tabular-nums }
 .pc-insight-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pc-space-3); margin: 0 calc(var(--pc-space-8) + var(--pc-space-2)) var(--pc-space-4) 0 }
 .pc-insight-title { margin: 0; font-size: var(--pc-fs-heading); font-weight: var(--pc-fw-bold); color: var(--pc-text) }
 .pc-insight-head .pc-insight-title { margin-right: auto }
 #pro-history-title { margin-bottom: var(--pc-space-1) }
+.pc-insight-back { margin: 0 0 var(--pc-space-3); font-size: var(--pc-fs-small) }
 .pc-insight-muted { margin: 0; color: var(--pc-text-muted); font-size: var(--pc-fs-small); line-height: var(--pc-lh-body) }
 .pc-insight-lead { margin-bottom: var(--pc-space-4); max-width: 34rem }
 .pc-insight-err { margin: var(--pc-space-3) 0; color: var(--pc-danger); font-size: var(--pc-fs-body) }
 .pc-insight-h { margin: 0 0 var(--pc-space-2); color: var(--pc-text-muted); font-size: var(--pc-fs-caption); font-weight: var(--pc-fw-semibold); letter-spacing: var(--pc-tracking-caps); text-transform: uppercase }
 .pc-insight-privacy { margin: var(--pc-space-5) 0 0; padding-top: var(--pc-space-3); border-top: 1px solid var(--pc-line); color: var(--pc-text-muted); font-size: var(--pc-fs-small) }
 .pc-insight-fine { margin-top: var(--pc-space-2) }
-.pc-insight-switch { margin: var(--pc-space-3) 0 0; font-size: var(--pc-fs-small) }
 .pc-insight-empty { padding: var(--pc-space-6) var(--pc-space-4); border: 1px dashed var(--pc-field); border-radius: var(--pc-radius-lg); text-align: center }
 .pc-insight-empty-title { margin: 0 0 var(--pc-space-1); color: var(--pc-text); font-size: var(--pc-fs-lead); font-weight: var(--pc-fw-semibold) }
-
-/* Segmented range switch */
-.pc-seg { display: inline-flex; padding: 2px; border-radius: var(--pc-radius-md); background: var(--pc-soft) }
-.pc-seg-btn { min-height: 30px; padding: 0 var(--pc-space-3); border: 0; border-radius: var(--pc-radius-sm); background: transparent; color: var(--pc-text-muted); font: var(--pc-fw-medium) var(--pc-fs-small) var(--pc-font); cursor: pointer; white-space: nowrap }
-.pc-seg-btn.on { background: var(--pc-bg); color: var(--pc-text); box-shadow: var(--pc-shadow-sm) }
-.pc-seg-btn:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 1px }
-
-/* Headline cards (also choose what the chart shows) */
+/* Headline cards (they also choose what the chart shows): .pc-card.pc-card--flat.pc-card--pad */
 .pc-stat-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pc-space-2) }
-.pc-stat-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: var(--pc-space-3); border: 1px solid var(--pc-line); border-radius: var(--pc-radius-lg); background: var(--pc-bg); color: var(--pc-text); font-family: var(--pc-font); text-align: left; cursor: pointer }
-.pc-stat-card:hover { border-color: var(--pc-field) }
-.pc-stat-card.on { border-color: var(--pc-link); box-shadow: inset 0 0 0 1px var(--pc-link) }
-.pc-stat-card:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
+.pc-stat-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px }
 .pc-stat-label { color: var(--pc-text-2); font-size: var(--pc-fs-small); font-weight: var(--pc-fw-semibold) }
-.pc-stat-num { font-size: 26px; font-weight: var(--pc-fw-bold); line-height: var(--pc-lh-tight); letter-spacing: var(--pc-tracking-tight) }
+.pc-stat-num { font-size: var(--pc-fs-3xl); font-weight: var(--pc-fw-bold); line-height: var(--pc-lh-tight); letter-spacing: var(--pc-tracking-tight) }
 .pc-stat-note { color: var(--pc-text-muted); font-size: var(--pc-fs-caption); line-height: var(--pc-lh-tight) }
 .pc-stat-delta { margin-top: var(--pc-space-1); font-size: var(--pc-fs-caption); font-weight: var(--pc-fw-semibold) }
 .pc-stat-delta--up { color: var(--pc-success) }
 .pc-stat-delta--down { color: var(--pc-text-2) }
 .pc-stat-delta--flat { color: var(--pc-text-muted) }
 .pc-stat-vs { color: var(--pc-text-muted); font-weight: var(--pc-fw-regular) }
-
 /* Daily bars, drawn as inline SVG */
 .pc-chart { margin: var(--pc-space-4) 0 0 }
 .pc-chart-plot { display: flex; gap: var(--pc-space-2); height: 150px }
-.pc-chart-y { display: flex; flex-direction: column; justify-content: space-between; min-width: 2ch; color: var(--pc-text-muted); font-size: var(--pc-fs-caption); text-align: right; line-height: 1; margin: -2px 0 }
+.pc-chart-y { display: flex; flex-direction: column; justify-content: space-between; min-width: 2ch; margin: -2px 0; color: var(--pc-text-muted); font-size: var(--pc-fs-caption); text-align: right; line-height: 1 }
 .pc-chart-svg { flex: 1; min-width: 0; height: 100%; overflow: visible }
 .pc-chart-grid { stroke: var(--pc-line); stroke-width: 1; stroke-dasharray: 3 3 }
 .pc-chart-base { stroke: var(--pc-field); stroke-width: 1 }
@@ -892,7 +899,6 @@ button:hover > .pc-add-event {
 .pc-chart-bar:hover { opacity: 1; fill: var(--pc-link-hover) }
 .pc-chart-x { display: flex; justify-content: space-between; margin: var(--pc-space-1) 0 0 calc(2ch + var(--pc-space-2)); color: var(--pc-text-muted); font-size: var(--pc-fs-caption) }
 .pc-chart-cap { margin-top: var(--pc-space-2) }
-
 /* Countries and cities */
 .pc-places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pc-space-6); margin-top: var(--pc-space-5) }
 .pc-place-list { margin: 0; padding: 0; list-style: none }
@@ -901,11 +907,10 @@ button:hover > .pc-add-event {
 .pc-place-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .pc-flag { margin-right: var(--pc-space-2) }
 .pc-place-cc { margin-left: var(--pc-space-2); padding: 0 5px; border-radius: var(--pc-radius-xs); background: var(--pc-soft); color: var(--pc-text-muted); font-size: var(--pc-fs-caption); font-weight: var(--pc-fw-semibold) }
-.pc-place-bar { height: 6px; border-radius: var(--pc-radius-pill); background: var(--pc-soft); overflow: hidden }
+.pc-place-bar { height: 6px; overflow: hidden; border-radius: var(--pc-radius-pill); background: var(--pc-soft) }
 .pc-place-bar i { display: block; height: 100%; border-radius: inherit; background: var(--pc-link); opacity: .7 }
 .pc-place-num { color: var(--pc-text-2); text-align: right }
-
-/* History: versions by day */
+/* History: versions by day, and one version read-only */
 .pc-ver-group { margin-top: var(--pc-space-4) }
 .pc-ver-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-lg) }
 .pc-ver { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pc-space-2) var(--pc-space-3); padding: var(--pc-space-3) }
@@ -913,12 +918,10 @@ button:hover > .pc-add-event {
 .pc-ver-main { display: flex; flex-direction: column; flex: 1 1 12rem; min-width: 0 }
 .pc-ver-kind { font-size: var(--pc-fs-body); font-weight: var(--pc-fw-medium) }
 .pc-ver-actions { display: flex; gap: var(--pc-space-2) }
-.pc-confirm { flex-basis: 100%; margin: var(--pc-space-1) 0 0; padding: var(--pc-space-3); border-radius: var(--pc-radius-md); background: var(--pc-warning-soft); border: 1px solid color-mix(in srgb, var(--pc-warning) 30%, transparent) }
+.pc-confirm { flex-basis: 100%; margin: var(--pc-space-1) 0 0; padding: var(--pc-space-3); border: 1px solid color-mix(in srgb, var(--pc-warning) 30%, transparent); border-radius: var(--pc-radius-md); background: var(--pc-warning-soft) }
 .pc-confirm-title { margin: 0 0 var(--pc-space-1); font-size: var(--pc-fs-body); font-weight: var(--pc-fw-semibold); color: var(--pc-text) }
 .pc-confirm .pc-insight-muted { color: var(--pc-text-2) }
 .pc-confirm-row { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); margin-top: var(--pc-space-3) }
-
-/* History: one version, read-only */
 .pc-preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pc-space-2) var(--pc-space-3); margin: 0 var(--pc-space-8) var(--pc-space-3) 0; padding: var(--pc-space-3); border-radius: var(--pc-radius-md); background: var(--pc-soft) }
 .pc-preview-label { flex: 1 1 14rem; font-weight: var(--pc-fw-semibold) }
 .pc-preview-actions { display: flex; flex-wrap: wrap; gap: var(--pc-space-2) }
@@ -930,164 +933,59 @@ button:hover > .pc-add-event {
 .pc-prev-time { flex: none; width: 5.5rem; color: var(--pc-text-muted); font-size: var(--pc-fs-small); line-height: 1.6 }
 .pc-prev-title { min-width: 0; overflow-wrap: anywhere }
 .pc-prev-more { margin-top: var(--pc-space-3); color: var(--pc-link); font-size: var(--pc-fs-small) }
-
 @media (max-width: 560px) {
-    .pc-stat-cards { grid-template-columns: 1fr; }
-    .pc-stat-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--pc-space-3); align-items: baseline }
-    .pc-stat-card .pc-stat-num { grid-column: 2; grid-row: 1 / span 2; font-size: 22px }
-    .pc-stat-card .pc-stat-delta { grid-column: 1 / -1 }
-    .pc-places { grid-template-columns: 1fr; gap: var(--pc-space-4) }
-    .pc-chart-plot { height: 120px }
+  .pc-stat-cards { grid-template-columns: 1fr }
+  .pc-stat-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--pc-space-3); align-items: baseline }
+  .pc-stat-card .pc-stat-num { grid-column: 2; grid-row: 1 / span 2; font-size: var(--pc-fs-2xl) }
+  .pc-stat-card .pc-stat-delta { grid-column: 1 / -1 }
+  .pc-places { grid-template-columns: 1fr; gap: var(--pc-space-4) }
+  .pc-chart-plot { height: 120px }
 }
-/* The logo menu's Pro calendar row, with Stats beside it */
-.pc-acct-cal-row { display: flex; align-items: center; gap: var(--pc-space-2) }
-.pc-acct-cal-row .pc-acct-cal { flex: 1; min-width: 0 }
-.pc-acct-stats { flex: none; min-height: 28px; padding: 0 10px }
 
-
-/* "How to share it": three still product scenes in the tour's style (no motion: the tour above moves). */
-.pc-share-scene { height: 150px; gap: 0 }
-.pc-ss-win { width: 296px; border: 1px solid var(--pc-line); border-radius: 10px; background: var(--pc-bg); box-shadow: var(--art-shadow); overflow: hidden }
-.pc-ss-bar { padding: 6px 10px; font-size: 10.5px; color: var(--pc-text-muted); border-bottom: 1px solid var(--pc-line) }
-.pc-ss-bar b { color: var(--pc-text) }
-.pc-ss-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) }
-.pc-ss-row i { overflow: visible; height: 62px; padding: 4px 3px; border-right: 1px solid var(--pc-line); font-size: 9px; font-weight: 600; color: var(--pc-text-2); min-width: 0 }
-.pc-ss-row i:last-child { border-right: 0 }
-.pc-ss-row em, .pc-ss-phone em { display: block; margin-top: 4px; padding: 3px 5px; border-radius: 4px; font-size: 9px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: clip }
-.pc-ss-adding { position: relative; z-index: 1; width: max-content; overflow: visible !important; border: 1.5px dashed var(--pc-link); color: var(--pc-link); background: color-mix(in srgb, var(--pc-link) 12%, var(--pc-bg)) }
-.pc-ss-phone { width: 150px; padding: 10px 10px 12px; border: 1px solid var(--pc-line); border-radius: 18px; background: var(--pc-bg); box-shadow: var(--art-shadow); display: flex; flex-direction: column }
-.pc-ss-app { width: 200px; border-radius: 14px }
-.pc-ss-title { font-size: 10.5px; font-weight: 800; margin-bottom: 2px }
-.pc-ss-day { margin-top: 6px; font-size: 8.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--pc-text-muted) }
-.pc-ss-phone em small { font-size: 8px; font-weight: 600; opacity: .85; margin-left: 4px }
-.pc-ss-c3 { background: var(--pc-event-11); color: #fff }
-.pc-ss-mine { background: var(--pc-soft); color: var(--pc-text-2) !important; border: 1px solid var(--pc-line) }
-.pc-ss-badge { position: absolute; right: 14px; bottom: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: var(--pc-link); color: var(--pc-on-accent); font-size: 11px; font-weight: 700; box-shadow: 0 4px 12px -4px rgba(0,0,0,.35) }
-.pc-ss-badge svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
-.pc-ss-ok { background: var(--pc-success) }
-
-
-/* ==========================================================================
-   Side panel (index.html .pc-side): Notes, Share, Activity, Stats, Settings and the rest,
-   one at a time. Three shapes from one element:
-     1100px+   docked in the homepage guide's column (.pc-home-split); the calendar
-               narrows and keeps its top.
-     768-1099  a drawer over the calendar's right side, with a backdrop.
-     <768      a bottom sheet with a handle look, over a dimmed calendar.
-   Kept apart from the Syncfusion overrides above; nothing here styles the grid.
-   ========================================================================== */
-.pc-side { position: relative; min-height: 420px; border: 1px solid var(--pc-line); border-radius: 8px; background: var(--pc-bg); color: var(--pc-text) }
-/* The body scrolls inside an absolute layer, so a long Settings never makes the row (and the calendar) taller. */
+/* =========================================================================================
+   Side panel (index.html .pc-side): Notes, Share, Activity, Stats, Settings and the rest, one
+   at a time. Three shapes from one element:
+     1100px+   docked in the homepage guide's column (.pc-home-split); the calendar narrows
+     768-1099  a drawer over the calendar's right side, with a backdrop
+     <768      a bottom sheet with a handle, over a dimmed calendar
+   ========================================================================================= */
+.pc-side { position: relative; min-height: 420px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-bg); color: var(--pc-text) }
+/* The body scrolls inside an absolute layer, so a long Settings never makes the row taller. */
 .pc-side-inner { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: inherit; overflow: hidden }
 .pc-side-handle { display: none }
+.pc-side-scrim { display: none }
 .pc-side-bar { flex: none; display: flex; align-items: stretch; gap: 4px; min-height: 48px; padding: 0 6px 0 8px; border-bottom: 1px solid var(--pc-line); background: var(--pc-soft) }
-.pc-side-tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 2px; overflow-x: auto; scrollbar-width: none }
-.pc-side-tabs::-webkit-scrollbar { display: none }
-.pc-side-tab { flex: none; padding: 0 10px; border: 0; background: none; font: 500 14px/1 var(--pc-font); color: var(--pc-text-muted); cursor: pointer; white-space: nowrap }
-/* Settings is a gear at the end of the row, so five tabs fit the column at 1100px without scrolling. */
-.pc-side-tab--icon { display: grid; place-items: center; width: 40px; padding: 0; margin-left: auto }
+/* The tabs (.pc-tabs .pc-tab): five labeled tabs fit the column; Settings is a gear at the end. */
+.pc-side-tabs { flex: 1 }
+.pc-side-tab--icon { display: grid; place-items: center; width: 40px; margin-left: auto }
 .pc-side-tab--icon svg { width: 18px; height: 18px }
-/* Docked between 1100 and 1279px the column is narrower: tighter tabs, still no scrolling. */
-@media (min-width: 1100px) and (max-width: 1279px) {
-  .pc-side-tab { padding: 0 7px }
-  .pc-side-tab--icon { width: 34px; padding: 0 }
-}
-.pc-side-tab:hover { color: var(--pc-text) }
-.pc-side-tab[aria-selected="true"] { font-weight: 700; color: var(--pc-text); box-shadow: inset 0 -2px 0 var(--pc-link) }
-.pc-side-tab:focus-visible, .pc-side-close:focus-visible { outline: 2px solid var(--pc-link); outline-offset: -2px; border-radius: 6px }
-.pc-side-title { flex: 1; min-width: 0; margin: 0; padding-left: 12px; align-self: center; font-size: 16px; font-weight: 700; color: var(--pc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pc-side-close { flex: none; align-self: center; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: var(--pc-text-muted); cursor: pointer }
+.pc-side-title { flex: 1; min-width: 0; margin: 0; padding-left: 12px; align-self: center; font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-bold); color: var(--pc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pc-side-close { flex: none; align-self: center; display: grid; place-items: center; width: var(--pc-h-md); height: var(--pc-h-md); border: 0; border-radius: var(--pc-radius-control); background: none; color: var(--pc-text-muted); cursor: pointer }
 .pc-side-close:hover { background: var(--pc-hover); color: var(--pc-text) }
+.pc-side-close:focus-visible { outline: var(--pc-focus-outline); outline-offset: -2px; border-radius: var(--pc-radius-sm) }
 .pc-side-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 18px 20px 22px }
-.pc-side-notes { display: flex; flex-direction: column; gap: 8px; height: 100% }
-.pc-side-hint { margin: 0; font-size: 13px; line-height: 1.45; color: var(--pc-text-muted) }
-.pc-side-notes-input { flex: 1; min-height: 220px; width: 100%; padding: 10px 12px; border: 1px solid var(--pc-field); border-radius: 8px; background: var(--pc-bg); color: var(--pc-text); font-size: 14px; line-height: 1.55; resize: none }
-.pc-side-notes-input:focus { outline: none; border-color: var(--pc-link); box-shadow: var(--pc-focus-ring) }
-.pc-side-notes-read { font-size: 14px; line-height: 1.6; color: var(--pc-text); overflow-wrap: anywhere }
-.pc-side-notes-read a { color: var(--pc-link) }
-/* A hint on the left, its one action on the right: Notes' Edit and Done. */
-.pc-side-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px }
-.pc-side-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--pc-field); border-radius: 8px; background: var(--pc-bg); color: var(--pc-text); font: 600 13px/1 var(--pc-font); cursor: pointer; white-space: nowrap }
-.pc-side-btn:hover { background: var(--pc-hover) }
-.pc-side-btn:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
-/* Blue, like Save & share and Copy beside it. The page background as its text reads in both themes. */
-.pc-side-btn--primary { border-color: var(--pc-link); background: var(--pc-link); color: var(--pc-bg) }
-.pc-side-btn--primary:hover { border-color: var(--pc-link-hover); background: var(--pc-link-hover) }
+.pc-side-hint { margin: 0; font-size: var(--pc-fs-sm); line-height: 1.45; color: var(--pc-text-muted) }
 /* Empty states: what the tab will hold, in a sentence or two, and one button. Quiet, not a card. */
 .pc-side-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 0 }
-.pc-side-empty .pc-side-btn { margin-top: 6px }
-.pc-side-empty-title { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--pc-text) }
-.pc-side-empty-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pc-text-muted) }
-/* Stats for a free calendar: what Pro shows, no numbers. */
-.pc-stats-teaser { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 8px 0 }
-.pc-stats-list { display: flex; flex-direction: column; gap: 10px; margin: 4px 0; padding: 0; list-style: none }
-.pc-stats-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; color: var(--pc-text-2) }
-.pc-stats-list b { color: var(--pc-text); font-weight: 600 }
-.pc-stats-list svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--pc-link) }
-.pc-stats-teaser .pc-side-btn { margin-top: 4px }
-/* The tab label is the title: the Pro Stats view's own heading stays for screen readers only. */
-.pc-side .pc-insight-head .pc-insight-title#pro-stats-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
-.pc-side .pc-insight-head { margin-right: 0 }
-.pc-insight-back { margin: 0 0 var(--pc-space-3); font-size: var(--pc-fs-small) }
-/* Activity: a compact feed. Day headings, then one row per change: dot, what, detail · time, Undo. */
-.pc-act-lead { margin-bottom: 6px }
-.pc-act-day-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pc-text-muted) }
-.pc-act-new { padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--pc-link) 14%, var(--pc-bg)); color: var(--pc-link); font-size: 10px; letter-spacing: 0; text-transform: none }
-.pc-act-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--pc-line) }
-.pc-act-dot { flex: none; width: 9px; height: 9px; margin-top: 6px; border-radius: 50% }
-.pc-act-main { flex: 1; min-width: 0 }
-.pc-act-what { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--pc-text); overflow-wrap: anywhere }
-.pc-act-detail { font-size: 12.5px; line-height: 1.45; color: var(--pc-text-muted) }
-.pc-act-list { margin: 2px 0 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; color: var(--pc-text-muted) }
-.pc-act-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pc-act-undo { flex: none; align-self: center; height: 28px; padding: 0 10px; border: 1px solid var(--pc-field); border-radius: 8px; background: var(--pc-bg); color: var(--pc-text); font: 600 12.5px/1 var(--pc-font); cursor: pointer }
-.pc-act-undo:hover { background: var(--pc-hover) }
-.pc-act-undo:focus-visible, .pc-act-more:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
-.pc-act-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 0; border: 0; background: none; color: var(--pc-link); font: 600 13.5px var(--pc-font); cursor: pointer }
-.pc-act-pro { padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--pc-link) 14%, var(--pc-bg)); font-size: 11px; font-weight: 700 }
-.pc-insight-back .pc-pro-link { padding: 0; border: 0; background: none; cursor: pointer; font-family: var(--pc-font) }
-
-/* Settings: a segmented control for whose settings, then compact fields, labels above, two columns. */
-.pc-set { display: flex; flex-direction: column; gap: 14px; font-size: 14px; color: var(--pc-text) }
-.pc-set-scope { display: flex; width: 100% }
-.pc-set-scope .pc-seg-btn { flex: 1; min-height: 32px; font-size: 13.5px }
-.pc-set-pane { display: flex; flex-direction: column; gap: 14px }
-.pc-set-lead { margin: 0; font-size: 13px; line-height: 1.45; color: var(--pc-text-muted) }
-.pc-set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
-.pc-set-wide { grid-column: 1 / -1 }
-.pc-set-field { min-width: 0 }
-.pc-set-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; color: var(--pc-text) }
-.pc-set-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }
-.pc-set-input { display: block; width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--pc-field); border-radius: 8px; background-color: var(--pc-bg); color: var(--pc-text); font: 400 14px var(--pc-font) }
-.pc-set-input:focus { outline: none; border-color: var(--pc-link); box-shadow: var(--pc-focus-ring) }
-select.pc-set-input { padding-right: 6px; text-overflow: ellipsis }
-.pc-set-pair { display: flex; gap: 6px }
-.pc-set-num { flex: none; width: 64px }
-.pc-set-hint { margin: -6px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--pc-text-muted) }
-.pc-set-link { padding: 0; border: 0; background: none; color: var(--pc-link); font: 500 13px var(--pc-font); cursor: pointer }
-.pc-set-link:hover { text-decoration: underline }
-.pc-set-add { margin-top: 8px }
-.pc-set-check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer }
-.pc-set-check input { width: 16px; height: 16px; accent-color: var(--pc-link) }
-/* Colors and labels: two columns of swatch + name. The swatch is the color picker. */
-.pc-set-colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px }
-.pc-set-color { display: flex; align-items: center; gap: 8px; min-width: 0 }
-.pc-set-color .pc-set-input { height: 32px; font-size: 13.5px }
-.pc-set-swatch { position: relative; flex: none; width: 20px; height: 20px; border-radius: 50%; cursor: pointer }
-.pc-set-swatch:hover, .pc-set-swatch:focus-within { box-shadow: 0 0 0 2px var(--pc-bg), 0 0 0 4px var(--pc-link) }
-.pc-set-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.pc-side-empty .pc-btn { margin-top: 6px }
+.pc-side-empty-title { margin: 0; font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-bold); line-height: 1.35; color: var(--pc-text) }
+.pc-side-empty-text { margin: 0; font-size: var(--pc-fs-md); line-height: 1.5; color: var(--pc-text-muted) }
 /* Viewers: the pinned notes read as part of the page, a quieter panel than the editor's. */
 .pc-side--notes:not(:has(.pc-side-tabs)) { background: var(--pc-surface) }
-.pc-side--notes:not(:has(.pc-side-tabs)) .pc-side-bar { background: transparent; border-bottom: 0; min-height: 52px; padding-top: 6px }
+.pc-side--notes:not(:has(.pc-side-tabs)) .pc-side-bar { min-height: 52px; padding-top: 6px; border-bottom: 0; background: transparent }
 .pc-side--notes:not(:has(.pc-side-tabs)) .pc-side-body { padding-top: 6px }
-.pc-side-scrim { display: none }
 /* Header buttons light up while their tab is open. */
-.pc-hdr-on { color: var(--pc-link) !important; background: color-mix(in srgb, var(--pc-link) 12%, transparent); border-radius: 8px }
+.pc-hdr-on { color: var(--pc-link) !important; background: var(--pc-primary-soft); border-radius: var(--pc-radius-control) }   /* beats Tailwind text colors */
 
 @media (min-width: 1100px) {
-  /* The guide's column, the same width. */
-  .pc-home--side .pc-side { align-self: stretch }
+  .pc-home--side .pc-side { align-self: stretch }   /* the guide's column, the same width */
   .pc-side--stats, .pc-side--history { min-height: 560px }
+}
+/* Docked between 1100 and 1279px the column is narrower: tighter tabs, still no scrolling. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .pc-side-tabs .pc-tab { padding: 0 5px; font-size: var(--pc-fs-sm) }
+  .pc-side-tab--icon { width: 34px }
+  .pc-side-close { width: 30px }
 }
 @media (max-width: 1099px) {
   .pc-side { position: fixed; z-index: 900; min-height: 0; box-shadow: var(--pc-shadow-xl) }
@@ -1097,526 +995,292 @@ select.pc-set-input { padding-right: 6px; text-overflow: ellipsis }
   .pc-side { top: 12px; right: 12px; bottom: 12px; width: min(420px, calc(100vw - 24px)) }
 }
 @media (max-width: 767px) {
-  .pc-side { left: 0; right: 0; bottom: 0; height: min(64vh, 560px); height: min(64dvh, 560px); border-radius: 18px 18px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom) }
+  .pc-side { left: 0; right: 0; bottom: 0; height: min(64vh, 560px); height: min(64dvh, 560px); padding-bottom: env(safe-area-inset-bottom);
+    border-bottom: 0; border-radius: var(--pc-radius-dialog) var(--pc-radius-dialog) 0 0 }
   .pc-side-handle { display: flex; justify-content: center; flex: none; padding: 8px 0 2px }
   .pc-side-handle::before { content: ""; width: 40px; height: 5px; border-radius: 3px; background: var(--pc-line) }
   .pc-side-bar { background: transparent; padding: 0 6px 0 10px }
-  .pc-side-tab { font-size: 15px; padding: 0 11px; min-height: 44px }
+  .pc-side-tabs .pc-tab { min-height: var(--pc-h-lg); font-size: var(--pc-fs-lg) }
   .pc-side-body { padding: 16px 16px 24px }
-  .pc-side-notes-input { font-size: 16px }   /* iOS zooms smaller fields */
+  .pc-side-notes-input { font-size: var(--pc-fs-lg) }   /* iOS zooms into smaller fields */
 }
 @media (prefers-reduced-motion: no-preference) {
-  @media (max-width: 767px) { .pc-side { animation: pc-sheet-in .2s var(--pc-ease, ease-out) } }
+  @media (max-width: 767px) { .pc-side { animation: pc-sheet-in .2s var(--pc-ease) } }
 }
 @keyframes pc-sheet-in { from { transform: translateY(24px); opacity: .6 } to { transform: none; opacity: 1 } }
 
-/* Share tab: four plain sections, not boxes in a box. Title, one plain line, the link and its button. */
-.pc-share-card { padding: 16px 0; border-top: 1px solid var(--pc-line) }
-.pc-share-card:first-child { border-top: 0; padding-top: 0 }
-.pc-share-card h4 { font-size: 15px; font-weight: 700; margin-bottom: 4px !important; color: var(--pc-text) }
-.pc-share-card h4 svg { color: var(--pc-link) }
-.pc-share-desc { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--pc-text-muted) }
-.pc-share-card input[readonly] { border-radius: 8px !important; font-size: 13px !important; background: var(--pc-soft) !important; color: var(--pc-text) }
-.pc-share-card button.bg-blue-500 { border-radius: 8px !important }
-.pc-share-card .grid, .pc-side .grid.gap-4 { gap: 0 !important }
-/* Share: one compact row per link. Icon, bold label, a one-line hint, the short address, its buttons.
-   The read-only link's Copy is the tab's main action; everything else is secondary. */
-.pc-share-item { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--pc-line) }
-.pc-share-item:first-child { border-top: 0; padding-top: 2px }
-.pc-share-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--pc-link) }
-.pc-share-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px }
-.pc-share-label { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--pc-text) }
-.pc-share-hint { margin: 0; font-size: 13px; line-height: 1.4; color: var(--pc-text-muted) }
-.pc-share-addr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--pc-text-muted); font-family: var(--pc-font-mono) }
-.pc-share-acts { flex: none; display: flex; gap: 6px; align-self: center }
-.pc-share-copy { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border: 1px solid var(--pc-field); border-radius: 8px; background: var(--pc-bg); color: var(--pc-text); font: 600 13px/1 var(--pc-font); cursor: pointer; white-space: nowrap }
-.pc-share-copy svg { width: 16px; height: 16px }
-.pc-share-icon { width: 32px; padding: 0 }
-.pc-share-copy:hover { background: var(--pc-hover) }
-.pc-share-copy:focus-visible, .pc-share-app:focus-visible, .pc-share-sub:focus-visible, .pc-share-more-btn:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
-.pc-share-copy:disabled { opacity: .5; cursor: default }
-.pc-share-copy--primary { border-color: var(--pc-link); background: var(--pc-link); color: var(--pc-bg) }
-.pc-share-copy--primary:hover:not(:disabled) { border-color: var(--pc-link-hover); background: var(--pc-link-hover) }
-.pc-share-apps { display: flex; align-items: center; gap: 6px; margin-top: 6px }
-.pc-share-app { display: inline-grid; place-items: center; height: 30px; padding: 0 11px; border: 1px solid var(--pc-field); border-radius: 8px; color: var(--pc-text) !important; font-size: 13px; font-weight: 600; text-decoration: none !important }
-.pc-share-app:hover { background: var(--pc-hover) }
-.pc-share-sub { margin-left: 4px; font-size: 13px; font-weight: 500; color: var(--pc-link) !important; text-decoration: none !important }
-.pc-share-sub:hover { text-decoration: underline !important }
-/* Pro, unlocked: two lines and a link, a soft blue well. */
-.pc-share-pro { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 6px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--pc-link) 9%, var(--pc-bg)) }
-.pc-share-pro b { font-size: 14px; color: var(--pc-text) }
-.pc-share-pro span { font-size: 13px; line-height: 1.4; color: var(--pc-text-2) }
-.pc-share-pro .pc-pro-link { margin-top: 4px; padding: 0; border: 0; background: none; font-weight: 700; cursor: pointer; font-family: var(--pc-font) }
-/* "More sharing options": the rarely used links, same rows, quieter. */
-.pc-share-more-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 0; border: 0; background: none; color: var(--pc-link); font: 600 13.5px var(--pc-font); cursor: pointer }
-.pc-share-more-btn svg { transition: transform var(--pc-dur-fast) var(--pc-ease) }
-.pc-share-more { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--pc-line) }
-.pc-share-row { display: flex; align-items: center; justify-content: space-between; gap: 12px }
-.pc-share-row .pc-share-label { font-size: 13.5px; font-weight: 600 }
-.pc-share-hint.pc-share-warn { color: var(--pc-warning) }
-.pc-share-slug { display: flex; flex-direction: column; gap: 4px }
-.pc-share-link { display: flex; gap: 6px }
-.pc-share-url { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--pc-field); border-radius: 8px; background: var(--pc-bg); color: var(--pc-text); font: 400 13px var(--pc-font) }
-.pc-share-url:focus { outline: none; border-color: var(--pc-link); box-shadow: var(--pc-focus-ring) }
+/* ---- Notes: read first; Edit sits top-right and the text flows beside it ------------------- */
+.pc-side-notes { display: flex; flex-direction: column; gap: 8px; height: 100% }
+.pc-side-notes-input { flex: 1; min-height: 220px; resize: none; line-height: 1.55 }
+.pc-side-notes-read { font-size: var(--pc-fs-md); line-height: 1.6; color: var(--pc-text); overflow-wrap: anywhere }
+.pc-side-notes-read a { color: var(--pc-link) }
+.pc-side-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px }
+.pc-notes-edit { float: right; margin: -4px -4px 6px 12px }
 
-/* Draft tag in the address bar, beside Save & share: where the action is, not a line under the grid. */
-.pc-draft-chip { flex: none; margin-right: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
-  color: var(--pc-warning); background: var(--pc-warning-soft); cursor: help }
-.pc-draft-note > span:first-child { display: none }
+/* ---- Share: every link visible, and the link itself is the copy button (.pc-link-field) ----- */
+.pc-links { display: flex; flex-direction: column; gap: 12px }
+.pc-link-item { display: flex; flex-direction: column; gap: 6px }
+.pc-link-head { display: flex; align-items: center; gap: 8px; min-height: 22px }
+.pc-share-label { margin: 0; font-size: var(--pc-fs-md); font-weight: 650; line-height: 1.35; color: var(--pc-text) }
+.pc-link-extra { margin-left: auto; padding: 2px 0; border: 0; background: none; color: var(--pc-link); font: var(--pc-fw-semibold) var(--pc-fs-sm)/1 var(--pc-font); cursor: pointer }
+.pc-link-extra:hover { text-decoration: underline }
+.pc-link-extra--quiet { margin: 0 0 0 auto; align-self: center; color: var(--pc-text-muted); font-weight: var(--pc-fw-medium) }
+.pc-link-row { display: flex; gap: 6px }
+.pc-link-share svg { width: 17px; height: 17px }
+.pc-share-link { display: flex; gap: 6px }   /* renaming the view-only link: prefix, field, Save */
+.pc-link-prefix { flex: none; align-self: center; color: var(--pc-text-muted); font-size: var(--pc-fs-sm) }
+.pc-link-help { padding: 10px 12px; border-radius: var(--pc-radius-control); background: var(--pc-soft); color: var(--pc-text-muted); font-size: var(--pc-fs-sm); line-height: 1.5 }
+.pc-link-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 6px 0 0 }
+.pc-link-help dd { margin: 0 }
+.pc-link-help code { font: var(--pc-fw-medium) var(--pc-fs-xs) var(--pc-font-mono); color: var(--pc-text) }
+.pc-links-sec { display: flex; flex-direction: column; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--pc-line) }
+.pc-share-more-title { margin: 0 0 8px; font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-bold); letter-spacing: .05em; text-transform: uppercase; color: var(--pc-text-muted) }
+.pc-share-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
+.pc-share-app { gap: 4px; padding: 0 8px }
+.pc-app-ext { width: 12px; height: 12px; opacity: .55; flex: none }
+.pc-share-app:hover .pc-app-ext { opacity: 1 }
+/* Go Pro: the benefits as a short checked list, in a soft blue well. */
+.pc-gopro { margin-top: 14px; padding: 12px 14px; border-radius: var(--pc-radius-card); background: color-mix(in srgb, var(--pc-link) 9%, var(--pc-bg)) }
+.pc-gopro-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px }
+.pc-gopro-head b { font-size: var(--pc-fs-md); color: var(--pc-text) }
+.pc-gopro-price { color: var(--pc-text-2); font-size: var(--pc-fs-sm); line-height: 1.4 }
+.pc-gopro-btn { margin-left: auto }
+.pc-gopro-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: var(--pc-fs-sm); line-height: 1.35; color: var(--pc-text-2) }
+.pc-gopro-list li { display: flex; gap: 6px; align-items: flex-start }
+.pc-gopro-list svg { width: 13px; height: 13px; flex: none; margin-top: 2px; color: var(--pc-link) }
+.pc-gopro-list b { color: var(--pc-text); font-weight: var(--pc-fw-semibold) }
+.pc-gopro-trial { display: block; margin: 8px 0 0; padding: 0; border: 0; background: none; color: var(--pc-link); font: var(--pc-fw-semibold) var(--pc-fs-sm)/1.35 var(--pc-font); cursor: pointer; text-align: left }
+.pc-gopro-trial:hover { text-decoration: underline }
 
-/* Header (desktop): logo + Add event | title | the calendar's actions + address. Labeled buttons, one height. */
-.pc-hdr-actions { display: flex; align-items: center; gap: 2px; margin-right: 10px }
-.pc-hdr-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none;
-  color: var(--pc-text-muted); font: 500 13px/1 var(--pc-font); white-space: nowrap; cursor: pointer }
-.pc-hdr-btn:hover { color: var(--pc-text); background: var(--pc-hover) }
-.pc-hdr-icon { width: 34px; padding: 0; justify-content: center }
-@media (max-width: 1499px) { .pc-hdr-btn span { display: none } .pc-hdr-btn { width: 34px; padding: 0; justify-content: center } }
+/* ---- Activity: day headings, then one row per change: dot, what, detail · time, Undo -------- */
+.pc-act-lead { margin-bottom: 6px }
+.pc-act-day-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font-size: var(--pc-fs-caption); font-weight: var(--pc-fw-bold); letter-spacing: var(--pc-tracking-caps); text-transform: uppercase; color: var(--pc-text-muted) }
+.pc-act-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--pc-line) }
+.pc-act-dot { flex: none; width: 9px; height: 9px; margin-top: 6px; border-radius: 50% }
+.pc-act-main { flex: 1; min-width: 0 }
+.pc-act-what { font-size: var(--pc-fs-md); font-weight: var(--pc-fw-semibold); line-height: 1.4; color: var(--pc-text); overflow-wrap: anywhere }
+.pc-act-detail, .pc-act-list { font-size: var(--pc-fs-sm); line-height: 1.45; color: var(--pc-text-muted) }
+.pc-act-list { margin: 2px 0 0; padding: 0; list-style: none }
+.pc-act-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pc-act-undo { align-self: center }
+.pc-act-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 0; border: 0; background: none; color: var(--pc-link); font: var(--pc-fw-semibold) var(--pc-fs-sm) var(--pc-font); cursor: pointer }
+.pc-act-more:focus-visible { outline: var(--pc-focus-outline); outline-offset: 2px }
+/* The tab label is the title: the Pro Stats view's own heading stays for screen readers only. */
+.pc-side .pc-insight-head .pc-insight-title#pro-stats-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+.pc-side .pc-insight-head { margin-right: 0 }
+
+/* ---- Stats for a free calendar: two counts side by side, then a compact "More with Pro" ------ */
+.pc-free-stats { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 4px }
+.pc-free-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pc-space-2) }
+.pc-free-tile { display: flex; flex-direction: column; gap: 2px }   /* + .pc-card */
+.pc-free-num { color: var(--pc-text); font-size: var(--pc-fs-3xl); font-weight: var(--pc-fw-bold); line-height: var(--pc-lh-tight); letter-spacing: var(--pc-tracking-tight); font-variant-numeric: tabular-nums }
+.pc-free-label { color: var(--pc-text-2); font-size: var(--pc-fs-small); font-weight: var(--pc-fw-semibold) }
+.pc-free-tile .pc-stat-delta { margin-top: 2px }
+.pc-free-fine { margin: 0; color: var(--pc-text-muted); font-size: var(--pc-fs-caption) }
+.pc-stats-teaser { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 0 }
+.pc-free-stats + .pc-stats-teaser { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--pc-line) }
+.pc-stats-teaser .pc-btn { margin-top: 4px }
+.pc-stats-more { margin: 0; color: var(--pc-text); font-size: var(--pc-fs-md); font-weight: var(--pc-fw-semibold) }
+.pc-stats-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none }
+.pc-stats-list li { display: flex; align-items: flex-start; gap: 10px; font-size: var(--pc-fs-sm); line-height: 1.4; color: var(--pc-text-2) }
+.pc-stats-list b { color: var(--pc-text); font-weight: var(--pc-fw-semibold) }
+.pc-stats-list svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--pc-link) }
+/* On a draft: an example, visibly marked, so people see what they'll get. */
+.pc-stats-sample { position: relative }
+.pc-stats-sample .pc-free-tiles { opacity: .92 }
+.pc-sample-tag { align-self: flex-start; margin-bottom: 8px }
+.pc-sample-bars { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 6px; height: 72px; margin: 14px 0 4px; padding: 0 2px }
+.pc-sample-bars span { display: block; border-radius: 5px 5px 2px 2px; background: color-mix(in srgb, var(--pc-link) 55%, transparent) }
+.pc-sample-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; color: var(--pc-text-muted); font-size: var(--pc-fs-2xs); text-align: center }
+.pc-stats-sample .pc-btn { margin-top: 12px }
+
+/* ---- Settings: one page, two labeled sections; compact fields, labels above, two columns ---- */
+.pc-set { display: flex; flex-direction: column; gap: 14px; font-size: var(--pc-fs-md); color: var(--pc-text) }
+.pc-set-pane { display: flex; flex-direction: column; gap: 14px }
+.pc-set-pane + .pc-set-pane { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--pc-line) }
+.pc-set-h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-bold); letter-spacing: var(--pc-tracking-caps); text-transform: uppercase; color: var(--pc-text-muted) }
+.pc-set-h span { font-weight: var(--pc-fw-medium); letter-spacing: 0; text-transform: none; font-size: var(--pc-fs-xs); opacity: .8 }
+.pc-set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px }
+.pc-set-wide { grid-column: 1 / -1 }
+.pc-set-field { min-width: 0; margin-bottom: 8px }
+.pc-set-label { display: block; margin-bottom: 4px; font-size: var(--pc-fs-sm); font-weight: var(--pc-fw-semibold); color: var(--pc-text) }
+.pc-set-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px }
+.pc-set-pair { display: flex; gap: 6px }
+.pc-set-pair .pc-set-num { flex: none; width: 64px }
+.pc-set-link { padding: 0; border: 0; background: none; color: var(--pc-link); font: var(--pc-fw-medium) var(--pc-fs-sm) var(--pc-font); cursor: pointer }
+.pc-set-link:hover { text-decoration: underline }
+.pc-set-add { margin-top: 8px }
+.pc-set-check { display: flex; align-items: center; gap: 8px; font-size: var(--pc-fs-md); cursor: pointer }
+.pc-set-check input { width: 16px; height: 16px; accent-color: var(--pc-link) }
+.pc-set-check--cell { align-self: end; height: var(--pc-h-sm); margin: 0 0 8px; font-size: var(--pc-fs-sm); white-space: nowrap }
+/* Colors and labels: two columns of swatch + name. The swatch is the color picker. */
+.pc-set-colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px }
+.pc-set-color { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.pc-set-swatch { position: relative; flex: none; width: 20px; height: 20px; border-radius: 50%; cursor: pointer }
+.pc-set-swatch:hover, .pc-set-swatch:focus-within { box-shadow: 0 0 0 2px var(--pc-bg), 0 0 0 4px var(--pc-link) }
+.pc-set-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+
+/* =========================================================================================
+   Header (desktop, 768px+): logo + Add event | title | the calendar's actions + address.
+   One 60px bar, every control on one center line. The right column (actions + address) and
+   the left (logo + Add event) never shrink, so nothing overlaps; the title takes what's left
+   in the middle and truncates. Phones have their own header ([data-testid="mobile-header"]).
+   ========================================================================================= */
+.pc-wordmark, .pc-m-wordmark { color: var(--pc-brand) }   /* the logo's own indigo, so icon and name read as one mark */
 [data-testid="desktop-title-area"] { overflow: hidden }
 [data-testid="desktop-title-area"] h1, [data-testid="desktop-title-area"] div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pc-hdr-btn svg, .pc-hdr-btn icon, .pc-hdr-btn icon svg { width: 18px !important; height: 18px !important; flex: none; display: block }
-
-/* With the guide beside the calendar, it already says "Click a day": no second prompt over the grid. */
-.pc-home-split:has(.pc-home-aside) .pc-grid-tip { display: none }
-
-/* Header layout: three columns. The right one (actions + address) never shrinks, so nothing overlaps;
-   the title takes what's left in the middle and truncates. Everything shares one 36px center line. */
-@media (min-width: 768px) {
-  topbar.md\:flex { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; column-gap: 16px; min-height: 52px; padding-bottom: 8px !important }
-  topbar > section { min-width: 0; height: 36px !important; display: flex; align-items: center }
-  topbar > section:last-child { justify-content: flex-end; flex-wrap: nowrap }
-  topbar > section:first-child { flex-direction: row !important }
-  [data-testid="desktop-title-area"] { justify-content: center; margin: 0 !important }
-  [data-testid="desktop-title-area"] h1, [data-testid="desktop-title-area"] > div, [data-testid="desktop-title-area"] .w-full { margin: 0 !important; line-height: 36px !important }
-  .pc-hdr-actions { flex: none; gap: 4px; margin-right: 12px; padding-right: 12px; border-right: 1px solid var(--pc-line) }
-  topbar > section:last-child > *:not(.pc-hdr-actions) { flex: none }
-}
-@media (min-width: 768px) {
-  [data-testid="desktop-title-area"] > *, [data-testid="desktop-title-area"] .w-full { display: flex; align-items: center; height: 36px }
-}
-
-/* ---- Header, clean-room (desktop): one 60px bar, a hairline under it, edges aligned with the
-   calendar card and the panel, every control 36px on one center line, even 12/20px gaps. ---- */
-@media (min-width: 768px) {
-  topbar.md\:flex { min-height: 60px; padding: 0 4px 0 !important; margin: 0 0 10px; border-bottom: 1px solid var(--pc-line); column-gap: 24px }
-  topbar > section { height: 60px !important }
-  topbar logo { height: 36px !important }
-  topbar logo img { width: 28px !important; height: 28px !important; margin-right: 8px !important }
-  .pc-wordmark { font-size: 18px; font-weight: 800; letter-spacing: -.01em; color: var(--pc-link) }
-  topbar logo .text-\[10px\] { display: none !important }               /* the tiny tagline under the wordmark */
-  topbar buttonarea { margin-left: 20px !important }
-  topbar buttonarea button, topbar buttonarea .pc-add-btn { height: 34px }
-  [data-testid="desktop-title-area"] h1, [data-testid="desktop-title-area"] > div { font-size: 16px; font-weight: 700 }
-  .pc-hdr-actions { gap: 2px; margin-right: 14px; padding-right: 14px }
-  topbar > section:last-child > *:last-child { margin-right: 0 }
-}
-@media (min-width: 768px) {
-  topbar > section:first-child { align-items: center !important }
-  topbar > section:first-child > logo, topbar > section:first-child > buttonarea { align-self: center; margin-top: 0 !important }
-}
+/* "+ Add event": the one primary action on the left, a tinted button. */
+.pc-add-event { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px 4px 10px; border: 1px solid color-mix(in srgb, var(--pc-link) 45%, transparent); border-radius: var(--pc-radius-pill);
+  background: transparent; color: var(--pc-link); font-size: var(--pc-fs-sm); font-weight: var(--pc-fw-semibold); line-height: var(--pc-lh-tight); white-space: nowrap;
+  transition: background var(--pc-dur-fast) var(--pc-ease), border-color var(--pc-dur-fast) var(--pc-ease) }
+.pc-add-event-plus { font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-medium); line-height: 1 }
+button:hover > .pc-add-event { background: color-mix(in srgb, var(--pc-link) 10%, transparent); border-color: var(--pc-link) }
+.pc-add-event-kbd { margin-left: 6px }   /* its Cmd/Ctrl+E (.pc-kbd), wide screens only */
+@media (max-width: 1099px) { .pc-add-event-kbd { display: none } }   /* the centered title needs the room */
+/* The calendar's actions: one toolbar group (soft well, 1px line) of 32px buttons; the open panel's
+   button is raised like a selected segment. */
+.pc-hdr-actions { display: flex; align-items: center; gap: 2px; margin-right: 10px }
+.pc-hdr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 10px; border: 0; border-radius: var(--pc-radius-control); background: none;
+  color: var(--pc-text-muted); font: var(--pc-fw-medium) var(--pc-fs-sm)/1 var(--pc-font); white-space: nowrap; cursor: pointer }
+.pc-hdr-btn:hover { color: var(--pc-text); background: var(--pc-hover) }
+.pc-hdr-icon { width: 34px; padding: 0 }
+.pc-hdr-btn svg, .pc-hdr-btn icon, .pc-hdr-btn icon svg { width: 18px !important; height: 18px !important; flex: none; display: block }   /* beats the icon component's own size */
+@media (max-width: 1499px) { .pc-hdr-btn span { display: none } .pc-hdr-btn { width: 34px; padding: 0 } }
 /* Notes keeps its label (no universal icon for it); only "Edited … ago" folds to its clock icon. */
 @media (min-width: 1100px) and (max-width: 1499px) {
   .pc-hdr-btn[aria-label="Toggle notes"] { width: auto; padding: 0 10px }
   .pc-hdr-btn[aria-label="Toggle notes"] span { display: inline }
 }
-
-/* ---- Header controls as real buttons (tokens only). ----
-   Add event: the one primary action on the left, a tinted 36px button.
-   Right: one toolbar group (soft well, 1px line, 12px radius) of 32px buttons; the open panel's
-   button is raised like a selected segment. */
 @media (min-width: 768px) {
-  topbar [data-testid="desktop-add-event-button"] { padding: 0 !important; border-radius: 10px }
-  topbar .pc-add-event { height: 36px; padding: 0 14px 0 11px; gap: 6px; border: 0; border-radius: 10px;
-    background: color-mix(in srgb, var(--pc-link) 13%, transparent); color: var(--pc-link); font-size: 14px; font-weight: 600 }
-  topbar .pc-add-event-plus { font-size: 18px; font-weight: 500; margin-top: -1px }
+  /* Three columns. Tailwind's md:flex on the element is replaced, hence !important. */
+  topbar.md\:flex { display: grid !important; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; column-gap: 24px;
+    min-height: 60px; margin: 0 0 4px; padding: 0 4px !important; border-bottom: 0 }
+  topbar > section { min-width: 0; height: 60px !important; display: flex; align-items: center }
+  topbar > section:first-child { flex-direction: row !important; align-items: center !important }
+  topbar > section:first-child > logo, topbar > section:first-child > buttonarea { align-self: center; margin-top: 0 !important }
+  topbar > section:last-child { justify-content: flex-end; flex-wrap: nowrap }
+  topbar > section:last-child > *:not(.pc-hdr-actions) { flex: none }
+  topbar > section:last-child > *:last-child { margin-right: 0 }
+  topbar logo { height: 36px !important }
+  topbar logo img { width: 28px !important; height: 28px !important; margin-right: 8px !important }
+  .pc-wordmark { font-size: var(--pc-fs-xl); font-weight: 800; letter-spacing: -.01em }
+  topbar logo .text-\[10px\] { display: none !important }   /* the tiny tagline under the wordmark */
+  topbar buttonarea { margin-left: 20px !important }
+  topbar buttonarea button { height: 34px }
+  [data-testid="desktop-title-area"] { justify-content: center; margin: 0 !important }
+  [data-testid="desktop-title-area"] > *, [data-testid="desktop-title-area"] .w-full { display: flex; align-items: center; height: 36px }
+  [data-testid="desktop-title-area"] h1, [data-testid="desktop-title-area"] > div, [data-testid="desktop-title-area"] .w-full { margin: 0 !important; line-height: 36px !important }
+  [data-testid="desktop-title-area"] h1, [data-testid="desktop-title-area"] > div { font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-bold) }
+
+  topbar [data-testid="desktop-add-event-button"] { padding: 0 !important; border-radius: var(--pc-radius-control) }
+  topbar [data-testid="desktop-add-event-button"]:focus-visible { outline: var(--pc-focus-outline); outline-offset: 2px }
+  topbar .pc-add-event { height: var(--pc-h-md); padding: 0 14px 0 11px; gap: 6px; border: 0; border-radius: var(--pc-radius-control);
+    background: color-mix(in srgb, var(--pc-link) 13%, transparent); font-size: var(--pc-fs-md) }
+  topbar .pc-add-event-plus { font-size: var(--pc-fs-xl); margin-top: -1px }
   topbar button:hover > .pc-add-event { background: color-mix(in srgb, var(--pc-link) 20%, transparent) }
-  topbar [data-testid="desktop-add-event-button"]:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
 
-  .pc-hdr-actions { padding: 3px; gap: 2px; margin-right: 12px; border: 1px solid var(--pc-line); border-right: 1px solid var(--pc-line) !important;
-    border-radius: 12px; background: var(--pc-soft) }
-  .pc-hdr-btn { height: 32px; border-radius: 9px; color: var(--pc-text-2); font-weight: 500 }
+  .pc-hdr-actions { flex: none; padding: 3px; margin-right: 12px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-card); background: var(--pc-soft) }
+  .pc-hdr-btn { height: var(--pc-h-sm); border-radius: calc(var(--pc-radius-card) - 3px); color: var(--pc-text-2) }   /* concentric with the well */
   .pc-hdr-btn svg { stroke-width: 1.9 }
-  .pc-hdr-icon { width: 32px }
+  .pc-hdr-icon { width: var(--pc-h-sm) }
   .pc-hdr-btn:hover { background: color-mix(in srgb, var(--pc-text) 7%, transparent); color: var(--pc-text) }
-  .pc-hdr-btn:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 1px }
+  .pc-hdr-btn:focus-visible { outline: var(--pc-focus-outline); outline-offset: 1px }
   .pc-hdr-btn.pc-hdr-on { background: var(--pc-bg); color: var(--pc-link) !important; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 0 0 1px var(--pc-line) }
-  @media (max-width: 1499px) { .pc-hdr-btn:not([aria-label="Toggle notes"]) { width: 32px } }
 }
+@media (min-width: 768px) and (max-width: 1499px) { .pc-hdr-btn:not([aria-label="Toggle notes"]) { width: var(--pc-h-sm) } }
+/* 768-959px: "+ Add event" folds to its "+" (the name stays for screen readers), and under 900px
+   the wordmark gives way to the logo alone, so the logo, the centered title and the address pill
+   each keep their own room instead of overlapping (the title truncates; it never runs under). */
+@media (min-width: 768px) and (max-width: 899px) { topbar .pc-wordmark { display: none } }
+@media (min-width: 768px) and (max-width: 959px) {
+  topbar .pc-add-event { width: var(--pc-h-md); padding: 0; justify-content: center }
+  .pc-add-event-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+  topbar buttonarea { margin-left: 12px !important }
+  topbar.md\:flex { column-gap: 16px }
+}
+/* The address pill: a labeled Share button, and the Draft tag beside Save & share. */
+.pc-pill-share-btn { padding: 0 12px }
+.pc-pill-share-btn.pc-hdr-on { background: var(--pc-primary); color: var(--pc-on-primary) !important }   /* stays filled while Share is open */
+.pc-draft-chip { margin-right: 6px; letter-spacing: .02em; cursor: help }   /* + .pc-tag */
+/* The calendar's name: a pill on hover with a pencil, so it reads as editable. An unnamed calendar
+   says "Name this calendar", muted, with the pencil always showing. (CalendarTitle.js) */
+.pc-title-edit { position: relative; cursor: pointer; padding: 4px 30px 4px 12px !important; border-radius: var(--pc-radius-control); transition: background .15s }   /* beats Tailwind padding */
+.pc-title-edit::after { content: ""; position: absolute; right: 9px; top: 50%; width: 14px; height: 14px; margin-top: -7px; opacity: 0; transition: opacity .15s;
+  background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3C/svg%3E") center / contain no-repeat }
+.pc-title-edit:hover { background: color-mix(in srgb, var(--pc-text) 7%, transparent) }
+.pc-title-edit:hover::after, .pc-title-unnamed::after { opacity: .6 }
+.pc-title-unnamed { color: var(--pc-text-muted) !important; font-weight: var(--pc-fw-semibold) !important }   /* beats the heading's Tailwind classes */
+.pc-title-unnamed:hover { color: var(--pc-text) !important }
 
-/* Quick add: examples under the text box as quiet chips in the UI font; room between the two steps. */
-.pc-qa-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 22px }
-.pc-qa-try { font-size: 12px; font-weight: 600; color: var(--pc-text-muted); margin-right: 2px }
-.pc-qa-chip { height: 28px; padding: 0 11px; border: 1px solid var(--pc-line); border-radius: 999px; background: var(--pc-soft);
-  font: 500 12.5px/1 var(--pc-font); color: var(--pc-text-2); cursor: pointer; white-space: nowrap }
-.pc-qa-chip:hover { border-color: var(--pc-link); color: var(--pc-link) }
-/* Quick add: All day is a switch; while on, the time inputs stay (blank, dimmed) so the dialog keeps its height. */
-.pc-qa-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--pc-text); cursor: pointer; user-select: none }
-.pc-qa-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none }
-.pc-qa-switch-track { position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px; background: color-mix(in srgb, var(--pc-text-muted) 40%, transparent);
-  border: 1px solid transparent; transition: background var(--pc-dur-fast, .12s) var(--pc-ease, ease) }
-.pc-qa-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform var(--pc-dur-fast, .12s) var(--pc-ease, ease) }
-.pc-qa-switch input:checked + .pc-qa-switch-track { background: var(--pc-link); border-color: var(--pc-link) }
-.pc-qa-switch input:checked + .pc-qa-switch-track::after { transform: translateX(14px) }
-.pc-qa-switch input:focus-visible + .pc-qa-switch-track { outline: 2px solid var(--pc-link); outline-offset: 2px }
-.pc-qa-dialog .pc-qa-time:disabled { opacity: .45; cursor: not-allowed }
-/* Quick add: a named color is a chip with its name (like .pc-filter-chip), picked like a radio. */
-.pc-qa-type { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 100%; padding: 0 10px 0 8px; border-radius: 999px;
-  border: 1px solid var(--pc-line); background: var(--pc-bg); color: var(--pc-text); font: 500 12.5px/1 var(--pc-font); white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis }
-.pc-qa-type::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dot) }
-.pc-qa-type:hover { border-color: var(--dot) }
-.pc-qa-type.is-selected { border-color: var(--pc-link); box-shadow: 0 0 0 1px var(--pc-link); background: color-mix(in srgb, var(--pc-link) 10%, var(--pc-bg)) }
-/* Phone header "+": the desktop "+ Add event" pill's tint as a 34px circle (44px tap area via the halo). */
-.pc-m-add { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
-  margin-right: 4px; border-radius: 999px; background: color-mix(in srgb, var(--pc-link) 14%, transparent); color: var(--pc-link) }
-.pc-m-add::after { content: ""; position: absolute; inset: -6px; border-radius: 999px }
+/* ---- Phone header: "+" as a tinted 34px circle (44px tap area via the halo) ----------------- */
+.pc-m-add { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-right: 4px;
+  border-radius: var(--pc-radius-pill); background: color-mix(in srgb, var(--pc-link) 14%, transparent); color: var(--pc-link) }
+.pc-m-add::after { content: ""; position: absolute; inset: -6px; border-radius: var(--pc-radius-pill) }
 .pc-m-add svg { width: 20px; height: 20px }
 .pc-m-add:active { transform: scale(.94) }
-.pc-m-add:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 2px }
-/* Narrow phones (iPhone SE/mini): the centered title met the "+" and the wordmark. Keep the logo, drop the
-   wordmark, and give the title a little less room so logo, title, notes, +, share and menu all fit. */
+.pc-m-add:focus-visible { outline: var(--pc-focus-outline); outline-offset: 2px }
+/* Narrow phones (iPhone SE/mini): logo, title, notes, +, share and menu all fit; under 350px the
+   wordmark goes. */
 @media (max-width: 379px) {
-  .pc-m-add { width: 32px; height: 32px; margin-right: 0 }
+  .pc-m-add { width: var(--pc-h-sm); height: var(--pc-h-sm); margin-right: 0 }
   [data-testid="mobile-header"] .pc-m-title { max-width: 96px }
 }
 @media (max-width: 349px) { [data-testid="mobile-header"] .pc-m-wordmark { display: none } }
-/* Phones: the dialog fits the screen (w-full + mx-4 made it 32px too wide, and a 176px date plus a 128px
-   time field didn't fit beside the labels), so no sideways scroll. Date stretches, time keeps a fixed width. */
+
+/* =========================================================================================
+   Quick add (components/QuickAddDialog.js): describe it, then check the details
+   ========================================================================================= */
+.pc-qa-step { display: flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--pc-primary); color: var(--pc-on-primary); font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-bold) }
+.pc-qa-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 22px }
+.pc-qa-try { margin-right: 2px; font-size: var(--pc-fs-xs); font-weight: var(--pc-fw-semibold); color: var(--pc-text-muted) }
+/* All day is a switch (.pc-switch); while on, the times stay (blank, dimmed) so the height holds. */
+.pc-qa-dialog .pc-qa-time:disabled { opacity: .45; cursor: not-allowed }
+/* Phones: the dialog fits the screen, so no sideways scroll. Date stretches, time keeps its width. */
 @media (max-width: 639px) {
-  div.pc-qa-dialog { width: auto; flex: 1 1 auto; min-width: 0; margin: 0 12px; padding: 16px;
-    max-height: calc(100dvh - 24px); overflow-y: auto; overflow-x: hidden }
+  div.pc-qa-dialog { width: auto; flex: 1 1 auto; min-width: 0; margin: 0 12px; padding: 16px; max-height: calc(100dvh - 24px); overflow-y: auto; overflow-x: hidden }
   .pc-qa-dialog .pc-qa-fields { padding-left: 0 }
   .pc-qa-dialog .pc-qa-date { width: auto; flex: 1 1 0; min-width: 0 }
   .pc-qa-dialog .pc-qa-time { width: 6.75rem; min-width: 0 }
-  .pc-qa-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis }
 }
 
-/* No hairline under the header: the calendar card's own edge separates them (one line, not three). */
-@media (min-width: 768px) { topbar.md\:flex { border-bottom: 0 !important; margin-bottom: 4px } }
-
-/* Wordmark in the logo's own indigo (pastecal.logo.svg #3f51b5), so icon and name read as one mark.
-   Dark mode brightens the icon (dark:brightness-150), so the name lightens to match. */
-.pc-wordmark { color: #3f51b5 !important }
-:root[data-theme="dark"] .pc-wordmark { color: #8f9cff !important }
-
-/* "Start from" templates, homepage draft only (index.html .pc-tpl, app.js applyTemplate): a row of chips
-   above the calendar, and after a pick a quiet nudge toward Save & share at its end, nearest the header's
-   button. In the page flow, never over the grid. On phones the chips scroll sideways in one row. */
-.pc-tpl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pc-space-2) var(--pc-space-4); margin: 0 0 var(--pc-space-2); min-height: 40px }
+/* =========================================================================================
+   Templates: "Start from" chips, homepage draft only (.pc-tpl, app.js applyTemplate), and after a
+   pick a quiet nudge toward Save & share. In the page flow, never over the grid; on phones the
+   chips scroll sideways in one row.
+   ========================================================================================= */
+.pc-tpl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pc-space-2) var(--pc-space-4); min-height: 40px; margin: 0 0 var(--pc-space-2) }
 .pc-tpl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0 }
-.pc-tpl-label { font-size: var(--pc-fs-body); font-weight: var(--pc-fw-semibold); color: var(--pc-text-2); margin-right: 2px }
-.pc-tpl-chip { flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-pill); background: var(--pc-bg);
-  color: var(--pc-text); font: var(--pc-fw-semibold) 13px/1 var(--pc-font); white-space: nowrap; cursor: pointer;
-  transition: background var(--pc-dur-fast) var(--pc-ease), border-color var(--pc-dur-fast) var(--pc-ease) }
-@media (hover: hover) { .pc-tpl-chip:hover { background: var(--pc-hover); border-color: var(--pc-text-muted) } }   /* no sticky gray after a tap */
-.pc-tpl-chip.is-on { background: var(--pc-text); border-color: var(--pc-text); color: var(--pc-bg) }
-.pc-tpl-chip:focus-visible, .pc-tpl-go:focus-visible, .pc-tpl-link:focus-visible, .pc-tpl-x:focus-visible { outline: none; box-shadow: var(--pc-focus-ring) }
-.pc-tpl-or { font-size: var(--pc-fs-body); color: var(--pc-text-muted); white-space: nowrap }
-.pc-tpl-link { flex: none; padding: 4px 6px; border: 0; border-radius: var(--pc-radius-md); background: none; color: var(--pc-link);
-  font: var(--pc-fw-semibold) 13.5px/1.2 var(--pc-font); white-space: nowrap; cursor: pointer }
+.pc-tpl-label { margin-right: 2px; font-size: var(--pc-fs-body); font-weight: var(--pc-fw-semibold); color: var(--pc-text-2) }
+.pc-tpl-link { flex: none; padding: 4px 6px; border: 0; border-radius: var(--pc-radius-control); background: none; color: var(--pc-link); font: var(--pc-fw-semibold) var(--pc-fs-sm)/1.2 var(--pc-font); white-space: nowrap; cursor: pointer }
 .pc-tpl-link:hover { color: var(--pc-link-hover); text-decoration: underline }
 .pc-tpl-note { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 0 auto; padding: 4px 4px 4px 14px;
-  border: 1px solid var(--pc-line); border-radius: var(--pc-radius-pill); background: var(--pc-soft); font-size: 13px; line-height: 1.35; color: var(--pc-text-muted) }
+  border: 1px solid var(--pc-line); border-radius: var(--pc-radius-pill); background: var(--pc-soft); font-size: var(--pc-fs-sm); line-height: 1.35; color: var(--pc-text-muted) }
 .pc-tpl-note b { color: var(--pc-text); font-weight: var(--pc-fw-semibold) }
-.pc-tpl-go { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: var(--pc-radius-pill); background: #2563eb; color: #fff;
-  font: var(--pc-fw-bold) 13px/1 var(--pc-font); white-space: nowrap; cursor: pointer }
-.pc-tpl-go:hover { background: #1d4ed8 }
-.pc-tpl-x { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none;
-  color: var(--pc-text-muted); font-size: 18px; line-height: 1; cursor: pointer }
+.pc-tpl-x { flex: none; display: grid; place-items: center; width: var(--pc-h-xs); height: var(--pc-h-xs); border: 0; border-radius: 50%; background: none; color: var(--pc-text-muted); font-size: var(--pc-fs-xl); line-height: 1; cursor: pointer }
 .pc-tpl-x:hover { background: var(--pc-hover); color: var(--pc-text) }
+.pc-tpl-link:focus-visible, .pc-tpl-x:focus-visible { outline: none; box-shadow: var(--pc-focus-ring) }
 @media (max-width: 767px) {
   .pc-tpl { display: block; margin: 0 0 var(--pc-space-2) }
   .pc-tpl-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
     margin: 0 calc(-1 * var(--pc-space-2)); padding: 2px var(--pc-space-2) }   /* to the screen edges: body has 8px */
   .pc-tpl-row::-webkit-scrollbar { display: none }
   .pc-tpl-label { flex: none; white-space: nowrap }
-  .pc-tpl-or { display: none }   /* the line under it says "Tap a day" */
   .pc-tpl-note { margin: 6px 0 0; padding: 10px 10px 10px 12px; border-radius: var(--pc-radius-lg); gap: var(--pc-space-2) }
   .pc-tpl-note > span { flex: 1 1 100%; padding-right: 28px }
   .pc-tpl-x { position: absolute; top: 4px; right: 4px }
 }
 
-/* Calendar name in the header: a pill on hover with a pencil, so it reads as editable. An unnamed
-   calendar says "Name this calendar", muted, with the pencil always showing. */
-.pc-title-edit { position: relative; cursor: pointer; padding: 4px 30px 4px 12px !important; border-radius: 10px; transition: background .15s }
-.pc-title-edit::after { content: ""; position: absolute; right: 9px; top: 50%; width: 14px; height: 14px; margin-top: -7px; opacity: 0; transition: opacity .15s;
-  background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3C/svg%3E") center / contain no-repeat }
-.pc-title-edit:hover { background: color-mix(in srgb, var(--pc-text) 7%, transparent) }
-.pc-title-edit:hover::after, .pc-title-unnamed::after { opacity: .6 }
-.pc-title-unnamed { color: var(--pc-text-muted) !important; font-weight: 600 !important }
-.pc-title-unnamed:hover { color: var(--pc-text) !important }
-
-/* Real words from users. */
-.pc-home-proof .pc-quote { font-size: 14px; line-height: 1.5; color: var(--pc-text-2); margin-bottom: 6px }
-.pc-home-proof .pc-quote i { display: block; font-style: normal; font-size: 12.5px; color: var(--pc-text-muted); margin-top: 2px }
-.pc-tour-quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px }
-.pc-tour-quotes blockquote { margin: 0; padding: 16px 18px; border-radius: 12px; background: var(--pc-soft); font-size: 16px; line-height: 1.5; color: var(--pc-text) }
-.pc-tour-quotes cite { display: block; margin-top: 8px; font-style: normal; font-size: 13px; color: var(--pc-text-muted) }
-@media (max-width: 640px) { .pc-tour-quotes { grid-template-columns: 1fr } }
-/* Recent calendars in the guide are cards, not links: no underline, a lift on hover instead. */
-.pc-home-recents a, .pc-home-recents a:hover, .pc-home-recents a * { text-decoration: none !important }
-.pc-home-recents a:hover { border-color: var(--pc-link) }
-
-/* Side panel tabs: five labeled tabs fit the column (tighter padding, 14px). */
-.pc-side-tabs .pc-side-tab { padding: 0 9px }
-@media (min-width: 1100px) and (max-width: 1279px) { .pc-side-tabs .pc-side-tab { padding: 0 7px; font-size: 13.5px } }
-
-/* Selects in the app: our own chevron with room for it, not the browser's arrow jammed at the edge. */
-.pc-side select, .pc-tpl select {
-  -webkit-appearance: none; appearance: none; padding-right: 34px !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 11px center; background-size: 16px 16px }
-:root[data-theme="dark"] .pc-side select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa3b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") }
-
-/* Share: each link is a visible field with its Copy and Share buttons beside it; no captions. */
-.pc-share-item .pc-share-acts { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 8px; width: 100% }
-.pc-share-field { flex: 1; min-width: 0; height: 36px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md);
-  background: var(--pc-bg); color: var(--pc-text); font: 500 13.5px/1 var(--pc-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all }
-.pc-share-item .pc-share-copy { height: 36px }
-.pc-share-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--pc-soft); color: var(--pc-text-muted); font-size: 11.5px; font-weight: 600; vertical-align: 2px }
-.pc-share-tag--warn { background: var(--pc-danger-soft); color: var(--pc-danger) }
-.pc-share-more-title { margin: 18px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--pc-text-muted) }
-/* Header address pill: a labeled Share button instead of a lone chevron. */
-.pc-pill-share-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--pc-link); color: var(--pc-on-accent) !important; font-weight: 600; font-size: 13px; border: 0 }
-.pc-pill-share-btn:hover { filter: brightness(1.08) }
-/* Five labeled tabs fit the narrow docked column too. */
-@media (min-width: 1100px) and (max-width: 1279px) { .pc-side-tabs .pc-side-tab { padding: 0 6px; font-size: 13px } .pc-side-close { width: 30px } }
-/* Search color filters: a named color shows its name (a chip with its dot); unnamed ones stay dots. */
-.pc-filter-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border-radius: 999px; border: 1px solid var(--pc-line);
-  background: var(--pc-bg); color: var(--pc-text); font: 500 12.5px/1 var(--pc-font); white-space: nowrap }
-.pc-filter-chip::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--dot); border: 2px solid var(--dot) }
-.pc-filter-chip.is-off { color: var(--pc-text-muted); text-decoration: line-through }
-.pc-filter-chip.is-off::before { background: transparent; border-style: dashed }
-/* Link rows: label on the first line, the field + buttons on their own full-width line below. */
-.pc-share-item { flex-wrap: wrap }
-.pc-share-item .pc-share-main { flex: 1 1 0; min-width: 0 }
-.pc-share-item .pc-share-acts { flex: 1 0 100%; margin-top: 2px; padding-left: 30px }
-.pc-share-addr { font-family: var(--pc-font) !important }
-.pc-share-item { padding: 10px 0 }
-.pc-share-more .pc-share-row { padding: 5px 0 }
-.pc-share-more-title { margin-top: 12px }
-
-/* ── Share, GitHub-style: every link visible; the field is the copy button ── */
-.pc-links { display: flex; flex-direction: column; gap: 14px }
-.pc-link-item { display: flex; flex-direction: column; gap: 6px }
-.pc-link-head { display: flex; align-items: center; gap: 8px; min-height: 22px }
-.pc-link-head .pc-share-label { margin: 0; font-size: 14px; font-weight: 650 }
-.pc-link-head .pc-share-tag { margin: 0; vertical-align: 0 }
-.pc-link-extra { margin-left: auto; border: 0; background: none; padding: 2px 0; color: var(--pc-link); font: 600 13px/1 var(--pc-font); cursor: pointer }
-.pc-link-extra:hover { text-decoration: underline }
-.pc-link-extra--quiet { margin: 8px 0 0; color: var(--pc-text-muted); font-weight: 500; font-size: 12.5px; align-self: flex-start }
-.pc-link-row { display: flex; gap: 6px }
-.pc-link { flex: 1; min-width: 0; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md);
-  background: var(--pc-soft); color: var(--pc-text); font: 500 13.5px/1 var(--pc-font); cursor: copy; text-align: left; transition: border-color .15s, background .15s }
-.pc-link:hover { border-color: var(--pc-link); background: var(--pc-bg) }
-.pc-link:focus-visible { outline: 2px solid var(--pc-link); outline-offset: 1px }
-.pc-link-url { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.pc-link--code { height: 40px; padding-left: 12px }
-.pc-link--code .pc-link-url { font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--pc-text-muted) }
-.pc-link-act { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--pc-text-muted) }
-.pc-link:hover .pc-link-act { color: var(--pc-link); background: var(--pc-soft) }
-.pc-link-ico { width: 16px; height: 16px }
-.pc-link.is-copied { border-color: var(--pc-success, #1f7a4d); background: var(--pc-success-soft, #e3f3ea) }
-.pc-link.is-copied .pc-link-act { color: var(--pc-success, #1f7a4d); background: transparent }
-.pc-link-share { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--pc-field); border-radius: var(--pc-radius-md); background: var(--pc-bg); color: var(--pc-text-muted); cursor: pointer }
-.pc-link-share:hover { color: var(--pc-link); border-color: var(--pc-link) }
-.pc-link-share svg { width: 17px; height: 17px }
-.pc-link-prefix { flex: none; color: var(--pc-text-muted); font-size: 13px }
-.pc-link-help { padding: 10px 12px; border-radius: var(--pc-radius-md); background: var(--pc-soft); color: var(--pc-text-muted); font-size: 12.5px; line-height: 1.5 }
-.pc-link-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 6px 0 0 }
-.pc-link-help dd { margin: 0 }
-.pc-link-help code { font: 500 12px ui-monospace, Menlo, monospace; color: var(--pc-text) }
-.pc-links-sec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--pc-line); display: flex; flex-direction: column }
-.pc-links-sec .pc-share-more-title { margin: 0 0 8px }
-.pc-share-apps--grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 }
-.pc-share-apps--grid .pc-share-app { justify-content: center; text-align: center }
-.pc-share-pro--row { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px }
-.pc-share-pro--row > svg { flex: none; color: var(--pc-link) }
-.pc-share-pro--row > span { flex: 1; line-height: 1.4; font-size: 13px; color: var(--pc-text-muted) }
-.pc-share-pro--row > span b { color: var(--pc-text); font-size: 14px }
-.pc-share-pro--row .pc-pro-link { margin: 0; white-space: nowrap }
-.pc-share .pc-share-pro.pc-share-pro--row { flex-direction: row !important; align-items: center !important; text-align: left !important; margin-top: 14px; padding: 10px 14px }
-.pc-share-pro--row .pc-pro-link { margin-left: auto !important }
-.pc-links { gap: 12px }
-.pc-links-sec { margin-top: 14px; padding-top: 12px }
-
-/* Settings: one page, two labeled sections (no sub-tabs). Compact rows so both fit without scrolling. */
-.pc-set-h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pc-text-muted) }
-.pc-set-h span { font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 12px; opacity: .8 }
-.pc-set-pane + .pc-set-pane { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--pc-line) }
-.pc-set input[type="text"], .pc-set select { height: 32px !important; font-size: 13.5px !important }
-.pc-set .pc-set-field { margin-bottom: 10px }
-.pc-set .pc-set-field { margin-bottom: 8px }
-.pc-set .pc-set-label, .pc-set .pc-set-label-row { margin-bottom: 4px !important }
-.pc-set .pc-set-colors, .pc-set [aria-labelledby="set-colors-label"] { row-gap: 6px !important }
-.pc-set .pc-set-grid { row-gap: 8px !important }
-.pc-set-pane + .pc-set-pane { margin-top: 12px; padding-top: 12px }
-.pc-set-h { margin-bottom: 8px }
-.pc-side-tabs .pc-side-tab { padding: 0 8px }
-.pc-set-check--cell { align-self: end; height: 32px; display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13.5px }
-.pc-share-apps--grid .pc-share-app { display: inline-flex; align-items: center; gap: 4px }
-.pc-app-ext { width: 12px; height: 12px; opacity: .55; flex: none }
-.pc-share-app:hover .pc-app-ext { opacity: 1 }
-.pc-set-check--cell { white-space: nowrap }
-@media (min-width: 1100px) and (max-width: 1279px) { .pc-side-tabs .pc-side-tab { padding: 0 5px; font-size: 13px } }
-/* Share: Go Pro card, the benefits as a short checked list. */
-.pc-share .pc-share-pro.pc-gopro { display: block !important; margin-top: 14px; padding: 12px 14px; text-align: left !important }
-.pc-gopro-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px }
-.pc-gopro-head b { font-size: 14.5px; color: var(--pc-text) }
-.pc-gopro-price { color: var(--pc-text-muted); font-size: 12.5px }
-.pc-gopro-btn { margin-left: auto; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--pc-link); color: var(--pc-on-accent, #fff); font: 600 13px/1 var(--pc-font); cursor: pointer }
-.pc-gopro-btn:hover { filter: brightness(1.08) }
-.pc-gopro-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; line-height: 1.35; color: var(--pc-text-muted) }
-.pc-gopro-list li { display: flex; gap: 6px; align-items: flex-start }
-.pc-gopro-list svg { width: 13px; height: 13px; flex: none; margin-top: 2px; color: var(--pc-link) }
-.pc-gopro-list b { color: var(--pc-text); font-weight: 600 }
-/* "Try Pro free": a quiet link-style line under the Go Pro list (saved, never-trialed calendars) */
-.pc-gopro-trial { display: block; margin: 8px 0 0; padding: 0; border: 0; background: none; color: var(--pc-link); font: 600 12.5px/1.35 var(--pc-font); cursor: pointer; text-align: left }
-.pc-gopro-trial:hover { text-decoration: underline }
-.pc-link-head .pc-link-extra--quiet { margin: 0 0 0 auto; align-self: center }
-/* Notes: Edit sits top-right and the text flows beside it; double-click the text to edit too. */
-.pc-notes-edit { float: right; margin: -4px -4px 6px 12px }
-.pc-notes-edit .pc-side-btn { height: 30px; padding: 0 10px; font-size: 13px }
-/* Stats tab, free calendar: two counts side by side (number, label under), then a compact "More with Pro". */
-.pc-free-stats { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 4px }
-.pc-free-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pc-space-2) }
-.pc-free-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--pc-space-3); border: 1px solid var(--pc-line); border-radius: var(--pc-radius-lg); background: var(--pc-bg) }
-.pc-free-num { color: var(--pc-text); font-size: 26px; font-weight: var(--pc-fw-bold); line-height: var(--pc-lh-tight); letter-spacing: var(--pc-tracking-tight); font-variant-numeric: tabular-nums }
-.pc-free-label { color: var(--pc-text-2); font-size: var(--pc-fs-small); font-weight: var(--pc-fw-semibold) }
-.pc-free-tile .pc-stat-delta { margin-top: 2px }
-.pc-free-fine { margin: 0; color: var(--pc-text-muted); font-size: var(--pc-fs-caption) }
-.pc-stats-teaser--compact { gap: 8px }
-.pc-free-stats + .pc-stats-teaser--compact { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--pc-line) }
-.pc-stats-more { margin: 0; color: var(--pc-text); font-size: 14px; font-weight: 600 }
-.pc-stats-list--compact { gap: 6px; margin: 0 }
-.pc-stats-list--compact li { font-size: 13px; line-height: 1.4 }
-.pc-stats-list--compact svg { width: 16px; height: 16px }
-/* Copied: the field itself says so, in green, so the click is never ambiguous. */
-.pc-link.is-copied { border-color: var(--pc-success, #1f7a4d); background: var(--pc-success-soft, #e3f3ea); color: var(--pc-success, #1f7a4d) }
-.pc-link.is-copied .pc-link-url { font-weight: 700; font-family: var(--pc-font) }
-:root[data-theme="dark"] .pc-link.is-copied { background: color-mix(in srgb, #34d399 16%, transparent); border-color: #34d399; color: #6ee7b7 }
-:root[data-theme="dark"] .pc-link.is-copied .pc-link-act { color: #6ee7b7 }
-/* Copied: the field itself says so, in green, so the click is never ambiguous. */
-.pc-link.is-copied { border-color: var(--pc-success, #1f7a4d); background: var(--pc-success-soft, #e3f3ea); color: var(--pc-success, #1f7a4d) }
-.pc-link.is-copied .pc-link-url { font-weight: 700; font-family: var(--pc-font); color: inherit }
-:root[data-theme="dark"] .pc-link.is-copied { background: color-mix(in srgb, #34d399 16%, transparent); border-color: #34d399; color: #6ee7b7 }
-:root[data-theme="dark"] .pc-link.is-copied .pc-link-act { color: #6ee7b7 }
-
-/* Toast: one compact dark row, message + action + close (Gmail-style snackbar). */
-.pc-toast { pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 6px 6px 6px 16px;
-  border-radius: 12px; background: #1f2328; color: #f3f4f6; box-shadow: 0 10px 30px -10px rgba(0,0,0,.45); font: 500 14px/1.35 var(--pc-font) }
-:root[data-theme="dark"] .pc-toast { background: #e9ecf1; color: #14171c }
-.pc-toast-ico { width: 18px; height: 18px; flex: none; margin-right: 6px; color: #f87171 }
+/* =========================================================================================
+   Toast (components/ToastNotification.js): one compact dark row, message + action + close
+   ========================================================================================= */
+.pc-toast { pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: var(--pc-h-lg); padding: 6px 6px 6px 16px;
+  border-radius: var(--pc-radius-card); background: var(--pc-toast); color: var(--pc-on-toast); box-shadow: 0 10px 30px -10px rgba(0,0,0,.45); font: var(--pc-fw-medium) var(--pc-fs-md)/1.35 var(--pc-font) }
+.pc-toast-ico { width: 18px; height: 18px; flex: none; margin-right: 6px; color: var(--pc-toast-error) }
 .pc-toast-msg { margin: 0; padding: 4px 6px 4px 0; flex: 1 1 auto; min-width: 0 }
-.pc-toast-act { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: #8ab4ff; font: 700 14px/1 var(--pc-font); cursor: pointer }
-:root[data-theme="dark"] .pc-toast-act { color: #0b5cad }
-.pc-toast-act:hover { background: rgba(255,255,255,.1) }
-.pc-toast-x { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: inherit; opacity: .65; cursor: pointer }
-.pc-toast-x:hover { opacity: 1; background: rgba(255,255,255,.1) }
+.pc-toast-act { flex: none; height: var(--pc-h-sm); padding: 0 12px; border: 0; border-radius: var(--pc-radius-control); background: none; color: var(--pc-toast-action); font: var(--pc-fw-bold) var(--pc-fs-md)/1 var(--pc-font); cursor: pointer }
+.pc-toast-act:hover, .pc-toast-x:hover { background: color-mix(in srgb, currentColor 10%, transparent) }
+.pc-toast-x { flex: none; display: grid; place-items: center; width: var(--pc-h-sm); height: var(--pc-h-sm); border: 0; border-radius: var(--pc-radius-control); background: none; color: inherit; opacity: .65; cursor: pointer }
+.pc-toast-x:hover { opacity: 1 }
 .pc-toast-x svg { width: 16px; height: 16px }
-/* Stats on a draft: an example, visibly marked, so people see what they'll get. */
-.pc-stats-sample { position: relative }
-.pc-stats-sample .pc-free-tiles { opacity: .92 }
-.pc-sample-tag { display: inline-block; margin-bottom: 8px; padding: 2px 9px; border-radius: 999px; background: var(--pc-soft); color: var(--pc-text-muted); font: 700 11.5px/1.5 var(--pc-font); letter-spacing: .04em; text-transform: uppercase }
-.pc-sample-bars { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 6px; height: 72px; margin: 14px 0 4px; padding: 0 2px }
-.pc-sample-bars span { display: block; border-radius: 5px 5px 2px 2px; background: color-mix(in srgb, var(--pc-link) 55%, transparent) }
-.pc-sample-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; color: var(--pc-text-muted); font-size: 11px; text-align: center }
-.pc-stats-sample .pc-side-btn { margin-top: 12px }
-.pc-stats-sample .pc-sample-tag { align-self: flex-start; width: auto }
-
-/* Homepage pricing cards: equal height, link pinned to the bottom. */
-.pc-tour-plans > div { display: flex; flex-direction: column }
-/* Homepage guide: three plain facts instead of a sentence that repeated the steps; the quote follows
-   the links (no stretch to the bottom, which left a dead gap on tall windows). */
-.pc-home-chips { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 18px; color: var(--pc-text-muted); font-size: 15px; font-weight: 600 }
-.pc-home-chips span::before { content: "✓ "; color: var(--pc-success, #1f7a4d) }
-.pc-home-proof { margin: 28px 0 0 !important }
-/* App footers match the site footer: same type, spacing and hover (darker text, no underline, no dots). */
-.pc-edit-footer { gap: 6px 20px; font: 500 13px/1.4 var(--pc-font) }
-.pc-edit-footer a { color: var(--pc-text-muted); text-decoration: none }
-.pc-edit-footer a + a::before { content: none }
-.pc-edit-footer a:hover, .pc-view-footer a:hover { color: var(--pc-text); text-decoration: none }
-
-/* ---- Homepage tour, scannable pass: the promise, the before/after, then the details ---- */
-.pc-tour-kicker { margin: 0 0 6px !important; font-size: 18px; font-weight: 700; color: var(--pc-link) !important }
-.pc-tour-intro h2 { font-size: clamp(32px, 4.6vw, 52px); letter-spacing: -.02em; line-height: 1.05 }
-.pc-tour-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0 }
-.pc-tour-facts span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--pc-line); border-radius: 999px; background: var(--pc-surface); color: var(--pc-text); font-size: 15px; font-weight: 600 }
-.pc-tour-facts span::before { content: "✓"; color: var(--pc-success); font-weight: 800 }
-.pc-tour-steps { margin-top: 28px }
-
-/* Before / with pastecal. Two panels, one step per row, each ending in the link people get. */
-.pc-vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch }
-.pc-vs > section { display: flex; flex-direction: column; min-width: 0; padding: 18px 20px 20px; border: 1px solid var(--pc-line); border-radius: 14px; background: var(--pc-surface) }
-.pc-vs h4 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; font-size: 18px; font-weight: 800; color: var(--pc-text) }
-.pc-vs h4 small { padding: 3px 10px; border-radius: 999px; background: var(--pc-soft); color: var(--pc-text-muted); font-size: 13px; font-weight: 700 }
-.pc-vs-steps { position: relative; list-style: none; margin: 0; padding: 0 }
-.pc-vs-steps::before { content: ""; position: absolute; left: 15px; top: 18px; bottom: 18px; border-left: 2px dashed var(--pc-line) }
-.pc-vs-steps li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; font-weight: 600; color: var(--pc-text-2) }
-.pc-vs-ico { flex: none; width: 32px; height: 32px; padding: 7px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--pc-line); background: var(--pc-bg);
-  fill: none; stroke: var(--pc-text-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
-.pc-vs-link { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 4px 44px !important; font-size: 13.5px; font-weight: 600 }
-.pc-vs-link code { display: block; padding: 8px 10px; border-radius: 8px; overflow-wrap: anywhere; word-break: break-all }
-.pc-vs-link--bad code { border: 1px dashed var(--pc-field); background: var(--pc-soft); color: var(--pc-text-muted); font-size: 12.5px; line-height: 1.45 }
-.pc-vs-link--bad span { color: var(--pc-text-muted) }
-.pc-vs-link--bad span::before { content: "✕ "; color: var(--pc-danger) }
-/* The pastecal side: the accent panel, and the link people will actually remember. */
-.pc-vs-new { border: 2px solid var(--pc-link) !important; background: color-mix(in srgb, var(--pc-link) 6%, var(--pc-surface)) !important }
-.pc-vs-new h4 small { background: color-mix(in srgb, var(--pc-link) 14%, transparent); color: var(--pc-link) }
-.pc-vs-new .pc-vs-steps li { color: var(--pc-text) }
-.pc-vs-new .pc-vs-steps::before { border-left-color: color-mix(in srgb, var(--pc-link) 40%, transparent) }
-.pc-vs-new .pc-vs-ico { border-color: var(--pc-link); background: var(--pc-link); stroke: var(--pc-on-accent) }
-.pc-vs-new .pc-vs-steps + .pc-vs-link, .pc-vs-new .pc-vs-link + .pc-vs-steps { position: relative }
-.pc-vs-link--good code { padding: 12px 14px; border: 1px solid var(--pc-line); border-radius: 10px; background: var(--pc-bg); box-shadow: var(--pc-shadow-md, 0 4px 14px rgba(0,0,0,.08));
-  font-family: var(--pc-font); font-size: clamp(18px, 2.4vw, 26px); font-weight: 700; letter-spacing: -.01em; color: var(--pc-text-muted); word-break: normal; white-space: nowrap; overflow-wrap: normal }
-.pc-vs-link--good code b { color: var(--pc-link); font-weight: 800 }
-.pc-vs-link--good span { color: var(--pc-text-2) }
-.pc-vs-link--good span::before { content: "✓ "; color: var(--pc-success) }
-@media (max-width: 760px) { .pc-vs { grid-template-columns: minmax(0, 1fr) } }
-
-/* Share cards: three equals, art on top, text below. */
-.pc-tour-links > div { display: flex; flex-direction: column }
-
-
-/* Uses: a title and a few words each. */
-.pc-tour-uses h4 { margin-bottom: 2px }
-/* The payoff under the pastecal steps: the whole group, in. */
-.pc-vs-done { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: auto 0 0 !important; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--pc-link) 25%, transparent) }
-.pc-vs-done b { font-size: 26px; font-weight: 900; letter-spacing: -.02em; color: var(--pc-text) }
-.pc-vs-crowd { display: flex }
-.pc-vs-crowd i { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -8px; border-radius: 50%; border: 2px solid var(--pc-bg); color: #fff; font: 700 13px/1 var(--pc-font); font-style: normal }
-.pc-vs-crowd i:first-child { margin-left: 0 }
-.pc-vs-crowd i:nth-child(1) { background: var(--pc-event-1) } .pc-vs-crowd i:nth-child(2) { background: var(--pc-event-2) }
-.pc-vs-crowd i:nth-child(3) { background: var(--pc-event-11) } .pc-vs-crowd i:nth-child(4) { background: #b45309 }
-.pc-vs-crowd i:nth-child(5) { background: var(--pc-soft); color: var(--pc-text-2); font-size: 12px }
-/* Quotes: two cards, each said once on this page. */
-.pc-tour-quotes blockquote { position: relative; padding: 18px 20px 18px 52px; border: 1px solid var(--pc-line); background: var(--pc-surface); font-size: 16px }
-.pc-tour-quotes blockquote::before { content: "\201C"; position: absolute; left: 16px; top: 6px; font: 900 44px/1 Georgia, serif; color: var(--pc-link) }
-@media (max-width: 760px) { .pc-vs-steps li { min-height: 40px; font-size: 15.5px } }
-@media (max-width: 480px) {
-  .pc-tour-uses { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .pc-tour-uses > div { grid-template-columns: minmax(0, 1fr); padding: 12px }
-  .pc-tour-uses > div > p { grid-column: 1 }
-  .pc-tour-uses .pc-ico { margin-bottom: 6px }
-  .pc-vs > section { padding: 16px }
-}
-/* Pricing: the four plans from /pricing, small. Pro Single is the one on sale, so it carries the accent. */
-.pc-tour .pc-tour-plans { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch }
-.pc-tour-plans > div { position: relative; gap: 2px; padding: 18px 16px 16px }
-.pc-tour-plans h4 { margin: 0; font-size: 16px }
-.pc-tour-plans p { margin: 0; font-size: 14px; line-height: 1.45 }
-.pc-tour-plans .pc-plan-price { margin: 6px 0 6px; color: var(--pc-text-muted); font-size: 14px }
-.pc-plan-price b { font-size: 30px; font-weight: 800; letter-spacing: -.02em; color: var(--pc-text); font-variant-numeric: tabular-nums }
-.pc-plan-price small { display: block; font-size: 13px }
-.pc-tour-plans code { font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: var(--pc-soft); color: var(--pc-text); white-space: nowrap }
-.pc-tour-plan-pro { border: 2px solid var(--pc-link) !important; background: color-mix(in srgb, var(--pc-link) 6%, var(--pc-surface)) !important }
-.pc-plan-tag { position: absolute; top: -10px; left: 14px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-  background: var(--pc-warning-soft); color: var(--pc-warning); border: 1px solid color-mix(in srgb, var(--pc-warning) 25%, transparent) }
-.pc-plan-tag--on { background: var(--pc-link); color: var(--pc-on-accent); border-color: var(--pc-link) }
-.pc-tour-plans-more { margin: 14px 0 0 !important }
-.pc-tour-plans-more a { font-weight: 600; color: var(--pc-link) }
-@media (max-width: 980px) { .pc-tour .pc-tour-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 20px } }
-@media (max-width: 520px) { .pc-tour .pc-tour-plans { grid-template-columns: minmax(0, 1fr) } }
-.pc-tour-plans p:not(.pc-plan-price) { color: var(--pc-text-2) }
-@media (max-width: 480px) { .pc-tour-facts { gap: 6px } .pc-tour-facts span { padding: 5px 10px; font-size: 13.5px; gap: 4px } }

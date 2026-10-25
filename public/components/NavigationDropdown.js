@@ -113,7 +113,7 @@ const NavigationDropdown = {
                         <a :href="item.path" class="flex-1 min-w-0 mr-3">
                             <div class="pc-nav-title text-color-2 font-medium group-hover:text-blue-500 transition-colors">
                                 <span class="truncate">{{ item.title }}</span>
-                                <span v-if="item.pro" class="pc-nav-pro" data-testid="nav-pro-pill">Pro</span>
+                                <span v-if="item.pro" class="pc-tag pc-nav-pro" data-testid="nav-pro-pill">Pro</span>
                             </div>
                             <div class="text-xs text-color-1 truncate">
                                 {{ item.address }}<template v-if="item.view"> · view only</template>
@@ -170,20 +170,20 @@ const NavigationDropdown = {
                             <span class="pc-acct-cal-status" :class="{ 'pc-acct-cal-status--warn': c.problem }">{{ c.label }}</span>
                         </a>
                         <!-- Beside the row, not inside it: the row is a link to the calendar -->
-                        <button type="button" class="pc-acct-btn pc-acct-stats" @click="$emit('open-stats', c.id)"
+                        <button type="button" class="pc-btn pc-btn--xs pc-acct-stats" @click="$emit('open-stats', c.id)"
                             :aria-label="'Stats for ' + c.title" data-testid="account-stats">Stats</button>
                     </div>
                     <p v-if="proCalendars.length === 0" class="pc-acct-muted pc-acct-line">No Pro calendars right now.</p>
                     <a href="/pricing#get-pro" data-from="account-menu" class="pc-acct-link pc-acct-line" data-testid="account-get-pro">{{ proCalendars.length ? 'Get Pro for another calendar' : 'Get Pro for a calendar' }}</a>
                     <div class="pc-acct-actions">
-                        <button type="button" class="pc-acct-btn" @click="portal" :disabled="acct.busy" data-testid="account-billing">Manage billing</button>
+                        <button type="button" class="pc-btn pc-btn--sm" @click="portal" :disabled="acct.busy" data-testid="account-billing">Manage billing</button>
                         <button type="button" class="pc-acct-link" @click="signOut" :disabled="acct.busy" data-testid="account-signout">Sign out</button>
                     </div>
                     <!-- Asked in place, not with confirm(): a browser dialog would also close the menu -->
                     <div v-if="acct.confirmDelete" class="pc-acct-delete" data-testid="account-delete-confirm">
                         <p class="pc-acct-line">Delete your Pro account? This signs you out on every device and erases your email. Your calendars and their links stay as they are.</p>
                         <div class="pc-acct-actions">
-                            <button type="button" class="pc-acct-btn pc-acct-btn--danger" @click="deleteAccount" :disabled="acct.busy" data-testid="account-delete-yes">{{ acct.busy ? 'Deleting…' : 'Delete account' }}</button>
+                            <button type="button" class="pc-btn pc-btn--sm pc-btn--danger" @click="deleteAccount" :disabled="acct.busy" data-testid="account-delete-yes">{{ acct.busy ? 'Deleting…' : 'Delete account' }}</button>
                             <button type="button" class="pc-acct-link" @click="acct.confirmDelete = false" :disabled="acct.busy" data-testid="account-delete-no">Cancel</button>
                         </div>
                     </div>
@@ -196,9 +196,9 @@ const NavigationDropdown = {
                     <form v-else-if="acct.step === 'email'" class="pc-acct-form" @submit.prevent="sendLink" data-testid="account-email-form">
                         <label for="pc-acct-email" class="pc-acct-muted">Use the email you paid with. No password.</label>
                         <div class="pc-acct-row">
-                            <input id="pc-acct-email" ref="email" type="email" v-model.trim="acct.email" required
+                            <input id="pc-acct-email" class="pc-field pc-field--sm" ref="email" type="email" v-model.trim="acct.email" required
                                 autocomplete="email" placeholder="you@example.com" @keydown.esc.stop="acct.step = 'idle'">
-                            <button type="submit" class="pc-acct-btn pc-acct-btn--primary" :disabled="acct.busy">{{ acct.busy ? 'Sending…' : 'Send link' }}</button>
+                            <button type="submit" class="pc-btn pc-btn--sm pc-btn--primary" :disabled="acct.busy">{{ acct.busy ? 'Sending…' : 'Send link' }}</button>
                         </div>
                     </form>
                     <button v-else type="button" class="pc-acct-link pc-acct-line" @click="startSignIn" data-testid="account-signin">Pro owner? Sign in</button>

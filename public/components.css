@@ -77,8 +77,6 @@ select.pc-field {
 .pc-field--sm { height: var(--pc-h-sm); font-size: var(--pc-fs-sm) }
 .pc-field--lg { height: var(--pc-h-lg); padding: 0 14px; font-size: var(--pc-fs-lg) }
 textarea.pc-field--lg { padding: 11px 14px }
-/* Phones zoom into anything under 16px on focus. */
-@media (max-width: 640px) { .pc-field { font-size: var(--pc-fs-lg) } }
 
 /* A field with a fixed prefix ("pastecal.com/" + the name you pick). */
 .pc-field-group { display: flex; align-items: center; overflow: hidden; border: 2px solid var(--pc-primary); border-radius: var(--pc-radius-control); background: var(--pc-bg) }
