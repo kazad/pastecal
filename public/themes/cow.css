@@ -19,17 +19,15 @@
     --pc-text-2: #5a4249;
     --pc-text-muted: #7a5a63;    /* 5.8:1 on #fffaf3 */
 
-    --pc-primary: #d6336c;       /* white text on it: 4.6:1 */
-    --pc-primary-hover: #c2185b; /* 5.9:1 */
+    --pc-primary: #c2185b;       /* white text on it: 5.9:1; as text on the creams: 5.5:1+ (the reference's lighter pink fails) */
+    --pc-primary-hover: #a3134b; /* 7.6:1 */
     --pc-on-primary: #ffffff;
     --pc-primary-soft: #fde3ec;
     --pc-selected: #fde3ec;
     --pc-on-selected: #a3134b;   /* 6.3:1 on the soft pink */
     --pc-brand: #a3134b;
-    --pc-accent: #d6336c;
-
-    /* the event palette: Personal pink, Work blue, School green, Family purple, Birthdays yellow */
-    --pc-event-1: #e3165b; --pc-event-2: #3f7fd8; --pc-event-3: #43a047; --pc-event-4: #8e24aa; --pc-event-5: #f9a825;
+    --pc-accent: #c2185b;
+    /* (No --pc-event-N overrides: an event's hue comes from the calendar's own data, options.colors, not tokens.) */
 
     --pc-font: "Nunito", ui-rounded, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --pc-font-display: "Fredoka", "Nunito", ui-rounded, sans-serif;   /* new: titles (not a token today) */
