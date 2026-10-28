@@ -182,6 +182,9 @@
             try { mode = (JSON.parse(localStorage.getItem('pastecal_global_settings')) || {}).darkMode || 'auto'; } catch (e) { }
             // ?theme=light|dark (an embed matching its host page) wins over this browser's setting.
             try { var forced = new URLSearchParams(location.search).get('theme'); if (forced === 'light' || forced === 'dark') mode = forced; } catch (e) { }
+            // SPIKE (theme-spike): ?theme=cow loads an opt-in theme layer (public/themes/cow.css + cow.js), light only.
+            // Nothing else changes: without it no extra file is fetched.
+            if (forced === 'cow') { mode = 'light'; document.documentElement.setAttribute('data-pc-theme', forced); }
             var dark = mode === 'dark' || (mode === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
             if (window.pcNativeCal) document.write('<link rel="stylesheet" href="/native-calendar.css?v=1792797113">');
@@ -198,6 +201,15 @@
     <link rel="stylesheet" href="/style.css?v=1792797113">
     <!-- Tailwind, prebuilt by scripts/build-css.sh (was a 124 KB in-browser compiler). After style.css, as the compiler's output was. -->
     <link rel="stylesheet" href="/tailwind.css?v=1792797113">
+    <!-- SPIKE (theme-spike): the theme layer goes last, so it overrides tokens and page CSS. -->
+    <script>
+        (function () {
+            var t = document.documentElement.getAttribute('data-pc-theme');
+            if (!t) return;
+            document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">'
+                + '<link rel="stylesheet" href="/themes/' + t + '.css"><script defer src="/themes/' + t + '.js"><\/script>');
+        })();
+    </script>
 
     <!-- Third-party libraries -->
     <!-- Vue, self-hosted and pinned: it was unpkg's floating vue@3 (a third-party hop, and a new minor could ship to

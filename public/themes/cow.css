@@ -1,0 +1,187 @@
+/* =========================================================================================
+   Cow theme (SPIKE, branch theme-spike) -- opt-in with ?theme=cow; index.html sets
+   <html data-pc-theme="cow"> and loads this file last, plus Fredoka/Nunito and cow.js.
+   Light only (index.html and applyTheme force light while a theme layer is on).
+
+   Part 1 is tokens only: what the design system already lets a theme change.
+   ========================================================================================= */
+:root[data-pc-theme="cow"] {
+    --pc-bg: #fffdf9;            /* cards, the calendar */
+    --pc-surface: #fff7ef;       /* panels */
+    --pc-soft: #fbeef0;          /* wells: the view switcher, chips */
+    --pc-hover: #f8e1e7;
+    --pc-weekend: #fffaf4;
+    --pc-line: #f0dfe1;
+    --pc-field: #e6c9cf;
+    --pc-canvas: #fdf6ec;        /* the page behind the cards: cream */
+    --pc-raised: #fffdf9;
+    --pc-text: #3b2a30;          /* 13.9:1 on bg */
+    --pc-text-2: #5a4249;
+    --pc-text-muted: #7a5a63;    /* 5.8:1 on #fffaf3 */
+
+    --pc-primary: #d6336c;       /* white text on it: 4.6:1 */
+    --pc-primary-hover: #c2185b; /* 5.9:1 */
+    --pc-on-primary: #ffffff;
+    --pc-primary-soft: #fde3ec;
+    --pc-selected: #fde3ec;
+    --pc-on-selected: #a3134b;   /* 6.3:1 on the soft pink */
+    --pc-brand: #a3134b;
+    --pc-accent: #d6336c;
+
+    /* the event palette: Personal pink, Work blue, School green, Family purple, Birthdays yellow */
+    --pc-event-1: #e3165b; --pc-event-2: #3f7fd8; --pc-event-3: #43a047; --pc-event-4: #8e24aa; --pc-event-5: #f9a825;
+
+    --pc-font: "Nunito", ui-rounded, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --pc-font-display: "Fredoka", "Nunito", ui-rounded, sans-serif;   /* new: titles (not a token today) */
+
+    --pc-radius-sm: 10px;        /* event blocks */
+    --pc-radius-xs: 8px;         /* event bars */
+    --pc-radius-control: 12px;
+    --pc-radius-card: 20px;
+    --pc-radius-dialog: 24px;
+}
+
+/* =========================================================================================
+   Part 2 -- beyond tokens: selectors and decorations no token reaches.
+   ========================================================================================= */
+[data-pc-theme="cow"] {
+    --nc-bar-px: 40;             /* read by NativeCalendar (BAR()): two-line chips, title then time */
+    --cow-ink: #3b2a30;          /* chip text: 8.7:1 or better on every 24% pastel */
+    --cow-pink-soft: #fde3ec;
+    --cow-pink-ink: #a3134b;     /* 6.3:1 on --cow-pink-soft */
+    --cow-sky: #dff1ff;
+    --cow-grass: #bfe3a5;
+    /* a cow spot: one irregular blob, used in the margins at a few sizes */
+    --cow-spot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 90'%3E%3Cpath fill='%232b2326' d='M22 8C40-4 70 2 84 18s14 40 2 54-38 22-58 14S0 64 2 44 6 18 22 8z'/%3E%3C/svg%3E");
+    --cow-spot-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%232b2326' d='M30 6c22-8 52 4 60 26s-4 36-14 50-34 20-52 8S-2 58 4 36 12 12 30 6z'/%3E%3C/svg%3E");
+}
+@media (max-width: 767px) { [data-pc-theme="cow"] { --nc-bar-px: 22; } }
+
+/* ---- the page: cream, with cow spots peeking in from the margins ------------------------- */
+[data-pc-theme="cow"] body {
+    background-color: var(--pc-canvas);
+    background-image: var(--cow-spot), var(--cow-spot-2), var(--cow-spot-2), var(--cow-spot);
+    background-repeat: no-repeat;
+    background-size: 96px, 70px, 110px, 64px;
+    background-position: -40px 210px, -30px 640px, calc(100% + 50px) 380px, calc(100% + 26px) 860px;
+    background-attachment: fixed;
+    font-family: var(--pc-font);
+    color: var(--pc-text);
+}
+@media (min-width: 1100px) { [data-pc-theme="cow"] body { padding-left: 40px !important; padding-right: 40px !important; } }
+
+/* ---- header: the wordmark and Add event in the theme's voice ---------------------------- */
+[data-pc-theme="cow"] .pc-wordmark, [data-pc-theme="cow"] .pc-title-edit { font-family: var(--pc-font-display); font-weight: 700; letter-spacing: 0; }
+[data-pc-theme="cow"] .pc-wordmark { color: var(--pc-text); }
+[data-pc-theme="cow"] .pc-add-event { background: var(--cow-pink-soft); color: var(--cow-pink-ink); border-color: transparent; border-radius: var(--pc-radius-pill); font-weight: 700; }
+[data-pc-theme="cow"] .pc-add-event:hover { background: #fbd3e1; }
+[data-pc-theme="cow"] .pc-hdr-actions, [data-pc-theme="cow"] [data-testid="share-pill-existing"] { background: #fff; border-color: var(--pc-line); }
+
+/* ---- the banner (cow.js): sky, rolling grass, the title in the display face, a mascot --- */
+[data-pc-theme="cow"] .cow-banner {
+    position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between;
+    height: 188px; margin: 4px 0 14px; padding: 0 0 0 44px; border-radius: 28px;
+    background:
+        radial-gradient(70% 60% at 70% 105%, #b5df98 0 50%, transparent 51%),   /* the far hill */
+        radial-gradient(60px 22px at 18% 30%, #fff 60%, transparent 62%),        /* clouds */
+        radial-gradient(80px 26px at 24% 26%, #fff 60%, transparent 62%),
+        radial-gradient(70px 22px at 58% 18%, #fff 60%, transparent 62%),
+        radial-gradient(50px 18px at 63% 22%, #fff 60%, transparent 62%),
+        linear-gradient(#c6e5ff, #eef8ff 75%);
+}
+/* the near hill with daisies, in FRONT of the mascot so it sits in the grass */
+[data-pc-theme="cow"] .cow-banner::after {
+    content: ""; position: absolute; inset: auto 0 0 0; height: 64px; pointer-events: none; z-index: 2;
+    background:
+        radial-gradient(circle at 8% 70%, #f9c74f 0 2.5px, #fff 3px 6.5px, transparent 7px),
+        radial-gradient(circle at 21% 48%, #f9c74f 0 2px, #fff 2.5px 5px, transparent 5.5px),
+        radial-gradient(circle at 37% 78%, #f9c74f 0 2.5px, #fff 3px 6.5px, transparent 7px),
+        radial-gradient(circle at 52% 58%, #f9c74f 0 2px, #fff 2.5px 5px, transparent 5.5px),
+        radial-gradient(circle at 71% 82%, #f9c74f 0 2.5px, #fff 3px 6.5px, transparent 7px),
+        radial-gradient(circle at 80% 62%, #f9c74f 0 2px, #fff 2.5px 5px, transparent 5.5px),
+        radial-gradient(circle at 93% 74%, #f9c74f 0 2.5px, #fff 3px 6.5px, transparent 7px),
+        radial-gradient(140% 100% at 40% 100%, #9fd585 0 62%, transparent 63%);
+}
+[data-pc-theme="cow"] .cow-banner-text { position: relative; z-index: 1; min-width: 0; }
+[data-pc-theme="cow"] .cow-banner-title {
+    margin: 0; font: 700 clamp(34px, 5.2vw, 72px)/1 var(--pc-font-display); color: #2b2326; letter-spacing: -.01em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    text-shadow: 0 3px 0 #fff, 3px 0 0 #fff, -3px 0 0 #fff, 0 -3px 0 #fff, 0 6px 0 rgba(214, 51, 108, .25);
+}
+[data-pc-theme="cow"] .cow-banner-tag {
+    display: inline-block; margin: 10px 0 0; padding: 4px 14px; border-radius: var(--pc-radius-pill); background: rgba(255, 255, 255, .85);
+    font: 600 clamp(14px, 1.6vw, 20px)/1.3 var(--pc-font-display); color: var(--pc-text);
+}
+[data-pc-theme="cow"] .cow-banner-tag span { color: var(--pc-primary); }
+[data-pc-theme="cow"] .cow-mascot { position: relative; z-index: 1; height: 96%; flex: none; align-self: flex-end; margin: 0 56px -6px 0; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .06)); }
+@media (prefers-reduced-motion: no-preference) {
+    [data-pc-theme="cow"] .cow-mascot { animation: cow-bob 4s ease-in-out infinite; transform-origin: 50% 90%; }
+    @keyframes cow-bob { 50% { transform: rotate(-3deg) translateY(-3px); } }
+}
+
+/* ---- the calendar card ------------------------------------------------------------------ */
+[data-pc-theme="cow"] .nc { border-radius: 24px; border-color: var(--pc-line); box-shadow: 0 8px 30px rgba(214, 51, 108, .08); background: var(--pc-bg); }
+[data-pc-theme="cow"] .nc-toolbar { height: 64px; padding: 0 16px; border-bottom: 0; }
+[data-pc-theme="cow"] .nc .nc-title { font: 700 30px/1.2 var(--pc-font-display); color: #2b2326; }
+[data-pc-theme="cow"] .nc-toolbar-left > .nc-icon-btn { width: 36px; height: 36px; border-radius: 50%; background: var(--pc-soft); }
+/* the view switcher: one pill track, the active view a pink pill in it */
+[data-pc-theme="cow"] .nc-views { gap: 0; padding: 4px; border-radius: var(--pc-radius-pill); background: var(--pc-soft); }
+[data-pc-theme="cow"] .nc-views button { height: 34px; padding: 0 16px; background: transparent !important; color: var(--pc-text-2); font-weight: 700; font-size: 14px; }
+[data-pc-theme="cow"] .nc-views button:hover { background: #fff !important; }
+[data-pc-theme="cow"] .nc-views button.on { background: #f7c4d5 !important; color: var(--cow-pink-ink); }
+/* the grid: soft pink hairlines, a rounded inset frame, friendly weekday names */
+[data-pc-theme="cow"] .nc-month { margin: 0 14px 14px; border: 1px solid var(--pc-line); border-radius: 16px; overflow: hidden; }
+[data-pc-theme="cow"] .nc-weekday { text-transform: none; letter-spacing: 0; font: 700 14px/1.2 var(--pc-font); color: var(--pc-text-2); text-align: center; background: #fff7f2; }
+[data-pc-theme="cow"] .nc-date { font: 700 15px/22px var(--pc-font-display); color: #2b2326; }
+[data-pc-theme="cow"] .nc-cell.out .nc-date { color: #7f6870; opacity: 1; }   /* 5.0:1 */
+[data-pc-theme="cow"] .nc-cell.weekend { background: var(--pc-bg); }
+[data-pc-theme="cow"] .nc-cell:hover { background: #fff3f6; }
+
+/* ---- event chips: a pastel of the event's own color (--c), dark text, an emoji per type --- */
+[data-pc-theme="cow"] .nc-bar {
+    background: color-mix(in srgb, var(--c) 24%, #fff) !important; color: var(--cow-ink) !important; border-radius: 10px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 18%, transparent);
+}
+[data-pc-theme="cow"] .nc-bar::before { content: var(--cow-emoji, ""); font-size: 13px; line-height: 1; align-self: center; }
+[data-pc-theme="cow"] .nc-bar:hover { filter: none; background: color-mix(in srgb, var(--c) 34%, #fff) !important; }
+/* month grid only: two lines (title, then the time or "All day"), sized by --nc-bar-px so the lanes still stack */
+[data-pc-theme="cow"] .nc-month .nc-bar {
+    height: calc(var(--nc-bar-px) * 1px);
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 6px; align-items: center;
+    padding: 2px 8px; line-height: 1.15;
+}
+[data-pc-theme="cow"] .nc-month .nc-bar::before { grid-row: 1 / 3; font-size: 18px; }
+[data-pc-theme="cow"] .nc-month .nc-bar .nc-bar-title { grid-column: 2; grid-row: 1; font-weight: 700; font-size: 13px; text-align: left; align-self: end; }
+[data-pc-theme="cow"] .nc-month .nc-bar .nc-bar-time { grid-column: 2; grid-row: 2; font-weight: 600; font-size: 12px; align-self: start; color: #5a4249; }
+[data-pc-theme="cow"] .nc-month .nc-bar .nc-bar-time ~ .nc-bar-time { display: none; }
+[data-pc-theme="cow"] .nc-month .nc-bar.long:not(:has(.nc-bar-time))::after { content: "All day"; grid-column: 2; grid-row: 2; align-self: start; font-weight: 600; font-size: 12px; color: #5a4249; }
+[data-pc-theme="cow"] .nc-timed { background: color-mix(in srgb, var(--c) 24%, #fff) !important; color: var(--cow-ink) !important; border-radius: 10px; }
+/* phone: one line, emoji + title */
+[data-pc-theme="cow"] .nc-phone .nc-month .nc-bar { grid-template-rows: 1fr; padding: 0 3px; column-gap: 2px; border-radius: 7px; }
+[data-pc-theme="cow"] .nc-phone .nc-month .nc-bar::before { grid-row: 1; font-size: 11px; }
+[data-pc-theme="cow"] .nc-phone .nc-month .nc-bar .nc-bar-title { grid-row: 1; align-self: center; font-size: 11px; }
+[data-pc-theme="cow"] .nc-phone .nc-month .nc-bar.long::after { display: none; }
+
+/* ---- footer: a grassy strip with one cheerful line -------------------------------------- */
+[data-pc-theme="cow"] .pc-edit-footer, [data-pc-theme="cow"] .pc-view-footer { position: relative; padding-top: 52px; margin-top: 14px; }
+[data-pc-theme="cow"] .pc-edit-footer::before, [data-pc-theme="cow"] .pc-view-footer::before {
+    content: "🐾  More good days ahead.  🐾"; position: absolute; inset: 0 0 auto 0; height: 44px; border-radius: 22px;
+    display: flex; align-items: center; justify-content: center; font: 600 18px/1 var(--pc-font-display); color: var(--pc-text);
+    background: radial-gradient(45% 40% at 22% 100%, #a6d98a 0 98%, transparent 100%), radial-gradient(50% 32% at 78% 100%, var(--cow-grass) 0 98%, transparent 100%), linear-gradient(var(--cow-sky), #f4fbff);
+}
+
+/* ---- phone ------------------------------------------------------------------------------ */
+@media (max-width: 767px) {
+    [data-pc-theme="cow"] body { background-size: 56px, 40px, 60px, 40px; background-position: -26px 160px, -20px 560px, calc(100% + 30px) 320px, calc(100% + 18px) 720px; }
+    [data-pc-theme="cow"] .cow-banner { height: 112px; padding-left: 18px; margin: 2px 0 10px; border-radius: 20px; }
+    [data-pc-theme="cow"] .cow-banner-tag { margin-top: 6px; padding: 2px 10px; font-size: 13px; white-space: nowrap; }
+    [data-pc-theme="cow"] .cow-banner-text { margin-top: -18px; }
+    [data-pc-theme="cow"] .cow-mascot { height: 92%; margin: 0 8px -4px 0; }
+    [data-pc-theme="cow"] .cow-banner::after { height: 40px; }
+    [data-pc-theme="cow"] .nc-toolbar { height: 52px; padding: 0 8px; }
+    [data-pc-theme="cow"] .nc .nc-title { font-size: 22px; }
+    [data-pc-theme="cow"] .nc-month { margin: 0 6px 6px; border-radius: 12px; }
+    [data-pc-theme="cow"] .nc-weekday { font-size: 12px; }
+    [data-pc-theme="cow"] .nc-date { font-size: 13px; }
+    [data-pc-theme="cow"] .pc-edit-footer::before, [data-pc-theme="cow"] .pc-view-footer::before { font-size: 15px; }
+}

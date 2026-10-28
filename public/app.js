@@ -3541,6 +3541,9 @@ const CalendarVueApp = {
 
             if (forced === 'light' || forced === 'dark') {
                 isDark = forced === 'dark';
+            } else if (document.documentElement.hasAttribute('data-pc-theme')) {
+                isDark = false;   // SPIKE (theme-spike): a ?theme=<name> layer is light only
+
             } else if (this.globalSettings.darkMode === 'auto') {
                 // Use system preference
                 isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;

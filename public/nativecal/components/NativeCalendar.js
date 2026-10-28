@@ -30,7 +30,11 @@ const NativeCalendar = (() => {
     // Hours on the clock face (0-24) of a time within one day; `dayEnd` (next midnight) reads as 24.
     const wallHours = (t, dayEnd) => (dayEnd && t >= dayEnd) ? 24 : t.getHours() + t.getMinutes() / 60 + t.getSeconds() / 3600;
     const MONTH_ROW_PX = 100;           // fixed month row height, like Syncfusion
-    const BAR_PX = 20, BAR_GAP = 2, DATE_HEADER_PX = 26;
+    const BAR_GAP = 2, DATE_HEADER_PX = 26;
+    // A month bar's height: 20px, unless a theme layer sets --nc-bar-px on :root (SPIKE theme-spike: the cow theme's
+    // two-line chips). Read once, at first layout; the theme's stylesheet is in <head>, so it is already applied.
+    let barPx = 0;
+    const BAR = () => barPx || (barPx = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--nc-bar-px'), 10) || 20);
     // 'Custom' is Syncfusion's "N Months" / "N Weeks" view (customDuration / customUnit props).
     const VIEWS = ['Day', 'Week', 'Month', 'Custom', 'Year', 'Agenda'];
     // A view name from a setting or a link: 'week', 'Custom', '3 Months', '4 weeks', 'q', ...
@@ -339,7 +343,7 @@ const NativeCalendar = (() => {
                     const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(ws, i));
                     const occs = occurrencesBetween(this.shownEvents, ws, addDays(ws, 7), this.calendarZone);
                     const bars = layoutWeekBars(occs, ws, 7);
-                    const maxLanes = Math.floor((Math.max(MONTH_ROW_PX, this.monthRowHeight) - DATE_HEADER_PX - 16) / (BAR_PX + BAR_GAP));
+                    const maxLanes = Math.floor((Math.max(MONTH_ROW_PX, this.monthRowHeight) - DATE_HEADER_PX - 16) / (BAR() + BAR_GAP));
                     const hidden = [0, 0, 0, 0, 0, 0, 0];
                     for (const b of bars) if (b.lane >= maxLanes) for (let c = b.col; c < b.col + b.span; c++) hidden[c]++;
                     weeks.push({ key: ws.getTime(), start: ws, days, bars: bars.filter(b => b.lane < maxLanes), hidden,
@@ -581,17 +585,17 @@ const NativeCalendar = (() => {
             // with dark text instead (the .tint class), where white would be unreadable.
             paint(type, tint) {
                 const c = this.color(type);
-                if (!this.v2) return { background: c };
+                if (!this.v2) return { background: c, '--c': c };
                 return tint ? { '--c': c, '--on': '#fff' } : { background: c, color: '#fff' };
             },
             isTint(b) { return this.v2 && !(b.occ.allDay || this.isMultiDayTimed(b.occ)); },
             barStyle(b) {
                 return { left: `calc(${(b.col / 7) * 100}% + 2px)`, width: `calc(${(b.span / 7) * 100}% - 4px)`,
-                    top: `${DATE_HEADER_PX + b.lane * (BAR_PX + BAR_GAP)}px`, ...this.paint(b.occ.type, this.isTint(b)), ...this.ink(b.occ.type) };
+                    top: `${DATE_HEADER_PX + b.lane * (BAR() + BAR_GAP)}px`, ...this.paint(b.occ.type, this.isTint(b)), ...this.ink(b.occ.type) };
             },
             gridBarStyle(b, cols) {
                 return { left: `calc(${(b.col / cols) * 100}% + 2px)`, width: `calc(${(b.span / cols) * 100}% - 4px)`,
-                    top: `${4 + b.lane * (BAR_PX + BAR_GAP)}px`, ...this.paint(b.occ.type), ...this.ink(b.occ.type) };
+                    top: `${4 + b.lane * (20 + BAR_GAP)}px`, ...this.paint(b.occ.type), ...this.ink(b.occ.type) };
             },
             /**
              * Where a timed event sits across its day: lanes share the column minus a strip on the right (as Google and
@@ -929,7 +933,7 @@ const NativeCalendar = (() => {
           <span class="nc-date" :class="{ today: isToday(d), first: d.getDate() === 1 }" @click.stop="openDay(d)">{{ dayLabel(d) }}</span>
           <button v-if="w.hidden[c]" class="nc-more" data-testid="more-events" @click.stop="openDay(d)">+{{ w.hidden[c] }}<span class="nc-more-word"> more</span></button>
         </div>
-        <div v-for="b in w.bars" :key="b.occ.key + w.key" class="nc-bar" :style="barStyle(b)"
+        <div v-for="b in w.bars" :key="b.occ.key + w.key" class="nc-bar" :style="barStyle(b)" :data-type="b.occ.type"
           :class="{ long: b.occ.allDay || isMultiDayTimed(b.occ), tint: isTint(b), 'clip-l': b.clippedLeft, 'clip-r': b.clippedRight, 'nc-draft': b.occ.event.__draft, lifted: isLifted(b.occ) }"
           :data-testid="tid(b.occ)" @contextmenu="eventMenu($event, b.occ)" :title="b.occ.title"
           @mousedown="startDrag($event, b.occ, 'month')" @touchstart="touchStart($event, b.occ, 'month')" @click.stop="clickEvent(b.occ, $event)" @dblclick.stop="openEvent(b.occ)" tabindex="0" role="button" :aria-label="ariaLabel(b.occ)" @keydown.enter.prevent="clickEvent(b.occ, $event)" @keydown="keyMove($event, b.occ)" @keydown.space.prevent="clickEvent(b.occ, $event)">
@@ -966,7 +970,7 @@ const NativeCalendar = (() => {
             <button v-if="gridLayout.allDayHidden[c]" type="button" class="nc-more" data-testid="more-events" :aria-label="gridLayout.allDayHidden[c] + ' more all-day events'"
               @click.stop="allDayOpen = true" @dblclick.stop>+{{ gridLayout.allDayHidden[c] }}<span class="nc-more-word"> more</span></button>
           </div>
-          <div v-for="b in gridLayout.allDay" :key="b.occ.key" class="nc-bar long" :style="gridBarStyle(b, gridDays.length)"
+          <div v-for="b in gridLayout.allDay" :key="b.occ.key" class="nc-bar long" :style="gridBarStyle(b, gridDays.length)" :data-type="b.occ.type"
             :class="{ 'nc-draft': b.occ.event.__draft, lifted: isLifted(b.occ) }"
             :data-testid="tid(b.occ)" @contextmenu="eventMenu($event, b.occ)" @mousedown="startDrag($event, b.occ, 'month')" @touchstart="touchStart($event, b.occ, 'month')" @click.stop="clickEvent(b.occ, $event)" @dblclick.stop="openEvent(b.occ)" tabindex="0" role="button" :aria-label="ariaLabel(b.occ)" @keydown.enter.prevent="clickEvent(b.occ, $event)" @keydown="keyMove($event, b.occ)" @keydown.space.prevent="clickEvent(b.occ, $event)">
             <span v-if="!b.occ.allDay && !b.clippedLeft" class="nc-bar-time">{{ time(b.occ.start) }}</span>
@@ -992,7 +996,7 @@ const NativeCalendar = (() => {
             <!-- Where a dragged event came from, while it is being moved: a dashed outline, nothing to read or click. -->
             <div v-for="it in gridLayout.timed[i].filter((x) => drag && drag.moved && drag.mode === 'move' && drag.key === x.occ.key)" :key="'origin' + it.occ.key"
               class="nc-origin" :class="{ copy: drag.copy }" aria-hidden="true" :style="{ top: it.top + 'px', height: Math.max(12, it.height - 2) + 'px', ...lane(it.col, it.cols), '--c': color(it.occ.type), ...(drag.copy ? ink(it.occ.type) : {}) }"><template v-if="drag.copy"><div class="nc-timed-title">{{ it.occ.title }}</div><div v-if="it.height > 34" class="nc-timed-time">{{ time(it.occ.start) }} - {{ time(it.occ.end) }}</div></template></div>
-            <div v-for="it in gridLayout.timed[i]" :key="it.occ.key" class="nc-timed" :style="timedStyle(it)"
+            <div v-for="it in gridLayout.timed[i]" :key="it.occ.key" class="nc-timed" :style="timedStyle(it)" :data-type="it.occ.type"
               :class="{ 'nc-draft': it.occ.event.__draft, lifted: isLifted(it.occ), narrow: it.narrow, short: it.height < 44 }" :data-testid="tid(it.occ)" @contextmenu="eventMenu($event, it.occ)"
               @mousedown="startDrag($event, it.occ, 'move', { top0: it.top, top: it.top, height: it.height })"
               @touchstart="touchStart($event, it.occ, 'move', { top0: it.top, top: it.top, height: it.height })" @click.stop="clickEvent(it.occ, $event)" @dblclick.stop="openEvent(it.occ)" tabindex="0" role="button" :aria-label="ariaLabel(it.occ)" @keydown.enter.prevent="clickEvent(it.occ, $event)" @keydown="keyMove($event, it.occ)" @keydown.space.prevent="clickEvent(it.occ, $event)">
