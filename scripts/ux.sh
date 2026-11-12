@@ -4,6 +4,7 @@
 #   ./scripts/ux.sh [days]              # default 7
 #   ./scripts/ux.sh 28 --sql            # print the queries instead of running them
 #   ./scripts/ux.sh trials [days]       # the Pro trial funnel (also: ./scripts/stats.sh trials -d N)
+#   ./scripts/ux.sh northstar [days]    # weekly calendars viewed / shared (2+ visitors in a day), first-party, from 2026-W44
 #   ./scripts/ux.sh usage [days]        # site-wide calendar visits, visitors, calendar-app followers, calendars in use
 #   UX_DATASET=pastecal_events_staging ./scripts/ux.sh trials   # another dataset (staging)
 #
@@ -17,6 +18,7 @@ set -euo pipefail
 REPORT=ux
 if [ "${1:-}" = "trials" ]; then REPORT=trials; shift; fi
 if [ "${1:-}" = "usage" ]; then REPORT=usage; shift; fi
+if [ "${1:-}" = "northstar" ]; then REPORT=northstar; shift; fi
 DAYS="${1:-7}"; [[ "$DAYS" =~ ^[0-9]+$ ]] || { echo "days must be a number" >&2; exit 2; }
 PRINT=0; [ "${2:-}" = "--sql" ] && PRINT=1
 DS="${UX_DATASET:-pastecal_events}"
@@ -61,6 +63,28 @@ FROM $DS WHERE blob1 = 'cal_hit' AND $D GROUP BY how"
   run "Whole window: calendars in use (viewed or followed at least once)" \
 "SELECT COUNT(DISTINCT blob9) AS calendars_in_use
 FROM $DS WHERE blob1 = 'cal_hit' AND $D"
+  exit 0
+fi
+
+if [ "$REPORT" = northstar ]; then
+  # The north star on first-party data: per ISO week, calendars viewed, calendars where 2+ new visitors
+  # arrived on one day ("shared"), and 3+ ("strong"). cal_hit rows exist from 2026-10-25 19:33 UTC, so the
+  # first full week is 2026-W44 and the current (partial) week is dropped. Per-day visitors are
+  # deduplicated inside the calendar (RoomInsight.countHit); across days we take the busiest day, never
+  # the sum, so one person returning daily never reads as a group. blob9 is a hash of the calendar.
+  if [ "$PRINT" = 1 ]; then echo "SELECT blob9 AS cal, toDate(timestamp) AS day, SUM(_sample_interval * double2) AS v FROM $DS WHERE blob1 = 'cal_hit' AND blob6 = 'view' AND $D GROUP BY cal, day"; exit 0; fi
+  out="$(query "SELECT blob9 AS cal, toDate(timestamp) AS day, SUM(_sample_interval * double2) AS v
+FROM $DS WHERE blob1 = 'cal_hit' AND blob6 = 'view' AND $D GROUP BY cal, day" 2>&1)" || true
+  if ! jq -e . >/dev/null 2>&1 <<<"$out"; then echo "  (query failed: ${out:0:300})"; exit 0; fi
+  jq -r --arg cur "$(date -u +%G%V)" '
+    [ (.data // [])[]
+      | {cal, week: ((.day[0:10] + "T00:00:00Z") | fromdateiso8601 | strftime("%G%V")), v: (.v | tonumber)} ]
+    | map(select(.week != $cur and .week >= "202644"))
+    | group_by([.cal, .week]) | map({week: .[0].week, v: (map(.v) | max)})
+    | group_by(.week)
+    | map([.[0].week, length, ([.[] | select(.v >= 2)] | length), ([.[] | select(.v >= 3)] | length)])
+    | if length == 0 then ["(no complete week of first-party data yet)"] | [.] else . end
+    | (["week","viewed cals","SHARED (2+ in a day)","strong (3+)"], .[]) | @tsv' <<<"$out" | column -t -s "$(printf '\t')"
   exit 0
 fi
 

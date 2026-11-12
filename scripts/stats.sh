@@ -23,7 +23,7 @@
 #   ./scripts/stats.sh setup --create  # create the missing custom dimensions
 #   ./scripts/stats.sh --live          # what is firing right now (post-deploy check)
 #   ./scripts/stats.sh health          # is anything wrong? data integrity, errors, refused
-#                                      # saves, DAU/WAU/MAU, active calendars, cost (scripts/health.py)
+#                                      # saves, DAU/WAU/MAU, active calendars (scripts/health.py)
 #
 # Options (either side of the subcommand -- `stats.sh -d 7 adds` and
 # `stats.sh adds -d 7` both work):
@@ -351,6 +351,17 @@ window_label() {
     fi
 }
 
+# Since 2026-10-25 (commit 87a2dd7, privacy) Google gets page_path = /, /view, /beta, /cal or /pricing, never a
+# calendar's slug. Anything grouped by pagePath or landingPage therefore stops seeing calendars after that
+# date: weeks from 2026-W44 on read as a handful of generic pages (northstar fell 42 -> 13 for this reason, not
+# because people left). The first-party cal_hit events (ux.sh usage / northstar) count calendars by hash.
+pagepath_warning() {
+    [ "${JSON_ONLY:-0}" = "1" ] && return 0
+    echo "WARNING: GA4 can no longer tell calendars apart (page path is generic since 2026-10-25)." >&2
+    echo "         Weeks from 2026-W44 on are NOT calendar counts; use '$0 usage' / '$0 northstar' (first-party)." >&2
+    echo >&2
+}
+
 CUSTOM="calendar_created,slug_prompt_shown,slug_claimed,slug_autoassigned,slug_claim_failed,event_added,calendar_shared,calendar_returned,feature_used"
 
 # --live short-circuits the subcommand: it is a different endpoint answering a
@@ -433,6 +444,7 @@ events)
 
 calendars)
     # Busiest calendars, with sessions-per-user as the return-depth proxy.
+    pagepath_warning
     json="$(report "$(mk 'landingPage' 'sessions,totalUsers' '' 25)")"
     if [ "$JSON_ONLY" = "1" ]; then echo "$json" | jq '.'; exit 0; fi
 
@@ -494,14 +506,23 @@ northstar)
         | sort_by(.[0])
         # First week of the window rarely starts on a Monday, and the current
         # week is excluded above -- so both partial edges are gone and every
-        # row is a full Mon-Sun week.
+        # row is a full Mon-Sun week. From 2026-W44 on, GA4 no longer has
+        # calendar slugs (see pagepath_warning), so those weeks are cut here
+        # and come from the first-party table below.
         | .[1:]
+        | map(select(.[0] < "202644"))
         | (["week","active cals","SHARED (2+ people)","strong (3+)"], .[])
         | @tsv' | column -t -s "$(printf '\t')"
 
     echo
     echo "  people = distinct browsers, so one person on two devices counts as 2;"
     echo "  ICS subscribers never hit GA4. Both make these floors, not ceilings."
+    echo "  GA4 stops at 2026-W43: from 2026-10-25 it no longer sees calendar slugs."
+    echo
+    echo "First-party (cal_hit), from 2026-W44 — same columns, a DIFFERENT yardstick:"
+    "$(dirname "$0")/ux.sh" northstar "$DAYS"
+    echo "  Do not read the two tables as one trend: GA4 counted distinct browsers in a week, cal_hit counts"
+    echo "  new visitors per calendar per DAY (the most on any one day), and also sees EU visitors and ad-blockers."
     echo "  Flat here while new users grow means calendars churn as fast as they"
     echo "  form -- run:  $0 cohorts  to see where."
     ;;
@@ -524,6 +545,7 @@ weekly)
     # to their calendar. Read these as "at least this many".
     [ "$DAYS_SET" = "1" ] || DAYS=84
     LOOKBACK=8
+    pagepath_warning
 
     paths="$(report "$(printf '{"dateRanges":[{"startDate":"%ddaysAgo","endDate":"yesterday"}],"dimensions":[{"name":"isoYearIsoWeek"},{"name":"pagePath"}],"metrics":[{"name":"totalUsers"}],"limit":250000}' \
         $(( DAYS + LOOKBACK * 7 )))")"
@@ -536,8 +558,11 @@ weekly)
     if od="$(report "$(printf '{"dateRanges":[{"startDate":"%ddaysAgo","endDate":"yesterday"}],"dimensions":[{"name":"customEvent:owned_bucket"}],"metrics":[{"name":"totalUsers"}]}' "$DAYS")" 2>/dev/null)"; then owned="$od"; fi
 
     if [ "$JSON_ONLY" = "1" ]; then
-        jq -n --argjson p "$paths" --argjson u "$users" --argjson c "$creates" --argjson o "$owned" \
-            '{paths:$p, users:$u, creates:$c, owned:$o}'
+        # --slurpfile, not --argjson: the paths report is several MB, over the OS limit for one argument
+        # ("Argument list too long"). Each slurped file is a one-element array, hence the [0].
+        jq -n --slurpfile p <(printf '%s' "$paths") --slurpfile u <(printf '%s' "$users") \
+            --slurpfile c <(printf '%s' "$creates") --slurpfile o <(printf '%s' "$owned") \
+            '{paths:$p[0], users:$u[0], creates:$c[0], owned:$o[0]}'
         exit 0
     fi
 
@@ -702,6 +727,7 @@ cohorts)
     #     tied back to their calendar, so shared% is a floor, not a ceiling.
     [ "$DAYS_SET" = "1" ] || DAYS=84   # cohorts need runway; default 12 weeks
     LOOKBACK=8
+    pagepath_warning
 
     json="$(report "$(printf "$WEEKLY_BODY" "$(range $(( DAYS + LOOKBACK * 7 )))")")"
     check_truncated "$json"
@@ -760,6 +786,7 @@ reach)
     # first-timers in the window, which is the reach-vs-loyalty split: a calendar
     # where most users are new is spreading; one where few are is a small group
     # checking back.
+    pagepath_warning
     json="$(report "$(mk 'pagePath' 'screenPageViews,totalUsers,newUsers' '' 40)")"
     if [ "$JSON_ONLY" = "1" ]; then echo "$json" | jq '.'; exit 0; fi
 
