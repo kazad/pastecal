@@ -387,6 +387,16 @@ const Analytics = {
         });
     },
 
+    /** The event editor opened ('new' | 'edit' | 'series'). */
+    editorOpened(mode) {
+        this.track('editor_opened', { mode: mode || 'edit' });
+    },
+
+    /** The event editor saved a change ('new' | 'edit' | 'series'). */
+    editorSaved(mode) {
+        this.track('editor_saved', { mode: mode || 'edit' });
+    },
+
     /** The event editor was closed without saving. */
     editorAbandoned() {
         this.track('editor_abandoned', {});
@@ -575,7 +585,7 @@ const Analytics = {
         this.track('js_error', {
             kind,                                   // 'error' | 'unhandledrejection'
             message: String(message || '').slice(0, 200),
-            where: String(where || '').slice(0, 120),
+            where: String(where || '').slice(0, 200),
         });
     },
 
