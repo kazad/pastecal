@@ -39,8 +39,14 @@ function track(fn) {
     // after any of our roots so a slug never rides along to analytics.
     const scrub = (m) => String(m).replace(
         /\b(calendars(?:_readonly)?|history(?:_meta)?|slug_mappings|calendar_authors)([./])[^\s.\/'"]+/g, '$1$2<id>');
+    // Errors that are not ours and that nothing here can fix, which buried the real ones in the error report (Nov 2026):
+    // an in-app browser's injected bridge ("Object Not Found Matching Id:3, MethodName:update"), Safari's webview message
+    // handler, a crypto-wallet extension, and the browser's own harmless ResizeObserver notice. A cross-origin
+    // "Script error." with no file or line names nothing at all, so it is dropped too. The browser still logs them all.
+    const NOISE = /Object Not Found Matching Id:|Script message handler is unavailable|window\.ethereum|ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)/i;
     const report = (kind, message, where) => {
         try {
+            if (NOISE.test(String(message)) || (message === 'Script error.' && where === 'unknown')) return;
             message = scrub(message);
             const key = kind + '|' + message + '|' + where;
             if (seen.has(key)) return;

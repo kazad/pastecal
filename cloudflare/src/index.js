@@ -233,6 +233,11 @@ export default {
 };
 
 async function route(request, env, ctx) {
+        // iOS asks for /apple-touch-icon[-WxH][-precomposed].png at the root whatever the page links (about 20 a day,
+        // each a 404): answer with the one icon we have.
+        if ((request.method === 'GET' || request.method === 'HEAD') && /^\/apple-touch-icon(-\d+x\d+)?(-precomposed)?\.png$/.test(new URL(request.url).pathname)) {
+            return env.ASSETS.fetch(new Request(new URL('/img/icons/apple-touch-icon.png', request.url), request));
+        }
         if (request.method === 'OPTIONS') {
             return new Response(null, {
                 status: 204,

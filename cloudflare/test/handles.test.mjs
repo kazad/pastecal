@@ -528,6 +528,11 @@ try {
         assert.equal((await admin(`/api/admin/cal/${enc(junk)}/lock-status`)).status, 404, 'and no room');
         assert.equal((await get(`/og/${junk}.png`)).headers.get('x-preview'), 'static');
         assert.equal((await get(`/${junk}.png`)).status, 404, 'an unknown name is not an image (no site card, no room)');
+        for (const icon of ['/apple-touch-icon.png', '/apple-touch-icon-precomposed.png', '/apple-touch-icon-120x120.png']) {   // iOS asks at the root whatever the page links
+            const ir = await get(icon);
+            assert.equal(ir.status, 200, icon);
+            assert.equal(ir.headers.get('content-type'), 'image/png', icon);
+        }
         assert.notEqual((await get('/pricing.png')).headers.get('content-type'), 'image/png', 'a site page name is not a calendar image');
         step('red team: /account, /handle and the site pages reach their pages with no calendar tags; an unknown path gets the generic tags, the site card, and no room');
     }
