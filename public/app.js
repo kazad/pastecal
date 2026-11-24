@@ -2327,6 +2327,10 @@ const CalendarVueApp = {
             // Asked to open and nothing to open: the silent failure (#52, #53), counted so it is seen without a report.
             if (!row && this.nativeCanEdit()) track(a => a.editorOpenFailed(full ? 'dblclick' : 'click'));
             if (!row || !this.nativeCanEdit()) return;
+            // A double-click on an event: the card the first click opened becomes the full editor, instead of closing and reopening.
+            const open = this.nativeCard;
+            if (open && !open.isNew && open.target && String(open.target.id) === String(row.id) && open.ed && Date.now() - open.ed.at < 600
+                && (!occurrence || !open.target.occurrence || +open.target.occurrence.start === +new Date(occurrence.start))) { if (full) open.full = true; return; }
             this.nativePopover = null;
             const kind = this.nativeKind(row), series = this.nativeSeriesOf(row);
             let target, value;
@@ -2345,11 +2349,11 @@ const CalendarVueApp = {
             this.showNativeCard({ isNew: false, full, target, value, canRepeat: kind !== 'edited',
                 anchor: { testid: `event-${row.id}`, rect: el ? el.getBoundingClientRect().toJSON() : null }, returnTo: el });
         },
-        /** A press or click on the very spot (and within a moment of) the new card opening: the second half of a double-click. */
+        /** A press or click on the spot a card just opened from (the event, or the point of a new one) within a moment of it opening: the second half of a double-click. */
         pressedCardSpot(e) {
             const c = this.nativeCard, r = c && c.anchor && c.anchor.rect;
-            return !!(c && c.isNew && r && e && e.clientX != null && Date.now() - c.ed.at < 600
-                && Math.hypot(e.clientX - r.left, e.clientY - r.top) < 12);
+            return !!(r && e && e.clientX != null && c.ed && Date.now() - c.ed.at < 600
+                && e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12);
         },
         /** A new event's type: the one the last event added here had (a run of Work events stays Work), else the first. */
         nativeNewType() {
@@ -2359,7 +2363,7 @@ const CalendarVueApp = {
         /** A new event from a click or drag on the grid (or N): a draft until Done. */
         openNativeNewCard({ start, end, isAllDay, jsEvent, full = false }) {
             // A double-click on an empty slot: the card the first click opened becomes the full editor, instead of closing and reopening.
-            if (this.pressedCardSpot(jsEvent)) { if (full) this.nativeCard.full = true; return; }
+            if (this.nativeCard && this.nativeCard.isNew && this.pressedCardSpot(jsEvent)) { if (full) this.nativeCard.full = true; return; }
             // (All day: the first and the last day's midnights here, read in this browser's wall clock.)
             const here = EventZone.localZone(), day = (x) => cardKit.instantOf(cardKit.startOfDay(cardKit.wallOf(x, here)), here);
             const value = { title: '', type: this.nativeNewType(), description: '', isAllDay: !!isAllDay, rule: '', tz: '',

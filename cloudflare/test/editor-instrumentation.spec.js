@@ -144,6 +144,17 @@ test('native: a double-click on an empty slot opens one card and makes it the fu
   await ctx.close();
 });
 
+test('native: a double-click on an event opens one card as the full editor, with no flicker', async ({ browser }) => {
+  const id = await seed([dentist()]);
+  const { ctx, page } = await open(browser, id, 'native');
+  await page.locator('.nc [data-testid="event-d"]').dblclick();
+  await expect(card(page)).toHaveCount(1);
+  await expect(page.getByTestId('card-time-line')).toHaveCount(0);
+  await page.waitForTimeout(700);
+  expect(await seen(page)).toEqual(['editor_opened:edit']);
+  await ctx.close();
+});
+
 test('native: a quick click on a different slot still closes the empty card (only the same spot is a double-click)', async ({ browser }) => {
   const id = await seed([dentist()]);
   const { ctx, page } = await open(browser, id, 'native');
