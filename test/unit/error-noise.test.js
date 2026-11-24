@@ -20,6 +20,9 @@ test('the third-party errors seen on pastecal.com are filtered', () => {
         "undefined is not an object (evaluating 'window.ethereum.selectedAddress = undefined')",
         'ResizeObserver loop completed with undelivered notifications.',
         'ResizeObserver loop limit exceeded',
+        "undefined is not an object (evaluating 'window.__firefox__.reader')",
+        "Can't find variable: _AutofillCallbackHandler",
+        'Invalid EIP-6963 RequestProviderEvent object received from eip6963:requestProvider event.',
     ]) assert.ok(NOISE.test(m), m);
 });
 

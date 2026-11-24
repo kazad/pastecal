@@ -43,7 +43,7 @@ function track(fn) {
     // an in-app browser's injected bridge ("Object Not Found Matching Id:3, MethodName:update"), Safari's webview message
     // handler, a crypto-wallet extension, and the browser's own harmless ResizeObserver notice. A cross-origin
     // "Script error." with no file or line names nothing at all, so it is dropped too. The browser still logs them all.
-    const NOISE = /Object Not Found Matching Id:|Script message handler is unavailable|window\.ethereum|ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)/i;
+    const NOISE = /Object Not Found Matching Id:|Script message handler is unavailable|window\.ethereum|window\.__firefox__|_AutofillCallbackHandler|Invalid EIP-6963|ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)/i;
     const report = (kind, message, where) => {
         try {
             if (NOISE.test(String(message)) || (message === 'Script error.' && where === 'unknown')) return;
