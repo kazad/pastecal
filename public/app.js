@@ -1805,6 +1805,8 @@ const CalendarVueApp = {
                 // what was saved, and does nothing else: no new event, no drag (the press's mouse events never reach
                 // the calendar, and its click is swallowed below).
                 if (this.nativeCard && !inside('.nk-card, .nk-pick, .nk-menu, .pc-native-ask, .pc-toast-wrap')) {
+                    // The second press of a double-click on the spot that just opened this new card: not "outside".
+                    if (this.pressedCardSpot(e)) return;
                     const cal = inside('.nc') || inside('.nk-scrim');
                     this.nativeCardDone();
                     if (cal) { closedAtPress = true; this._nativeCardClosedAt = true; e.preventDefault(); e.stopPropagation(); }
@@ -2343,6 +2345,12 @@ const CalendarVueApp = {
             this.showNativeCard({ isNew: false, full, target, value, canRepeat: kind !== 'edited',
                 anchor: { testid: `event-${row.id}`, rect: el ? el.getBoundingClientRect().toJSON() : null }, returnTo: el });
         },
+        /** A press or click on the very spot (and within a moment of) the new card opening: the second half of a double-click. */
+        pressedCardSpot(e) {
+            const c = this.nativeCard, r = c && c.anchor && c.anchor.rect;
+            return !!(c && c.isNew && r && e && e.clientX != null && Date.now() - c.ed.at < 600
+                && Math.hypot(e.clientX - r.left, e.clientY - r.top) < 12);
+        },
         /** A new event's type: the one the last event added here had (a run of Work events stays Work), else the first. */
         nativeNewType() {
             const last = this._nativeLastType;
@@ -2350,6 +2358,8 @@ const CalendarVueApp = {
         },
         /** A new event from a click or drag on the grid (or N): a draft until Done. */
         openNativeNewCard({ start, end, isAllDay, jsEvent, full = false }) {
+            // A double-click on an empty slot: the card the first click opened becomes the full editor, instead of closing and reopening.
+            if (this.pressedCardSpot(jsEvent)) { if (full) this.nativeCard.full = true; return; }
             // (All day: the first and the last day's midnights here, read in this browser's wall clock.)
             const here = EventZone.localZone(), day = (x) => cardKit.instantOf(cardKit.startOfDay(cardKit.wallOf(x, here)), here);
             const value = { title: '', type: this.nativeNewType(), description: '', isAllDay: !!isAllDay, rule: '', tz: '',

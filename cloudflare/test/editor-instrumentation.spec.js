@@ -131,6 +131,30 @@ test('native: a card that closes within half a second of opening, unasked, is cl
   await ctx.close();
 });
 
+test('native: a double-click on an empty slot opens one card and makes it the full editor, with no flicker', async ({ browser }) => {
+  const id = await seed([dentist()]);
+  const { ctx, page } = await open(browser, id, 'native');
+  const p = await slot(page, '2026-10-23', 14);
+  await page.mouse.dblclick(p.x, p.y);
+  await expect(card(page)).toHaveCount(1);
+  await expect(page.getByTestId('card-time-line')).toHaveCount(0);   // the quick card's one-line time is gone: it is the full editor
+  await page.waitForTimeout(700);
+  expect(await seen(page)).toEqual(['editor_opened:new']);
+  await expect(card(page)).toHaveCount(1);
+  await ctx.close();
+});
+
+test('native: a quick click on a different slot still closes the empty card (only the same spot is a double-click)', async ({ browser }) => {
+  const id = await seed([dentist()]);
+  const { ctx, page } = await open(browser, id, 'native');
+  const a = await slot(page, '2026-10-23', 14), b = await slot(page, '2026-10-24', 16);
+  await page.mouse.click(a.x, a.y);
+  await expect(card(page)).toBeVisible();
+  await page.mouse.click(b.x, b.y);
+  await expect(card(page)).toHaveCount(0);
+  await ctx.close();
+});
+
 test('native: a click that should open the editor and cannot is editor_open_failed:click', async ({ browser }) => {
   const id = await seed([dentist()]);
   const { ctx, page } = await open(browser, id, 'native');
