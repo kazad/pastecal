@@ -306,6 +306,7 @@
 @media (pointer: coarse) { .nk-tzb { min-height: var(--pc-h-lg); } }
 .nk-row { display: flex; align-items: flex-start; margin-left: 60px; position: relative; }
 .nk-row > .nk-gi { position: absolute; left: -60px; top: 7px; }
+.nk-row:has(> .nk-detwrap) > .nk-gi { top: 11px; }   /* the middle of the details' first line, not the box's top edge */
 .nk-sel { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; border-radius: var(--pc-radius-control); min-height: var(--pc-h-sm);
     padding: 5px var(--pc-space-2); margin-left: calc(-1 * var(--pc-space-2)); font-size: var(--pc-fs-md); font-weight: var(--pc-fw-medium); cursor: pointer; text-align: left; }
 .nk-sel:hover, .nk-sel[aria-expanded="true"] { background: var(--pc-soft); }
@@ -448,6 +449,8 @@ html.nk-sheet-open, html.nk-sheet-open body { overflow: hidden; }
     .nk-title { min-height: 52px; }
     .nk-qdet { padding-block: var(--pc-space-2); }
     .nk-icon { width: var(--pc-h-lg); height: var(--pc-h-lg); }
+    .nk-row > .nk-gi { top: 13px; }   /* the middle of a 44px control (Repeats) */
+    .nk-row:has(> .nk-detwrap) > .nk-gi { top: 11px; }
     .nk-plist button, .nk-menu button { padding-block: 11px; min-height: var(--pc-h-lg); }
     .nk-month button { padding-block: 11px; }
 }
@@ -457,6 +460,7 @@ html.nk-sheet-open, html.nk-sheet-open body { overflow: hidden; }
     .nk-card.sheet { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; max-height: 82vh; overflow-y: auto;
         border-radius: var(--pc-radius-dialog) var(--pc-radius-dialog) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform .18s ease; overscroll-behavior: contain; }
     .nk-card.sheet.writing { max-height: 94vh; }
+    @media (max-height: 600px) { .nk-card.sheet { max-height: 90vh; } }   /* a 320x568 phone: the whole card, not 5px of scrolling */
     /* A short window (a laptop at 200% zoom, 640x400): 82vh leaves the sheet too little for its title, fields and two
        lines of details together (F22 with S10); a fixed strip of dimmed calendar above it is enough. */
     @media (max-height: 480px) { .nk-card.sheet { max-height: calc(100vh - 56px); } }
@@ -470,6 +474,9 @@ html.nk-sheet-open, html.nk-sheet-open body { overflow: hidden; }
     .nk-tp { font-size: var(--pc-fs-md); }
     .nk-row, .nk-foot, .nk-tz, .nk-cust { margin-left: 48px; }
     .nk-row > .nk-gi, .nk-tz > .nk-gi { left: -48px; }
+}
+@media (max-width: 340px) {
+    .nk-tp { font-size: 12px; padding-inline: 0; }   /* "Thu, Oct 22" inside its box on a 320px phone */
 }
 
 /* ---- "This event / All events" and classic's other questions ------------------------------ */

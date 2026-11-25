@@ -74,7 +74,7 @@ const CalendarTitle = {
         },
         inputClass() {
             return this.mode === 'mobile'
-                ? 'w-full bg-1 border-2 border-theme-primary rounded text-base font-bold focus:outline-none focus:ring-2 focus:ring-theme-primary px-2 py-1 text-color-2 leading-tight text-center'
+                ? 'pc-title-input w-full bg-1 border-theme-primary text-color-2 text-center focus:outline-none'
                 : 'border border-color-default p-1 max-w-[150px] md:max-w-xs h-8';
         }
     },
