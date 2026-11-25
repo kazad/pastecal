@@ -1263,7 +1263,7 @@ logo a, logo a:hover, [data-testid="mobile-header"] a:hover { text-decoration: n
 .pc-title-unnamed { color: var(--pc-text-muted) !important; font-weight: var(--pc-fw-semibold) !important }   /* beats the heading's Tailwind classes */
 .pc-title-unnamed:hover { color: var(--pc-text) !important }
 /* The rename box on a phone: the heading's weight and left edge (6px = 2px border + 4px padding), so the name does not jump; 16px stops iOS zooming in. */
-.pc-title-input { box-sizing: border-box; border-style: solid; border-width: 2px; border-radius: var(--pc-radius-control); padding: 3px 4px; font-size: 16px; font-weight: var(--pc-fw-semibold); line-height: 1.25; text-overflow: clip }
+.pc-title-input { box-sizing: border-box; border-style: solid; border-width: 2px; border-radius: var(--pc-radius-control); padding: 3px 4px; font-size: var(--pc-fs-lg); font-weight: var(--pc-fw-semibold); line-height: 1.25; text-overflow: clip }
 
 /* ---- Phone header: logo | the title, truncating in whatever room is left | + share menu ------- */
 .pc-m-center { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: var(--pc-space-1) }

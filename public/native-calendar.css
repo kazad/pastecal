@@ -476,7 +476,7 @@ html.nk-sheet-open, html.nk-sheet-open body { overflow: hidden; }
     .nk-row > .nk-gi, .nk-tz > .nk-gi { left: -48px; }
 }
 @media (max-width: 340px) {
-    .nk-tp { font-size: 12px; padding-inline: 0; }   /* "Thu, Oct 22" inside its box on a 320px phone */
+    .nk-tp { font-size: var(--pc-fs-xs); padding-inline: 0; }   /* "Thu, Oct 22" inside its box on a 320px phone */
 }
 
 /* ---- "This event / All events" and classic's other questions ------------------------------ */
