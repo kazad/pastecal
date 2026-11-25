@@ -307,22 +307,24 @@ const NativeCalendar = (() => {
             rangeKey() { return `${this.view}|${this.date.getTime()}|${this.first}|${this.customN}|${this.customWeeks}`; },
             title() {
                 const d = this.date, M = MONTHS[d.getMonth()];
-                if (this.view === 'Day') return `${M} ${d.getDate()}, ${d.getFullYear()}`;
+                // A range is long ("December 28, 2026 - January 3, 2027"): on a phone its months are three letters, so it fits the toolbar.
+                const mn = (i) => (this.isPhone ? MONTHS[i].slice(0, 3) : MONTHS[i]);
+                if (this.view === 'Day') return `${mn(d.getMonth())} ${d.getDate()}, ${d.getFullYear()}`;
                 if (this.view === 'Week' || this.view === 'Agenda') {
                     const s = this.view === 'Week' ? startOfWeek(d, this.first) : d; const e = addDays(s, 6);
-                    if (s.getFullYear() !== e.getFullYear()) return `${MONTHS[s.getMonth()]} ${s.getDate()}, ${s.getFullYear()} - ${MONTHS[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`;
-                    if (s.getMonth() !== e.getMonth()) return `${MONTHS[s.getMonth()]} ${s.getDate()} - ${MONTHS[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`;
-                    return `${MONTHS[s.getMonth()]} ${s.getDate()} - ${e.getDate()}, ${e.getFullYear()}`;
+                    if (s.getFullYear() !== e.getFullYear()) return `${mn(s.getMonth())} ${s.getDate()}${this.isPhone ? '' : ', ' + s.getFullYear()} - ${mn(e.getMonth())} ${e.getDate()}, ${e.getFullYear()}`;
+                    if (s.getMonth() !== e.getMonth()) return `${mn(s.getMonth())} ${s.getDate()} - ${mn(e.getMonth())} ${e.getDate()}, ${e.getFullYear()}`;
+                    return `${mn(s.getMonth())} ${s.getDate()} - ${e.getDate()}, ${e.getFullYear()}`;
                 }
                 if (this.view === 'Custom' && this.customWeeks) {
                     const s = startOfWeek(d, this.first), e = addDays(s, 7 * this.customN - 1);
-                    if (s.getFullYear() !== e.getFullYear()) return `${MONTHS[s.getMonth()]} ${s.getDate()}, ${s.getFullYear()} - ${MONTHS[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`;
-                    return `${MONTHS[s.getMonth()]} ${s.getDate()} - ${MONTHS[e.getMonth()]} ${e.getDate()}, ${e.getFullYear()}`;
+                    if (s.getFullYear() !== e.getFullYear()) return `${mn(s.getMonth())} ${s.getDate()}${this.isPhone ? '' : ', ' + s.getFullYear()} - ${mn(e.getMonth())} ${e.getDate()}, ${e.getFullYear()}`;
+                    return `${mn(s.getMonth())} ${s.getDate()} - ${mn(e.getMonth())} ${e.getDate()}, ${e.getFullYear()}`;
                 }
                 if (this.view === 'Custom') {
                     if (this.customN === 1) return `${M} ${d.getFullYear()}`;
                     const e = addMonths(d, this.customN - 1);
-                    return e.getFullYear() === d.getFullYear() ? `${M} - ${MONTHS[e.getMonth()]} ${e.getFullYear()}` : `${M} ${d.getFullYear()} - ${MONTHS[e.getMonth()]} ${e.getFullYear()}`;
+                    return e.getFullYear() === d.getFullYear() ? `${mn(d.getMonth())} - ${mn(e.getMonth())} ${e.getFullYear()}` : `${mn(d.getMonth())} ${d.getFullYear()} - ${mn(e.getMonth())} ${e.getFullYear()}`;
                 }
                 if (this.view === 'Year') return String(d.getFullYear());
                 return `${M} ${d.getFullYear()}`;

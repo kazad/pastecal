@@ -823,6 +823,12 @@ td.e-header-cells.e-disable-dates:hover { background-color: var(--pc-hover) !imp
 .pc-cal-pill .pc-link { font-size: inherit; color: var(--pc-text-muted); text-decoration: underline }   /* quiet: Feedback and Use classic are not the page's call to action (docs/DESIGN-RESTRAINT.md) */
 .pc-cal-pill .pc-link:hover { color: var(--pc-link) }
 .pc-cal-pill .pc-cal-pill-x { width: 22px; height: 22px; min-height: 0; border-radius: 50%; color: var(--pc-text-muted); font-size: var(--pc-fs-md); line-height: 1 }
+@media (pointer: coarse) {   /* footer links and the new-calendar pill: 44px tall tap targets */
+  .pc-edit-footer > a, .pc-edit-footer > .pc-link { display: inline-flex; align-items: center; min-height: var(--pc-h-lg) }
+  .pc-cal-pill .pc-link, .pc-cal-pill .pc-cal-pill-x { position: relative }
+  .pc-cal-pill .pc-link::after { content: ""; position: absolute; inset: -9px -3px }   /* the pill stays slim; the tap area is 44px */
+  .pc-cal-pill .pc-cal-pill-x::after { content: ""; position: absolute; inset: -11px }
+}
 .pc-cal-feedback { display: flex; flex-direction: column; gap: var(--pc-space-2) }
 .pc-cal-feedback .pc-section-title { margin-bottom: var(--pc-space-2) }
 .pc-cal-feedback-label { margin-top: var(--pc-space-2); font: var(--pc-fw-semibold) var(--pc-fs-sm)/1.4 var(--pc-font); color: var(--pc-text) }
@@ -1312,6 +1318,25 @@ div.pc-qa-dialog { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll
   .pc-qa-dialog .pc-qa-fields { padding-left: 0 }
   .pc-qa-dialog .pc-qa-date { width: auto; flex: 1 1 0; min-width: 0 }
   .pc-qa-dialog .pc-qa-time { width: 7.75rem; min-width: 0; padding-right: 6px }   /* "05:00 PM" and its clock icon fit */
+}
+/* Touch: 16px fields (iOS zooms into smaller ones on focus), 44px fields and buttons, 36px example chips. */
+@media (pointer: coarse) {
+  .pc-qa-dialog .pc-field { font-size: var(--pc-fs-lg) }
+  .pc-qa-dialog .pc-field:not(textarea) { height: var(--pc-h-lg) }
+  .pc-qa-dialog .pc-btn { min-height: var(--pc-h-lg) }
+  .pc-qa-dialog .pc-chip { min-height: var(--pc-h-md) }
+  .pc-qa-import { display: inline-flex; align-items: center; min-height: var(--pc-h-lg) }
+  /* 16px "10/22/2026" needs the room the calendar and clock icons took: the whole field opens the picker on a phone anyway. */
+  .pc-qa-date::-webkit-calendar-picker-indicator, .pc-qa-time::-webkit-calendar-picker-indicator { display: none }
+}
+@media (pointer: coarse) and (max-width: 639px) {
+  .pc-qa-dialog .pc-qa-time { width: 6.5rem }
+  .pc-qa-dialog .pc-qa-fields .w-14 { width: 3rem }
+  .pc-qa-dialog .pc-qa-date, .pc-qa-dialog .pc-qa-time { padding-inline: 8px }
+}
+@media (pointer: coarse) and (max-width: 340px) {
+  .pc-qa-dialog .pc-qa-time { width: 6rem }
+  .pc-qa-dialog .pc-qa-fields .w-14 { width: 2.75rem }
 }
 
 /* =========================================================================================

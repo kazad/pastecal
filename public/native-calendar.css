@@ -445,6 +445,16 @@ html.nk-sheet-open, html.nk-sheet-open body { overflow: hidden; }
 }
 /* touch: 44px targets */
 @media (pointer: coarse) {
+    .nc-toolbar-left > .nc-icon-btn { width: 38px; height: 38px; }
+    .nc-toolbar-left > .nc-icon-btn, .nc-phone-views .nc-icon-btn { position: relative; }
+    .nc-toolbar-left > .nc-icon-btn::after, .nc-phone-views .nc-icon-btn::after { content: ""; position: absolute; inset: -3px; }   /* the chip stays 38px; the tap area is 44px */
+    .nc-phone-views .nc-icon-btn { width: 38px; height: 38px; }
+    .nc .nc-title { min-height: var(--pc-h-lg); }
+    .nc-early { min-height: var(--pc-h-lg); }
+    .nc-more::after { content: ""; position: absolute; inset: -14px -6px -8px; }   /* a thumb-sized hit area around the small "+4" */
+  .nk-cust .pc-field { height: var(--pc-h-lg); }   /* Custom repeat: 44px number and unit boxes, day circles keep 32px with a 44px tap area */
+  .nk-wd button { position: relative; }
+  .nk-wd button::after { content: ""; position: absolute; inset: -6px -2px; }
     .nk-tp, .nk-done, .nk-cancel, .nk-durb, .nk-sel, .nk-icon, .nk-switch, .nk-cat, .nk-qs, .nk-more, .nk-showall, .nk-tz { min-height: var(--pc-h-lg); }
     .nk-title { min-height: 52px; }
     .nk-qdet { padding-block: var(--pc-space-2); }
@@ -477,6 +487,7 @@ html.nk-sheet-open, html.nk-sheet-open body { overflow: hidden; }
 }
 @media (max-width: 340px) {
     .nk-tp { font-size: var(--pc-fs-xs); padding-inline: 0; }   /* "Thu, Oct 22" inside its box on a 320px phone */
+    .nc .nc-title { font-size: var(--pc-fs-md); padding-inline: var(--pc-space-1); }   /* "Dec 27 - Jan 2, 2027" without an ellipsis on a 320px phone */
 }
 
 /* ---- "This event / All events" and classic's other questions ------------------------------ */
