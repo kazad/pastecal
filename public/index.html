@@ -320,7 +320,7 @@
                     </calendar-title>
                     <lock-badge v-if="(lock.locked || lock.paused) && !editTitle" :can-edit="lock.canEdit" :paused="lock.paused" @copy="makeOwnCopy"></lock-badge>
                     <button v-if="!editTitle" v-on:click="toggleNotes" aria-label="Toggle notes" :aria-expanded="showNotes ? 'true' : 'false'" :class="{ 'pc-hdr-on': showNotes }"
-                        class="text-color-1 hover:text-blue-500 p-1 transition-colors flex items-center justify-center flex-shrink-0">
+                        class="text-color-1 hover:text-theme-primary p-1 transition-colors flex items-center justify-center flex-shrink-0">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
                             stroke="currentColor" class="w-5 h-5">
                             <path stroke-linecap="round" stroke-linejoin="round"
@@ -340,13 +340,13 @@
                     <!-- Share button -->
                     <button v-if="isExisting" @click="toggleShare()" aria-label="Share calendar" :class="{ 'pc-hdr-on': showShare }"
                         data-testid="share-button-mobile"
-                        class="p-1 hover:text-blue-500">
+                        class="p-1 hover:text-theme-primary">
                         <icon name="share" class="w-5 h-5"></icon>
                     </button>
                     <!-- Kebab Menu (...) -->
                     <div class="relative z-40">
                         <button @click.stop="showMobileMenu = !showMobileMenu" aria-label="Open menu"
-                            class="p-1 hover:text-blue-500">
+                            class="p-1 hover:text-theme-primary">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round"
@@ -364,7 +364,7 @@
                             <button v-if="canEdit"
                                 @click="showMobileMenu = false; openQuickAdd()"
                                 class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
-                                <span class="text-lg leading-none font-bold text-blue-500">+</span> Quick add event
+                                <span class="text-lg leading-none font-bold text-theme-primary">+</span> Quick add event
                             </button>
                                                             <button @click="showMobileMenu = false; toggleSettings()"
                                                                     data-testid="settings-button-mobile"
@@ -406,7 +406,7 @@
                 <span v-if="isHomepageCalendar" class="pc-tag pc-tag--warn pc-tag--strong pc-draft-chip" title="Saved only in this browser until you press Save &amp; share">Draft</span>
                 <button @click="share"
                     :class="{ 'pc-share-pulse': sharePulse }"
-                    class="bg-blue-600 text-white text-sm font-bold px-4 py-1.5 rounded-md shadow-sm whitespace-nowrap"
+                    class="pc-btn pc-btn--sm pc-btn--primary"
                     data-testid="share-new-mobile" aria-label="Save and share this calendar">
                     Save &amp; share
                 </button>
@@ -440,7 +440,7 @@
 
                             <!-- Dropdown arrow indicator -->
                             <button @click.stop="toggleRecents"
-                                class="text-color-1 hover:text-blue-500 p-1 transition-colors" title="Recent calendars">
+                                class="text-color-1 hover:text-theme-primary p-1 transition-colors" title="Recent calendars">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="currentColor"
                                     viewBox="0 0 16 16">
                                     <path fill-rule="evenodd"
@@ -552,7 +552,7 @@
                                      clicks deep, behind a panel that opens with an Edit-vs-View
                                      permissions question. The pill now copies on click; the
                                      chevron still opens that panel for everything else. -->
-                                <div class="relative flex items-center bg-1 border border-color-default rounded-full p-1 pl-3 pr-3 shadow-sm hover:border-blue-500 hover:bg-[var(--bg-interactive-hover)] cursor-pointer transition-all group select-none"
+                                <div class="relative flex items-center bg-1 border border-color-default rounded-full p-1 pl-3 pr-3 shadow-sm hover:border-theme-primary hover:bg-[var(--bg-interactive-hover)] cursor-pointer transition-all group select-none"
                                     @click="copyShareLink"
                                     role="button" tabindex="0"
                                     @keyup.enter="copyShareLink" @keyup.space="copyShareLink"
@@ -565,7 +565,7 @@
                                          unambiguous here -- the URL is right beside it. -->
                                     <div
                                         class="transition-colors flex-shrink-0 p-1 rounded-full mr-1"
-                                        :class="shareCopied ? 'text-green-600' : 'text-color-1 group-hover:text-blue-500'">
+                                        :class="shareCopied ? 'text-green-600' : 'text-color-1 group-hover:text-theme-primary'">
                                         <icon v-if="shareCopied" name="check" class="w-5 h-5"></icon>
                                         <icon v-else name="copy" class="w-5 h-5"></icon>
                                     </div>
@@ -602,7 +602,7 @@
                             <template #trigger>
                                 <!-- Unified Pill Container -->
                                 <div
-                                    class="flex items-center bg-1 border border-color-default rounded-full p-0 sm:p-1 pl-1.5 sm:pl-3 pr-0 sm:pr-1 shadow-sm focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all max-w-full relative">
+                                    class="flex items-center bg-1 border border-color-default rounded-full p-0 sm:p-1 pl-1.5 sm:pl-3 pr-0 sm:pr-1 shadow-sm focus-within:border-theme-primary focus-within:ring-2 focus-within:ring-theme-primary transition-all max-w-full relative">
 
                                     <!-- Domain -->
                                     <span
@@ -762,7 +762,7 @@
                             <!-- Search Input -->
                             <div class="flex flex-col gap-2">
                                 <input type="search" v-model="searchQuery" @input="searchEvents" aria-label="Search events"
-                                    class="w-full p-2 border border-color-default rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                                    class="w-full p-2 border border-color-default rounded-lg focus:outline-none focus:ring-2 focus:ring-theme-primary text-sm"
                                     placeholder="Search events...">
                             </div>
 

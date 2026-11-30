@@ -74,7 +74,7 @@ const NavigationDropdown = {
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" width="16" height="16"><path d="M12 5v14M5 12h14"/></svg>
                 </span>
                 <span class="min-w-0">
-                    <span class="block font-semibold group-hover:text-blue-500 transition-colors">New calendar</span>
+                    <span class="block font-semibold group-hover:text-theme-primary transition-colors">New calendar</span>
                     <span class="block text-xs text-color-1">No sign-up. Share it when it's ready.</span>
                 </span>
             </a>
@@ -86,7 +86,7 @@ const NavigationDropdown = {
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
                 </span>
                 <span class="min-w-0">
-                    <span class="block font-semibold group-hover:text-blue-500 transition-colors">Start over</span>
+                    <span class="block font-semibold group-hover:text-theme-primary transition-colors">Start over</span>
                     <span class="block text-xs text-color-1">Clear this draft and begin again. Undo brings it back.</span>
                 </span>
             </button>
@@ -95,7 +95,7 @@ const NavigationDropdown = {
                 class="pc-nav-row flex items-center w-full text-left text-color-2 hover:bg-theme-hover transition-colors cursor-pointer group">
                 <span class="pc-nav-plus" aria-hidden="true">?</span>
                 <span class="min-w-0">
-                    <span class="block font-semibold group-hover:text-blue-500 transition-colors">Help</span>
+                    <span class="block font-semibold group-hover:text-theme-primary transition-colors">Help</span>
                     <span class="block text-xs text-color-1">Sharing, privacy, undo, shortcuts</span>
                 </span>
             </a>
@@ -111,7 +111,7 @@ const NavigationDropdown = {
                     <div v-for="item in group.items" :key="item.id"
                         class="pc-nav-row flex justify-between items-center hover:bg-theme-hover transition-colors group">
                         <a :href="item.path" class="flex-1 min-w-0 mr-3">
-                            <div class="pc-nav-title text-color-2 font-medium group-hover:text-blue-500 transition-colors">
+                            <div class="pc-nav-title text-color-2 font-medium group-hover:text-theme-primary transition-colors">
                                 <span class="truncate">{{ item.title }}</span>
                                 <span v-if="item.pro" class="pc-tag pc-nav-pro" data-testid="nav-pro-pill">Pro</span>
                             </div>

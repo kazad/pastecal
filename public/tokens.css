@@ -54,6 +54,7 @@
     --pc-snackbar: #26272b; --pc-on-snackbar: #f4f4f6; --pc-snackbar-action: #ff8fb1;
     --pc-toast: #1f2328;    --pc-on-toast: #f3f4f6;    --pc-toast-action: #8ab4ff; --pc-toast-error: #f87171;
     --pc-highlight: #ffd60a;     /* the marker stroke on the homepage headline */
+    --pc-knob: #ffffff;          /* a switch's thumb, in both themes */
 
     /* ---- event palette: the defaults for categories 1-8, then 9-16 (app.js) ------------- */
     --pc-event-1: #3f51b5;  --pc-event-2: #e3165b;  --pc-event-3: #d0442f;  --pc-event-4: #2e7d32;
