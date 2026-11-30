@@ -526,7 +526,7 @@ const CalendarVueApp = {
         // write's own additions and edits, minus deletions the user named. Merging it
         // against the baseline would read the dropped rows as deleted-by-us and drop them
         // again. The service re-sends that list itself, so the watcher's echo is a no-op.
-        CalendarDataService.onSyncRefused = ({ removing, recovered, events, code, message }) => {
+        CalendarDataService.onSyncRefused = ({ before, removing, recovered, held, events, code, message }) => {
             // Restore first: the service swallows a throw from here, and a missing toast
             // ref must not cost the user the recovery itself.
             if (Array.isArray(events)) {
@@ -539,6 +539,9 @@ const CalendarVueApp = {
                 return;
             }
             // The rows put back, not the net shrink (an addition offsets the count).
+            // `held`: the rest of the write was sent and the list restored above; nothing to tell the person.
+            try { if (window.Analytics) Analytics.syncRefused({ before, removing, kind: held ? 'held' : 'refused' }); } catch (e) { /* never rethrow */ }
+            if (held) return;
             const n = recovered ?? removing;
             this.showToast(`Recovered ${n} event${n === 1 ? '' : 's'} that were about to be lost`, 'error');
         };

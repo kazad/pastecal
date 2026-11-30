@@ -507,9 +507,11 @@ class CloudCalendarService extends CalendarDataService {
     static _push(room, opts = {}) {
         if (room.inflight || !room.latest || !room.server || this._paused) return;
         if (this._blocked(room)) return;                 // locked and no rights: the server would refuse it
-        const safe = this._dropIncompleteEvents(room.latest);
+        // Against the server's copy, as the Firebase path does: an old row with no end that the server holds is carried
+        // through untouched. Without it the row read as deleted-by-us and the gate refused every save (issue #55).
+        const safe = this._dropIncompleteEvents(room.latest, room.server.events);
         const local = this._sanitizeForFirebase(safe.events || []);
-        const commands = this.planSave(room.server.events, local);
+        let commands = this.planSave(room.server.events, local);
         const meta = this.metaDiff(room.server, this._sanitizeForFirebase({ title: safe.title, options: safe.options }));
         if (!commands.length && !Object.keys(meta).length) { this._journalClear(room.id, opts.journalT); return; }   // idle: nothing to say
         if (this._overWriteBudget()) return;
@@ -519,15 +521,20 @@ class CloudCalendarService extends CalendarDataService {
         const intent = removing > 0 ? this._takeIntent() : null;
         if (typeof this.onSyncShape === 'function') { try { this.onSyncShape({ before, after: local.length, intent: !!intent }); } catch (e) { /* never rethrow */ } }
         if (removing > 0 && (!intent || removing > intent.removing)) {
-            console.error(`[CloudCalendarService] refused to save: this write removes ${removing} of ${before} events` + (intent ? ` but only ${intent.removing} were deleted by the user` : ' and no deletion was made'));
-            this._journalClear(room.id, opts.journalT);
+            // A removal nobody asked for is a bug in a save path, never something to show the person. Hold it back and
+            // send the rest: their new event and edits save, the rows the server has stay. The app is handed the server's
+            // copy plus this write (so the screen matches), and the count goes to analytics (onSyncRefused, `held`).
+            // A declared deletion that is named by key still goes; one only counted lets that many through.
+            const asked = new Set(intent && Array.isArray(intent.keys) ? intent.keys : []);
+            let spare = intent && !Array.isArray(intent.keys) ? intent.removing : 0;
+            commands = commands.filter((c) => c.type !== 'remove' || asked.has(c.key) || spare-- > 0);
+            console.error(`[CloudCalendarService] held back ${removing - commands.filter((c) => c.type === 'remove').length} of ${before} removals nobody asked for`);
+            room.latest = null;                          // the screen is replaced below; its copy is the one that was short
             if (typeof this.onSyncRefused === 'function') {
-                const localKeys = new Set(local.map((e) => EventStore.keyOf(e)));
-                const gone = intent ? new Set(room.server.events.filter((e) => !localKeys.has(EventStore.keyOf(e))).slice(0, intent.removing).map((e) => EventStore.keyOf(e))) : new Set();
-                const events = room.server.events.filter((e) => !gone.has(EventStore.keyOf(e)));
-                try { this.onSyncRefused({ before, removing, events: JSON.parse(JSON.stringify(events)) }); } catch (e) { /* never rethrow */ }
+                const events = EventStore.apply(room.server.events, { type: 'batch', commands }).events;
+                try { this.onSyncRefused({ before, removing, held: true, events: JSON.parse(JSON.stringify(events)) }); } catch (e) { /* never rethrow */ }
             }
-            return;
+            if (!commands.length && !Object.keys(meta).length) { this._journalClear(room.id, opts.journalT); return; }
         }
         const part = this.saveSlice(commands);
         // (A part's ack keeps the journal: what is still unsent replays from it after a reload.)

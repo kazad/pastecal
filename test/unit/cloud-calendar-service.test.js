@@ -206,14 +206,33 @@ test('flow: a save bigger than one message (an Import .ics of a large backup) go
     assert.deepEqual(S.saveSlice([]), []);
 });
 
-test('flow: an undeclared deletion is refused locally, as in the Firebase path', () => {
+test('flow: an undeclared deletion is held back, silently: the rest of the write is sent and the app gets the right list', () => {
     const { ws, S } = open([ev('a', 'A'), ev('b', 'B', 2)]);
-    let refused = null; S.onSyncRefused = (x) => { refused = x; };
+    let got = null; S.onSyncRefused = (x) => { got = x; };
+    // the app's list is short a row it never deleted, and carries one new event
+    S.sync({ id: 'room', title: 'T', options: {}, events: [ev('a', 'A'), ev('n', 'New', 3)] });
+    assert.deepEqual(ws.sent[0].commands.map((c) => c.type + ':' + (c.event ? c.event.id : c.key)), ['add:n'], 'the new event saves; no remove goes out');
+    assert.equal(got.held, true); assert.equal(got.removing, 1);
+    assert.deepEqual(got.events.map((e) => e.id).sort(), ['a', 'b', 'n'], 'the screen gets the server copy plus this write');
+});
+
+test('flow: only the deletion that was declared goes out; the extra one is held back', () => {
+    const { ws, S } = open([ev('a', 'A'), ev('b', 'B', 2), ev('c', 'C', 3)]);
+    let got = null; S.onSyncRefused = (x) => { got = x; };
+    S.declareIntent(1, ['b|']);
     S.sync({ id: 'room', title: 'T', options: {}, events: [ev('a', 'A')] });
-    assert.equal(ws.sent.length, 0); assert.equal(refused.removing, 1); assert.equal(refused.events.length, 2);
-    S.declareIntent(1);
-    S.sync({ id: 'room', title: 'T', options: {}, events: [ev('a', 'A')] });
-    assert.equal(ws.sent[0].commands[0].type, 'remove');
+    assert.deepEqual(ws.sent[0].commands.map((c) => c.type + ':' + c.key), ['remove:b|']);
+    assert.equal(got.held, true); assert.deepEqual(got.events.map((e) => e.id).sort(), ['a', 'c']);
+});
+
+test('flow: rows without an end that the server already holds do not refuse a new event (issue #55: "Recovered 4 events")', () => {
+    const legacy = (id) => ({ id, title: 'old ' + id, start: at(1, 9) });          // no end: the app cannot save it, the server has it
+    const { ws, seen, S } = open([ev('a', 'A'), legacy('o1'), legacy('o2'), legacy('o3'), legacy('o4')]);
+    let refused = null, dropped = null; S.onSyncRefused = (x) => { refused = x; }; S.onIncompleteEvents = (x) => { dropped = x; };
+    S.sync({ id: 'room', title: 'T', options: {}, events: [...seen[0].events, ev('new', 'Film', 2)] });
+    assert.equal(refused, null, 'not refused as a removal nobody asked for');
+    assert.equal(dropped, null, 'and the untouched legacy rows are not reported as the user\'s unsaved events');
+    assert.deepEqual(ws.sent[0].commands.map((c) => c.type + ':' + (c.event ? c.event.id : c.key)), ['add:new']);
 });
 
 test('flow: debounce_sync goes through the cloud sync (not the inherited Firebase one), journals first, and flush() sends at once', async () => {

@@ -1296,7 +1296,7 @@ const CalendarVueApp = {
             if (typeof CalendarDataService.reconnectNow === 'function') CalendarDataService.reconnectNow();
         });
 
-        CalendarDataService.onSyncRefused = ({ before, removing, recovered, events, code, message }) => {
+        CalendarDataService.onSyncRefused = ({ before, removing, recovered, held, events, code, message }) => {
             if (code === 'locked' || code === 'paused') {
                 // The calendar is locked or paused (or the editor link stopped working): undo the edit, say why.
                 this.showToast(code === 'paused' ? PRO_MESSAGES.paused : PRO_MESSAGES.lockedVisitor, 'info');
@@ -1317,9 +1317,12 @@ const CalendarVueApp = {
             }
             // The rows put back, not the net shrink: an addition in the same write offsets
             // the count without making the loss any smaller.
-            const n = recovered ?? removing;
-            this.showToast(`Recovered ${n} event${n === 1 ? '' : 's'} that were about to be lost`, 'error');
-            track(a => a.syncRefused({ before, removing }));
+            // `held`: the service already sent the rest of the write and the screen gets the right list below. Nothing to tell.
+            if (!held) {
+                const n = recovered ?? removing;
+                this.showToast(`Recovered ${n} event${n === 1 ? '' : 's'} that were about to be lost`, 'error');
+            }
+            track(a => a.syncRefused({ before, removing, kind: held ? 'held' : 'refused' }));
             if (Array.isArray(events)) {
                 this.applyRemoteCalendar({ ...this.calendar, events: JSON.parse(JSON.stringify(events)) },
                     { replace: true });

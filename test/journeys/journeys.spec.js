@@ -569,7 +569,7 @@ test(`edit one occurrence of a weekly event, then the whole series ("${answer}" 
   test.skip(isPhone(page), 'repeat editor differs on phones; covered on desktop');
   await newCalendar(browser, page, 'series');
   const refused = [];
-  page.on('console', m => { if (/refused to save/.test(m.text())) refused.push(m.text()); });
+  page.on('console', m => { if (/refused to save|held back/.test(m.text())) refused.push(m.text()); });
 
   // A weekly event.
   await openNewEventEditor(page, 15);

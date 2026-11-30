@@ -666,7 +666,7 @@ const Analytics = {
      * The write gate refused to empty a calendar, or the server rejected a save.
      */
     syncRefused(shape) {
-        this.track('sync_refused', { before: shape?.before ?? 0, removing: shape?.removing ?? 0 });
+        this.track('sync_refused', { before: shape?.before ?? 0, removing: shape?.removing ?? 0, kind: shape?.kind || 'refused' });
     },
 
     // Generated ids come from IDService.generateNanoId(5): 5 alphanumeric chars.
