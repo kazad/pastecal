@@ -107,6 +107,7 @@ const CONFLICT = new Set(['refunded-conflict', 'conflict-refund-failed']);
 const SUBSCRIPTION_EVENTS = new Set(['checkout.session.completed', 'customer.subscription.created',
     'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.payment_failed', 'customer.subscription.trial_will_end']);
 const TRIAL_DAYS = 30;
+const COMP_PREFIX = 'comp_', COMP_LABEL = 'Pro (complimentary)', COMP_DEFAULT_DAYS = 365, COMP_MAX_DAYS = 3650;
 const TRIAL_ERRORS = {
     'trial-used-calendar': 'This calendar has already had a free trial.',
     'trial-used-account': 'You have already used your free trial.',
@@ -177,7 +178,7 @@ export class Accounts extends DurableObject {
         for (const col of ['subscriptions ADD COLUMN created INTEGER', 'checkout_holds ADD COLUMN session_id TEXT',
             'checkout_holds ADD COLUMN restarts INTEGER', 'checkout_holds ADD COLUMN window_start INTEGER',
             'sessions ADD COLUMN renewed_at INTEGER', 'users ADD COLUMN created_via TEXT', 'subscriptions ADD COLUMN trial_end INTEGER',
-            'subscriptions ADD COLUMN has_payment_method INTEGER']) {
+            'subscriptions ADD COLUMN has_payment_method INTEGER', 'subscriptions ADD COLUMN comp INTEGER']) {
             try { this.sql.exec(`ALTER TABLE ${col}`); } catch (_) { /* already there */ }
         }
     }
@@ -318,7 +319,8 @@ export class Accounts extends DurableObject {
         return {
             email: user.email,
             calendars: [...byCal.values()].map((r) => ({ id: r.calendar_id, status: r.status, plan: r.plan, interval: r.interval, priceId: r.price_id,
-                currentPeriodEnd: r.current_period_end, trialEnd: r.trial_end || null })),
+                currentPeriodEnd: r.current_period_end, trialEnd: r.trial_end || null,
+                ...(r.comp ? { comp: true, label: COMP_LABEL } : {}) })),
         };
     }
 
@@ -337,7 +339,7 @@ export class Accounts extends DurableObject {
     setSubscriptionStatus(id, status) { this.sql.exec(`UPDATE subscriptions SET status = ?, updated_at = ? WHERE stripe_subscription_id = ?`, status, Date.now(), id); }
     // The calendar's other active subscriptions, oldest first (a row without `created` predates the column: oldest).
     otherActiveSubscriptions(calendarId, exceptId) {
-        return this.sql.exec(`SELECT stripe_subscription_id AS id, user_id AS userId, status, created FROM subscriptions
+        return this.sql.exec(`SELECT stripe_subscription_id AS id, user_id AS userId, status, created, comp FROM subscriptions
             WHERE calendar_id = ? AND stripe_subscription_id != ? ORDER BY COALESCE(created, 0), stripe_subscription_id`, calendarId, exceptId)
             .toArray().filter((r) => ACTIVE.has(r.status));
     }
@@ -422,9 +424,61 @@ export class Accounts extends DurableObject {
     }
     // The calendar's current subscription for this owner (an active one wins), for /api/pro/status.
     subscriptionFor(calendarId, userId) {
-        const rows = this.sql.exec(`SELECT status, trial_end, current_period_end, has_payment_method, stripe_customer_id FROM subscriptions WHERE calendar_id = ? AND user_id = ? ORDER BY updated_at DESC`, calendarId, userId).toArray();
+        const rows = this.sql.exec(`SELECT status, trial_end, current_period_end, has_payment_method, stripe_customer_id, comp FROM subscriptions WHERE calendar_id = ? AND user_id = ? ORDER BY updated_at DESC`, calendarId, userId).toArray();
         return rows.find((r) => ACTIVE.has(r.status)) || rows[0] || null;
     }
+
+    // ---- Complimentary Pro (POST /api/admin/accounts/comp | uncomp) ----
+    // One row per calendar, id comp_<calendar>: plan pro, status active, no Stripe ids, comp = 1, and
+    // current_period_end (seconds) as its expiry. It counts like any active subscription (an owner
+    // with a comp still "pays"), so when it ends the calendar falls back exactly as a lapsed
+    // subscription does: applySubscription's ended path, which never calls Stripe.
+    grantComp(calendarId, userId, expiresAtSec) {
+        const id = COMP_PREFIX + calendarId;
+        this.upsertSubscription({ id, userId, calendarId, status: 'active', currentPeriodEnd: expiresAtSec, created: Math.floor(Date.now() / 1000) });
+        this.sql.exec(`UPDATE subscriptions SET comp = 1 WHERE stripe_subscription_id = ?`, id);
+        return id;
+    }
+    activeComp(calendarId) {
+        return this.sql.exec(`SELECT stripe_subscription_id AS id, user_id AS userId, current_period_end AS expiresAt FROM subscriptions
+            WHERE calendar_id = ? AND comp = 1 AND status = 'active'`, calendarId).toArray()[0] || null;
+    }
+    // Ends one comp: the calendar falls back as after a lapsed subscription (paused, or open if the
+    // owner chose that; another person's active subscription inherits the lock). {retry:true} when
+    // the calendar couldn't be reached: the comp then stays active and the next sweep tries again.
+    async endComp(row) {
+        const r = await applySubscription(this.env, this, null, { id: row.id, status: 'canceled', calendarId: null, userId: null, currentPeriodEnd: row.expiresAt });
+        if (r && r.retry) this.setSubscriptionStatus(row.id, 'active');
+        return r || {};
+    }
+    async uncomp(calendarId) {
+        const row = this.activeComp(calendarId);
+        if (!row) return { found: false };
+        const r = await this.endComp(row);
+        await this.armCompAlarm(!!r.retry);
+        return { found: true, userId: row.userId, retry: !!r.retry };
+    }
+    // Every comp past its expiry ends (the alarm; dev mode can pass a later `now`).
+    async sweepComps(now = Date.now()) {
+        const due = this.sql.exec(`SELECT stripe_subscription_id AS id, user_id AS userId, current_period_end AS expiresAt FROM subscriptions
+            WHERE comp = 1 AND status = 'active' AND current_period_end * 1000 <= ?`, now).toArray();
+        let ended = 0, retry = false;
+        for (const row of due) {
+            const r = await this.endComp(row);
+            if (r.retry) retry = true; else ended++;
+        }
+        if (ended) console.log(`[comp] ended=${ended}`);
+        await this.armCompAlarm(retry);
+        return { ended, retry };
+    }
+    // The alarm rings at the earliest live comp's expiry (or in 5 minutes, to retry an unreachable calendar).
+    async armCompAlarm(retry = false) {
+        const next = this.sql.exec(`SELECT MIN(current_period_end) AS t FROM subscriptions WHERE comp = 1 AND status = 'active'`).one().t;
+        const at = Math.min(next ? next * 1000 : Infinity, retry ? Date.now() + 5 * 60 * 1000 : Infinity);
+        if (Number.isFinite(at)) await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 1000));
+        else await this.ctx.storage.deleteAlarm();
+    }
+    async alarm() { await this.sweepComps(); }
 
     // True only for the first caller per (calendar, owner): the welcome email is claimed before it
     // is sent, so two webhook events racing for the same new subscription can't both send it.
@@ -715,6 +769,7 @@ async function route(request, env, url, path) {
         if (isOwner) {
             out.lapsedMode = st.lapsedMode || 'readonly';
             const sub = await accounts(env).subscriptionFor(id, userId);
+            if (sub && sub.comp && sub.status === 'active') out.comp = { label: COMP_LABEL, endsAt: sub.current_period_end || null };
             if (sub && sub.status === 'trialing') {
                 const cfg = stripeConfig(env, url.hostname);
                 const card = await payerHasCard(cfg, { hasPaymentMethod: !!sub.has_payment_method, customer: sub.stripe_customer_id });
@@ -1226,7 +1281,8 @@ async function applySubscription(env, acc, cfg, s) {
         if (st.locked && st.ownerId === userId) {
             // Keep Pro during a trial is an ordinary checkout: the paid subscription replaces the trial,
             // which is canceled now (never refunded: it charged nothing).
-            let mine = others.filter((o) => o.userId === userId);
+            // A comp (no Stripe, no charge) is never the "older duplicate" that would refund a real payment.
+            let mine = others.filter((o) => o.userId === userId && !o.comp);
             if (!s.trial && !(await acc.isTrialSubscription(s.id))) {
                 for (const t of mine) {
                     if (!(await acc.isTrialSubscription(t.id))) continue;
@@ -1236,7 +1292,7 @@ async function applySubscription(env, acc, cfg, s) {
                     else console.warn('[accounts] trial cancel answered', d.status);
                     console.log(`[trial] converted interval=${s.interval === 'month' ? 'month' : 'year'} via=checkout`);
                 }
-                mine = (await acc.otherActiveSubscriptions(calendarId, s.id)).filter((o) => o.userId === userId);
+                mine = (await acc.otherActiveSubscriptions(calendarId, s.id)).filter((o) => o.userId === userId && !o.comp);
             }
             // The same person paying twice for one calendar: the oldest subscription stays, later ones are refunded.
             const older = mine.filter((o) => !o.created || !s.created || o.created < s.created || (o.created === s.created && o.id < s.id));
